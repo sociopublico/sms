@@ -145,7 +145,9 @@ export default async function ProjectDetailPage({
     project.file_retention_resolution as "done" | "not_applicable" | null,
   );
   const canResolveRetention = session.appRole === "admin" || session.appRole === "pm";
-  const workstreams = project.workstreams ?? [];
+  const workstreams = [...(project.workstreams ?? [])].sort((a, b) =>
+    a.name.localeCompare(b.name, "es"),
+  );
 
   return (
     <div className="mx-auto max-w-xl space-y-10">

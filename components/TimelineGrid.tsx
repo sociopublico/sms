@@ -21,6 +21,7 @@ import { setWeekTasks } from "@/app/(app)/project-actions";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { StatusGlyph } from "@/components/ui/StatusGlyph";
+import { FilterBar } from "@/components/ui/FilterBar";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 
 export type TimelineTask = { id: string; name: string; color: string };
@@ -170,6 +171,10 @@ function uniqueSorted(values: string[]) {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b, "es"));
 }
 
+function projectAlphaLabel(row: { projectName: string; projectCode: string; clientName: string }) {
+  return row.projectName || row.projectCode || row.clientName || EMPTY;
+}
+
 const NONE = "__none__";
 
 function paramsList(search: URLSearchParams, key: string) {
@@ -303,7 +308,8 @@ export function TimelineGrid({
 
   const sortKey = searchParams.get("sort");
   const sortDir = (searchParams.get("dir") === "desc" ? "desc" : "asc") as SortDir;
-  const currentSort = sortKey ? { key: sortKey, dir: sortDir } : null;
+  const effectiveSort = sortKey ?? "name";
+  const currentSort = { key: effectiveSort, dir: sortKey ? sortDir : "asc" };
   const statusFilter = paramsList(searchParams, "st");
   const clientFilter = paramsList(searchParams, "cl");
   const pmFilter = paramsList(searchParams, "pm");
@@ -601,27 +607,23 @@ export function TimelineGrid({
       return true;
     });
     const copy = [...filtered];
-    const dir = sortDir === "desc" ? -1 : 1;
+    const dir = (sortKey ? sortDir : "asc") === "desc" ? -1 : 1;
+    const byProject = (a: TimelineRow, b: TimelineRow) =>
+      projectAlphaLabel(a).localeCompare(projectAlphaLabel(b), "es") || a.name.localeCompare(b.name, "es");
     copy.sort((a, b) => {
-      if (!sortKey) {
-        return (
-          (a.clientName || EMPTY).localeCompare(b.clientName || EMPTY, "es") ||
-          a.name.localeCompare(b.name, "es")
-        );
+      if (effectiveSort === "status") {
+        return dir * ((STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || byProject(a, b));
       }
-      if (sortKey === "status") {
-        return dir * ((STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || a.name.localeCompare(b.name, "es"));
+      if (effectiveSort === "client") {
+        return dir * ((a.clientName || EMPTY).localeCompare(b.clientName || EMPTY, "es") || byProject(a, b));
       }
-      if (sortKey === "client") {
-        return dir * (a.clientName || EMPTY).localeCompare(b.clientName || EMPTY, "es") || a.name.localeCompare(b.name, "es");
+      if (effectiveSort === "pm") {
+        return dir * ((a.pms[0] || EMPTY).localeCompare(b.pms[0] || EMPTY, "es") || byProject(a, b));
       }
-      if (sortKey === "pm") {
-        return dir * (a.pms[0] || EMPTY).localeCompare(b.pms[0] || EMPTY, "es") || a.name.localeCompare(b.name, "es");
-      }
-      return dir * a.name.localeCompare(b.name, "es");
+      return dir * byProject(a, b);
     });
     return copy;
-  }, [rows, statusFilter, nameFilter, clientFilter, pmFilter, sortKey, sortDir]);
+  }, [rows, statusFilter, nameFilter, clientFilter, pmFilter, effectiveSort, sortKey, sortDir]);
 
   const groups = useMemo(() => {
     const byProject = new Map<string, ProjectGroup>();
@@ -645,24 +647,22 @@ export function TimelineGrid({
       }
     }
     const list = [...byProject.values()];
-    const dir = sortDir === "desc" ? -1 : 1;
+    const dir = (sortKey ? sortDir : "asc") === "desc" ? -1 : 1;
     list.sort((a, b) => {
-      if (!sortKey) {
-        return (a.clientName || EMPTY).localeCompare(b.clientName || EMPTY, "es");
+      const byName = projectAlphaLabel(a).localeCompare(projectAlphaLabel(b), "es");
+      if (effectiveSort === "client") {
+        return dir * ((a.clientName || EMPTY).localeCompare(b.clientName || EMPTY, "es") || byName);
       }
-      if (sortKey === "client") {
-        return dir * (a.clientName || EMPTY).localeCompare(b.clientName || EMPTY, "es");
+      if (effectiveSort === "status") {
+        return dir * ((STATUS_RANK[a.projectStatus] ?? 9) - (STATUS_RANK[b.projectStatus] ?? 9) || byName);
       }
-      if (sortKey === "status") {
-        return dir * ((STATUS_RANK[a.projectStatus] ?? 9) - (STATUS_RANK[b.projectStatus] ?? 9));
+      if (effectiveSort === "pm") {
+        return dir * ((a.pms[0] || EMPTY).localeCompare(b.pms[0] || EMPTY, "es") || byName);
       }
-      if (sortKey === "pm") {
-        return dir * (a.pms[0] || EMPTY).localeCompare(b.pms[0] || EMPTY, "es");
-      }
-      return dir * (a.workstreams[0]?.name ?? "").localeCompare(b.workstreams[0]?.name ?? "", "es");
+      return dir * byName;
     });
     return list;
-  }, [viewRows, sortKey, sortDir]);
+  }, [viewRows, effectiveSort, sortKey, sortDir]);
 
   const visibleWorkstreams = useMemo(
     () =>
@@ -717,9 +717,8 @@ export function TimelineGrid({
   function setFilter(key: string, values: string[] | null) {
     replaceParams((params) => {
       params.delete(key);
-      if (values === null) return;
-      if (values.length === 0) params.set(key, NONE);
-      else for (const value of values) params.append(key, value);
+      if (!values || values.length === 0) return;
+      for (const value of values) params.append(key, value);
     });
   }
 
@@ -1001,6 +1000,16 @@ export function TimelineGrid({
   return (
     <div ref={rootRef} className="w-full" style={vars as CSSProperties}>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <FilterBar
+          fields={[
+            { key: "st", label: "Estado", options: statusOptions },
+            { key: "ws", label: "Nombre", options: nameOptions },
+            { key: "cl", label: "Cliente", options: clientOptions },
+            { key: "pm", label: "PMs", options: pmOptions },
+          ]}
+          values={{ st: statusFilter, ws: nameFilter, cl: clientFilter, pm: pmFilter }}
+          onChange={setFilter}
+        />
         <span className="text-muted">Proyectos</span>
         <button
           type="button"
@@ -1062,7 +1071,7 @@ export function TimelineGrid({
           </div>
         </div>
       </div>
-      <div className="-mx-1 overflow-x-auto">
+      <div className="-mx-1 overflow-x-auto overflow-y-clip">
       <table className={`w-full table-fixed border-collapse text-sm ${compact ? "" : "min-w-[72rem]"}`}>
         <thead>
           <tr>
@@ -1076,9 +1085,6 @@ export function TimelineGrid({
                 sortKey="status"
                 currentSort={currentSort}
                 onSort={setSort}
-                options={statusOptions}
-                selected={statusFilter}
-                onFilter={(values) => setFilter("st", values)}
               />
             </th>
             <th
@@ -1094,9 +1100,6 @@ export function TimelineGrid({
                 sortKey="name"
                 currentSort={currentSort}
                 onSort={setSort}
-                options={nameOptions}
-                selected={nameFilter}
-                onFilter={(values) => setFilter("ws", values)}
               />
             </th>
             <th
@@ -1112,9 +1115,6 @@ export function TimelineGrid({
                 sortKey="client"
                 currentSort={currentSort}
                 onSort={setSort}
-                options={clientOptions}
-                selected={clientFilter}
-                onFilter={(values) => setFilter("cl", values)}
               />
             </th>
             <th
@@ -1130,9 +1130,6 @@ export function TimelineGrid({
                 sortKey="pm"
                 currentSort={currentSort}
                 onSort={setSort}
-                options={pmOptions}
-                selected={pmFilter}
-                onFilter={(values) => setFilter("pm", values)}
               />
             </th>
             <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">

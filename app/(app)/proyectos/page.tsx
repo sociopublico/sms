@@ -1,11 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { ProjectExtraFilters } from "@/components/ProjectExtraFilters";
 import { ProjectList } from "@/components/ProjectList";
 import { Button } from "@/components/ui/Button";
-import { FilterChips } from "@/components/ui/FilterChips";
+import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { missingFicha } from "@/components/ui/FichaMissing";
 import { PageHeader } from "@/components/ui/PageHeader";
+
+function listParam(value: string | undefined) {
+  if (!value) return null;
+  const list = value.split(",").map((item) => item.trim()).filter(Boolean);
+  return list.length ? list : null;
+}
 
 type ProjectFilters = {
   status?: string;
@@ -14,16 +19,6 @@ type ProjectFilters = {
   horas?: string;
 };
 
-function proyectosHref(params: ProjectFilters) {
-  const search = new URLSearchParams();
-  if (params.status) search.set("status", params.status);
-  if (params.client) search.set("client", params.client);
-  if (params.ficha === "con" || params.ficha === "sin") search.set("ficha", params.ficha);
-  if (params.horas === "con" || params.horas === "sin") search.set("horas", params.horas);
-  const query = search.toString();
-  return query ? `/proyectos?${query}` : "/proyectos";
-}
-
 export default async function ProjectsPage({
   searchParams,
 }: {
@@ -31,22 +26,20 @@ export default async function ProjectsPage({
 }) {
   const session = await requireSession();
   const { status, client, ficha, horas } = await searchParams;
+  const statusList = listParam(status);
+  const clientList = listParam(client);
   const fichaFilter = ficha === "con" || ficha === "sin" ? ficha : undefined;
   const horasFilter = horas === "con" || horas === "sin" ? horas : undefined;
-  const filters: ProjectFilters = {
-    status: status || undefined,
-    client: client || undefined,
-    ficha: fichaFilter,
-    horas: horasFilter,
-  };
 
   const supabase = await createClient();
   let query = supabase
     .from("projects")
     .select("id, code, name, ficha_url, kind, status, client_id, clients(name), workstreams(id, name, status)")
-    .order("code");
-  if (filters.status) query = query.eq("status", filters.status);
-  if (filters.client) query = query.eq("client_id", filters.client);
+    .order("name");
+  if (statusList?.length === 1) query = query.eq("status", statusList[0]);
+  else if (statusList && statusList.length > 1) query = query.in("status", statusList);
+  if (clientList?.length === 1) query = query.eq("client_id", clientList[0]);
+  else if (clientList && clientList.length > 1) query = query.in("client_id", clientList);
 
   const [{ data: projects }, { data: aliasRows }, { data: clients }] = await Promise.all([
     query,
@@ -69,69 +62,19 @@ export default async function ProjectsPage({
       status: project.status,
       clientName: clientName ?? "",
       hasHoursAlias: projectsWithAlias.has(project.id),
-      workstreams: project.workstreams ?? [],
+      workstreams: [...(project.workstreams ?? [])].sort((a, b) => a.name.localeCompare(b.name, "es")),
     };
   });
 
-  const filtered = mapped.filter((project) => {
-    if (filters.ficha === "con" && missingFicha(project.ficha_url)) return false;
-    if (filters.ficha === "sin" && !missingFicha(project.ficha_url)) return false;
-    if (filters.horas === "con" && !project.hasHoursAlias) return false;
-    if (filters.horas === "sin" && project.hasHoursAlias) return false;
-    return true;
-  });
-
-  const statusChips = [
-    { href: proyectosHref({ ...filters, status: undefined }), label: "Todos", active: !filters.status },
-    {
-      href: proyectosHref({ ...filters, status: "en_curso" }),
-      label: "En curso",
-      active: filters.status === "en_curso",
-    },
-    {
-      href: proyectosHref({ ...filters, status: "pausado" }),
-      label: "Pausado",
-      active: filters.status === "pausado",
-    },
-    {
-      href: proyectosHref({ ...filters, status: "mantenimiento" }),
-      label: "Mantenimiento",
-      active: filters.status === "mantenimiento",
-    },
-    {
-      href: proyectosHref({ ...filters, status: "finalizado" }),
-      label: "Finalizado",
-      active: filters.status === "finalizado",
-    },
-  ];
-
-  const fichaChips = [
-    { href: proyectosHref({ ...filters, ficha: undefined }), label: "Todas", active: !filters.ficha },
-    {
-      href: proyectosHref({ ...filters, ficha: "con" }),
-      label: "Con ficha",
-      active: filters.ficha === "con",
-    },
-    {
-      href: proyectosHref({ ...filters, ficha: "sin" }),
-      label: "Sin ficha",
-      active: filters.ficha === "sin",
-    },
-  ];
-
-  const horasChips = [
-    { href: proyectosHref({ ...filters, horas: undefined }), label: "Todas", active: !filters.horas },
-    {
-      href: proyectosHref({ ...filters, horas: "con" }),
-      label: "Con label horas",
-      active: filters.horas === "con",
-    },
-    {
-      href: proyectosHref({ ...filters, horas: "sin" }),
-      label: "Sin label horas",
-      active: filters.horas === "sin",
-    },
-  ];
+  const filtered = mapped
+    .filter((project) => {
+      if (fichaFilter === "con" && missingFicha(project.ficha_url)) return false;
+      if (fichaFilter === "sin" && !missingFicha(project.ficha_url)) return false;
+      if (horasFilter === "con" && !project.hasHoursAlias) return false;
+      if (horasFilter === "sin" && project.hasHoursAlias) return false;
+      return true;
+    })
+    .sort((a, b) => (a.name || a.code).localeCompare(b.name || b.code, "es"));
 
   return (
     <div className="space-y-6">
@@ -146,12 +89,49 @@ export default async function ProjectsPage({
           ) : null
         }
       />
-      <FilterChips items={statusChips} />
-      <ProjectExtraFilters
-        clients={clients ?? []}
-        filters={filters}
-        fichaChips={fichaChips}
-        horasChips={horasChips}
+      <UrlFilterBar
+        basePath="/proyectos"
+        values={{
+          status: statusList,
+          client: clientList,
+          ficha: fichaFilter ? [fichaFilter] : null,
+          horas: horasFilter ? [horasFilter] : null,
+        }}
+        fields={[
+          {
+            key: "status",
+            label: "Estado",
+            options: [
+              { value: "en_curso", label: "En curso" },
+              { value: "pausado", label: "Pausado" },
+              { value: "mantenimiento", label: "Mantenimiento" },
+              { value: "finalizado", label: "Finalizado" },
+            ],
+          },
+          {
+            key: "client",
+            label: "Cliente",
+            options: (clients ?? []).map((item) => ({ value: item.id, label: item.name })),
+          },
+          {
+            key: "ficha",
+            label: "Ficha",
+            type: "single",
+            options: [
+              { value: "con", label: "Con ficha" },
+              { value: "sin", label: "Sin ficha" },
+            ],
+          },
+          {
+            key: "horas",
+            label: "Label de horas",
+            type: "single",
+            options: [
+              { value: "con", label: "Con label" },
+              { value: "sin", label: "Sin label" },
+            ],
+          },
+        ]}
       />
       <ProjectList canWrite={session.canWrite} projects={filtered} />
     </div>

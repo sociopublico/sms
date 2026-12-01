@@ -34,13 +34,17 @@ export default async function RolesPage() {
           </form>
         </Card>
       ) : null}
-      <Card className="overflow-x-auto">
+      <Card className="overflow-x-auto overflow-y-clip">
         <table className="w-full min-w-[28rem] text-sm">
           <thead>
             <tr className="border-b border-line text-left text-muted">
-              <th className="px-4 py-3 font-medium">Rol</th>
-              <th className="px-4 py-3 font-medium">Siempre activo</th>
-              {session.canWrite ? <th className="px-4 py-3" /> : null}
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Rol</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">
+                Siempre activo
+              </th>
+              {session.canWrite ? (
+                <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
+              ) : null}
             </tr>
           </thead>
           <tbody>

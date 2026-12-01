@@ -221,7 +221,7 @@ export function LoadHeatmap({
 
   return (
     <div ref={rootRef} className="w-full">
-      <div className="-mx-1 overflow-x-auto">
+      <div className="-mx-1 overflow-x-auto overflow-y-clip">
       <table className={`w-full border-collapse text-sm ${compact ? "" : "min-w-max"}`}>
         <thead>
           <tr>

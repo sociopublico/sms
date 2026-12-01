@@ -3,8 +3,14 @@ import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addWeeks, mondayOf, toISODate, weekRange } from "@/lib/dates";
 import { LoadHeatmap } from "@/components/LoadHeatmap";
-import { FilterChips } from "@/components/ui/FilterChips";
+import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
+
+function listParam(value: string | undefined) {
+  if (!value) return null;
+  const list = value.split(",").map((item) => item.trim()).filter(Boolean);
+  return list.length ? list : null;
+}
 
 export default async function CargaPage({
   searchParams,
@@ -13,6 +19,7 @@ export default async function CargaPage({
 }) {
   await requireSession();
   const { start, role } = await searchParams;
+  const roleIds = listParam(role);
   const startMonday = start ?? toISODate(addWeeks(mondayOf(new Date()), -2));
   const weeks = weekRange(startMonday, 12);
   const thisWeek = toISODate(mondayOf(new Date()));
@@ -38,8 +45,8 @@ export default async function CargaPage({
   ]);
 
   const filtered = (people ?? []).filter((p) => {
-    if (!role) return true;
-    return (p.person_roles ?? []).some((pr) => pr.role_id === role);
+    if (!roleIds) return true;
+    return (p.person_roles ?? []).some((pr) => roleIds.includes(pr.role_id));
   });
 
   const thisWeekLoad = new Set(
@@ -51,21 +58,22 @@ export default async function CargaPage({
   const cyanDotIds = filtered.filter((p) => thisWeekLoad.has(p.id) && !nextWeekLoad.has(p.id)).map((p) => p.id);
   const orangeDotIds = filtered.filter((p) => !thisWeekLoad.has(p.id) && !nextWeekLoad.has(p.id)).map((p) => p.id);
 
-  const roleChips = [
-    { href: `/carga?start=${startMonday}`, label: "Todos", active: !role },
-    ...(roles ?? []).map((r) => ({
-      href: `/carga?start=${startMonday}&role=${r.id}`,
-      label: r.name,
-      active: role === r.id,
-    })),
-  ];
-
   return (
     <div className="space-y-3">
       <PageHeader
         title="Workload"
         description="Número de workstreams activos por persona y semana. PM y Supervisión cuentan si hay cualquier tarea."
-        actions={<FilterChips size="sm" items={roleChips} />}
+      />
+      <UrlFilterBar
+        basePath="/carga"
+        values={{ role: roleIds }}
+        fields={[
+          {
+            key: "role",
+            label: "Rol",
+            options: (roles ?? []).map((item) => ({ value: item.id, label: item.name })),
+          },
+        ]}
       />
       <Suspense fallback={null}>
         <LoadHeatmap

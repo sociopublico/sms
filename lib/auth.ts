@@ -12,9 +12,13 @@ export type SessionProfile = {
 };
 
 export function homePathForRole(role: AppRole): string {
-  if (role === "staff") return "/staff";
-  if (role === "pm") return "/editor";
-  return "/timeline";
+  switch (role) {
+    case "admin":
+    case "pm":
+    case "staff":
+    case "member":
+      return "/timeline";
+  }
 }
 
 /** Alta de workstreams, equipo, entregables nuevos, etc. (no Staff). */

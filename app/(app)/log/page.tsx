@@ -8,10 +8,8 @@ import {
 } from "@/lib/audit-format";
 import { AuditDetail } from "./AuditDetail";
 import { Card } from "@/components/ui/Card";
-import { FilterChips } from "@/components/ui/FilterChips";
-import { Field, fieldControlClass } from "@/components/ui/Field";
+import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Button } from "@/components/ui/Button";
 
 const ACTION_LABEL: Record<string, string> = {
   "page.view": "Vio página",
@@ -170,54 +168,37 @@ export default async function LogPage({
   if (error) throw new Error(error.message);
   const lookups = await loadLookups(supabase, (events ?? []).map((event) => event.payload));
 
-  const qs = (next: Record<string, string | undefined>) => {
-    const params = new URLSearchParams();
-    const merged = { kind, user, from, to, ...next };
-    for (const [key, value] of Object.entries(merged)) {
-      if (value) params.set(key, value);
-    }
-    const s = params.toString();
-    return s ? `/log?${s}` : "/log";
-  };
-
   return (
     <div className="mx-auto w-full max-w-[1080px] space-y-6">
       <PageHeader
         title="Log"
         description="Cada visita y cada cambio queda acá. Solo lo ven los admin."
       />
-      <FilterChips
-        items={[
-          { href: qs({ kind: undefined }), label: "Todo", active: !kind },
-          { href: qs({ kind: "writes" }), label: "Acciones", active: kind === "writes" },
-          { href: qs({ kind: "pages" }), label: "Páginas", active: kind === "pages" },
-          { href: qs({ kind: "db" }), label: "Base de datos", active: kind === "db" },
+      <UrlFilterBar
+        basePath="/log"
+        values={{
+          kind: kind ? [kind] : null,
+          user: user ? [user] : null,
+          from: from ? [from] : null,
+          to: to ? [to] : null,
+        }}
+        fields={[
+          {
+            key: "kind",
+            label: "Tipo",
+            type: "single",
+            options: [
+              { value: "writes", label: "Acciones" },
+              { value: "pages", label: "Páginas" },
+              { value: "db", label: "Base de datos" },
+            ],
+          },
+          { key: "user", label: "Usuario", type: "text", placeholder: "mail@sociopublico.com" },
+          { key: "from", label: "Desde", type: "date" },
+          { key: "to", label: "Hasta", type: "date" },
         ]}
       />
-      <Card className="p-5">
-        <form className="flex flex-wrap items-end gap-3">
-          {kind ? <input type="hidden" name="kind" value={kind} /> : null}
-          <Field label="Usuario" className="min-w-56">
-            <input
-              name="user"
-              type="email"
-              defaultValue={user ?? ""}
-              placeholder="mail@sociopublico.com"
-              className={fieldControlClass}
-            />
-          </Field>
-          <Field label="Desde" className="w-40">
-            <input name="from" type="date" defaultValue={from ?? ""} className={fieldControlClass} />
-          </Field>
-          <Field label="Hasta" className="w-40">
-            <input name="to" type="date" defaultValue={to ?? ""} className={fieldControlClass} />
-          </Field>
-          <Button type="submit" variant="ghost">
-            Filtrar
-          </Button>
-        </form>
-      </Card>
-      <Card className="overflow-x-auto">
+      <Card className="overflow-x-auto overflow-y-clip">
         <table className="w-full min-w-[48rem] border-collapse text-sm">
           <thead>
             <tr className="text-left text-muted">

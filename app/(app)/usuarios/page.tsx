@@ -127,9 +127,9 @@ export default async function UsersPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left text-muted">
-              <th className="px-4 py-3 font-medium">Mail</th>
-              <th className="px-4 py-3 font-medium">Permiso</th>
-              <th className="px-4 py-3 font-medium">Persona</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Mail</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Permiso</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Persona</th>
             </tr>
           </thead>
           <tbody>

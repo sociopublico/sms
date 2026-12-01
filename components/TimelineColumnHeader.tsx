@@ -21,22 +21,23 @@ export function TimelineColumnHeader({
   sortKey: string;
   currentSort: { key: string; dir: SortDir } | null;
   onSort: (key: string, dir: SortDir) => void;
-  options: { value: string; label: string }[];
-  selected: string[] | null;
-  onFilter: (values: string[] | null) => void;
+  options?: { value: string; label: string }[];
+  selected?: string[] | null;
+  onFilter?: (values: string[] | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const box = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const allValues = options.map((o) => o.value);
-  const active = selected !== null;
+  const filterable = Boolean(options && onFilter);
+  const allValues = (options ?? []).map((option) => option.value);
+  const active = filterable && selected != null;
   const checked = new Set(selected ?? allValues);
   const sorted = currentSort?.key === sortKey ? currentSort.dir : null;
   const visible = query.trim()
-    ? options.filter((o) => o.label.toLowerCase().includes(query.trim().toLowerCase()))
-    : options;
+    ? (options ?? []).filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()))
+    : (options ?? []);
 
   useEffect(() => {
     if (!open) return;
@@ -51,6 +52,7 @@ export function TimelineColumnHeader({
   }, [open]);
 
   function toggleValue(value: string) {
+    if (!onFilter) return;
     const next = new Set(checked);
     if (next.has(value)) next.delete(value);
     else next.add(value);
@@ -59,12 +61,31 @@ export function TimelineColumnHeader({
   }
 
   function openMenu() {
-    const r = box.current?.getBoundingClientRect();
-    if (r) {
-      const left = Math.min(r.left, window.innerWidth - 240);
-      setPos({ top: r.bottom + 4, left: Math.max(8, left) });
+    const rect = box.current?.getBoundingClientRect();
+    if (rect) {
+      const left = Math.min(rect.left, window.innerWidth - 240);
+      setPos({ top: rect.bottom + 4, left: Math.max(8, left) });
     }
-    setOpen((v) => !v);
+    setOpen((value) => !value);
+  }
+
+  if (!filterable) {
+    const next = sorted === "asc" ? "desc" : "asc";
+    return (
+      <div className={align === "center" ? "flex justify-center" : ""}>
+        <button
+          type="button"
+          aria-label={`Ordenar ${label || "estado"}`}
+          onClick={() => onSort(sortKey, next)}
+          className={`flex min-h-4 w-full min-w-0 items-center gap-0.5 text-left font-medium leading-none ${
+            align === "center" ? "justify-center" : ""
+          } ${sorted ? "text-cyan" : "text-muted"} hover:text-cyan`}
+        >
+          {label ? <span className="truncate">{label}</span> : null}
+          {sorted ? <AngleIcon direction={sorted === "asc" ? "up" : "down"} className="opacity-80" /> : null}
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -113,18 +134,18 @@ export function TimelineColumnHeader({
               </button>
               <div className="my-1 border-t border-line" />
               <div className="flex gap-1 px-1 pb-1 text-sm">
-                <button type="button" className="text-cyan hover:underline" onClick={() => onFilter(null)}>
+                <button type="button" className="text-cyan hover:underline" onClick={() => onFilter?.(null)}>
                   Seleccionar todas
                 </button>
                 <span className="text-line">·</span>
-                <button type="button" className="text-cyan hover:underline" onClick={() => onFilter([])}>
+                <button type="button" className="text-cyan hover:underline" onClick={() => onFilter?.([])}>
                   Deseleccionar todas
                 </button>
               </div>
-              {options.length > 8 ? (
+              {(options ?? []).length > 8 ? (
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(event) => setQuery(event.target.value)}
                   placeholder="Buscar"
                   className="mb-1 w-full rounded-xl border border-line px-2 py-1 text-navy"
                 />
