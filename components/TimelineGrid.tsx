@@ -51,19 +51,9 @@ const EMPTY = "—";
 const COMPACT_WEEKS = 6;
 const VISIBLE_MONTHS = 6;
 const COMPACT_MONTHS = 4;
-const WIDE_WEEKS = 18;
-const WIDE_MONTHS = 8;
-const DENSITY_KEY = "timeline-density";
 const SCROLL_Y_KEY = "timeline-scroll-y";
 const KEEP_SCROLL_KEY = "timeline-keep-scroll";
 const COLLAPSED_KEY = "timeline-collapsed-projects";
-
-type TimelineDensity = "normal" | "wide";
-
-function loadDensity(): TimelineDensity {
-  if (typeof window === "undefined") return "normal";
-  return window.sessionStorage.getItem(DENSITY_KEY) === "wide" ? "wide" : "normal";
-}
 
 type TimelineMode = "week" | "month";
 type TimelineCol = {
@@ -242,7 +232,6 @@ export function TimelineGrid({
   const [compact, setCompact] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 1100,
   );
-  const [density, setDensity] = useState<TimelineDensity>(loadDensity);
   const [open, setOpen] = useState<{ ws: string; week: string } | null>(null);
   const [editorPos, setEditorPos] = useState<{
     left: number;
@@ -329,19 +318,10 @@ export function TimelineGrid({
     shown === "month"
       ? compact
         ? COMPACT_MONTHS
-        : density === "wide"
-          ? WIDE_MONTHS
-          : VISIBLE_MONTHS
+        : VISIBLE_MONTHS
       : compact
         ? COMPACT_WEEKS
-        : density === "wide"
-          ? WIDE_WEEKS
-          : TIMELINE_VISIBLE_WEEKS;
-
-  function persistDensity(next: TimelineDensity) {
-    setDensity(next);
-    sessionStorage.setItem(DENSITY_KEY, next);
-  }
+        : TIMELINE_VISIBLE_WEEKS;
   const columns = useMemo(() => buildColumns(range, shown, thisWeek), [range, shown, thisWeek]);
   const activeId = shown === "week" ? cursor : monthCursor;
   let cursorIndex = columns.findIndex((col) => col.id === activeId);
@@ -1031,21 +1011,6 @@ export function TimelineGrid({
           Cerrar todos
         </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {!compact ? (
-            <button
-              type="button"
-              aria-pressed={density === "wide"}
-              onClick={() => persistDensity(density === "wide" ? "normal" : "wide")}
-              className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
-                density === "wide"
-                  ? "border-navy bg-navy text-white"
-                  : "border-line bg-paper text-muted hover:text-navy"
-              }`}
-              title={density === "wide" ? "Volver a 12 semanas / 6 meses" : "Ver más columnas"}
-            >
-              Más columnas
-            </button>
-          ) : null}
           <div role="group" aria-label="Vista del timeline" className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
           <span
             aria-hidden

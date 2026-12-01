@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AngleIcon } from "@/components/ui/AngleIcon";
+import { MarqueeText } from "@/components/ui/MarqueeText";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
 import { parseDurationToHours } from "@/lib/hours-sheet";
@@ -237,11 +238,17 @@ export function HoursMatrixEditor({
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-line bg-paper">
-        <table className="w-full min-w-[64rem] border-collapse text-sm">
+      <div className="overflow-x-auto overflow-y-clip rounded-xl border border-line bg-paper">
+        <table
+          className="w-full min-w-[64rem] border-collapse text-sm"
+          style={{ ["--hrs-client" as string]: "8rem", ["--hrs-project" as string]: "9rem" }}
+        >
           <thead>
             <tr>
-              <th className="sticky left-0 top-16 z-50 w-44 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]">
+              <th
+                className="sticky left-0 top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
+                style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
+              >
                 <TimelineColumnHeader
                   label="Cliente"
                   sortKey="client"
@@ -252,7 +259,10 @@ export function HoursMatrixEditor({
                   onFilter={setClientFilter}
                 />
               </th>
-              <th className="sticky left-44 top-16 z-50 w-52 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]">
+              <th
+                className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
+                style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+              >
                 <TimelineColumnHeader
                   label="Proyecto"
                   sortKey="project"
@@ -434,32 +444,40 @@ function ProjectRows({
   return (
     <>
       <tr className="border-t border-line bg-canvas">
-        <td className="sticky left-0 z-10 bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]">
-          <div className="flex min-w-0 items-start gap-1.5">
+        <td
+          className="sticky left-0 z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+          style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
+        >
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               aria-expanded={open}
               aria-label={`${open ? "Cerrar" : "Abrir"} ${project.project}`}
               onClick={onToggle}
-              className="mt-1 shrink-0 text-muted hover:text-navy"
+              className="shrink-0 text-muted hover:text-navy"
             >
               <AngleIcon direction={open ? "down" : "right"} />
             </button>
-            <button type="button" onClick={onToggle} className="min-w-0 truncate text-left font-medium text-ink">
-              {project.client || "—"}
+            <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
+              <MarqueeText text={project.client || "—"} className="font-medium text-ink" />
             </button>
           </div>
         </td>
-        <td className="sticky left-44 z-10 bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]">
+        <td
+          className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+          style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+        >
           {project.projectId ? (
-            <a href={`/proyectos/${project.projectId}`} className="block truncate text-ink hover:text-cyan">
-              {project.project}
-            </a>
+            <MarqueeText
+              text={project.project}
+              href={`/proyectos/${project.projectId}`}
+              className="text-ink hover:text-cyan"
+            />
           ) : (
-            <span className="block truncate">
-              {project.project}
-              <span className="ml-2 text-xs font-normal text-danger">sin vínculo SMS</span>
-            </span>
+            <div className="min-w-0">
+              <MarqueeText text={project.project} className="text-ink" />
+              <div className="truncate text-xs font-normal text-danger">sin vínculo SMS</div>
+            </div>
           )}
         </td>
         <td className="px-3 py-2 text-muted">{project.people.length}</td>
@@ -564,8 +582,14 @@ function PersonRow({
 
   return (
     <tr className="border-t border-line/70">
-      <td className="sticky left-0 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]" />
-      <td className="sticky left-44 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]" />
+      <td
+        className="sticky left-0 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
+      />
+      <td
+        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+      />
       <td className="px-3 py-1.5 text-navy">{person.name}</td>
       <td className="px-3 py-1.5 tabular-nums text-ink">
         <HoursField
