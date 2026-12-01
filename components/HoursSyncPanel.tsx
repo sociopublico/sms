@@ -14,6 +14,7 @@ import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageNotice } from "@/components/ui/PageNotice";
 import { DRIVE_ROOT_FOLDER_ID } from "@/lib/drive-constants";
+import { formatHoursLoadNotice } from "@/lib/hours-redirects";
 
 type SyncFile = {
   id: string;
@@ -269,8 +270,8 @@ export function HoursSyncPanel({
                               disabled={pending || !file.personId}
                               onClick={() =>
                                 run(async () => {
-                                  await loadDriveHoursFile(file.id);
-                                  return `Cargado: ${file.fileName}`;
+                                  const result = await loadDriveHoursFile(file.id);
+                                  return formatHoursLoadNotice(result.knownProjects, result.unknownProjects);
                                 })
                               }
                             >
@@ -329,9 +330,10 @@ function StatusBadge({ status }: { status: string }) {
     synced: "cargado",
     skipped: "skip",
     error: "no compatible",
+    manual: "cargado manualmente",
   };
   const tone =
-    status === "synced"
+    status === "synced" || status === "manual"
       ? "bg-green/15 text-ink"
       : status === "pending"
         ? "bg-cyan/10 text-cyan"

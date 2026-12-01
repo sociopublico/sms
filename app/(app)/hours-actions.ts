@@ -8,6 +8,11 @@ import {
   refreshGoogleAccessToken,
 } from "@/lib/drive";
 import { DRIVE_ROOT_FOLDER_ID } from "@/lib/drive-constants";
+import {
+  redirectMapFromRows,
+  resolveHoursLabel,
+  tallyLoadedProjects,
+} from "@/lib/hours-redirects";
 import { normalizeAlias } from "@/lib/hours-sheet";
 import { createClient } from "@/lib/supabase/server";
 import { parseTogglDetailedToMonthly, projectAliasKey } from "@/lib/toggl-import";
@@ -78,8 +83,18 @@ export type LoadDriveFileResult = {
   fileName: string;
   entriesUpserted: number;
   skippedRows: number;
+  knownProjects: number;
+  unknownProjects: string[];
   warning?: string;
 };
+
+async function loadRedirectMap(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data, error } = await supabase
+    .from("hours_label_redirects")
+    .select("source_normalized, target_client_label, target_project_label");
+  if (error) throw new Error(error.message);
+  return redirectMapFromRows(data ?? []);
+}
 
 export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFileResult> {
   return withAudit(
@@ -114,14 +129,51 @@ export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFi
           throw new Error(parsed.warning);
         }
 
-        const projectMap = await resolveProjectIdMap(supabase);
-        const rows = parsed.aggregates.map((agg) => ({
+        const [projectMap, redirects] = await Promise.all([
+          resolveProjectIdMap(supabase),
+          loadRedirectMap(supabase),
+        ]);
+        const folded = new Map<
+          string,
+          {
+            raw_client_label: string;
+            raw_project_label: string;
+            project_id: string | null;
+            month_start: string;
+            hours: number;
+          }
+        >();
+        const classified: { name: string; known: boolean }[] = [];
+        for (const agg of parsed.aggregates) {
+          const target = resolveHoursLabel(agg.rawClientLabel, agg.rawProjectLabel, redirects);
+          const projectId = lookupProjectId(projectMap, target.client, target.project);
+          classified.push({
+            name: agg.rawProjectLabel || agg.rawClientLabel,
+            known: Boolean(projectId),
+          });
+          const key = `${target.client}\0${target.project}\0${agg.monthStart}`;
+          const prev = folded.get(key);
+          if (prev) {
+            prev.hours = Math.round((prev.hours + agg.hours) * 100) / 100;
+            prev.project_id = prev.project_id ?? projectId;
+          } else {
+            folded.set(key, {
+              raw_client_label: target.client,
+              raw_project_label: target.project,
+              project_id: projectId,
+              month_start: agg.monthStart,
+              hours: agg.hours,
+            });
+          }
+        }
+        const tally = tallyLoadedProjects(classified);
+        const rows = [...folded.values()].map((row) => ({
           person_id: fileRow.person_id!,
-          raw_client_label: agg.rawClientLabel,
-          raw_project_label: agg.rawProjectLabel,
-          project_id: lookupProjectId(projectMap, agg.rawClientLabel, agg.rawProjectLabel),
-          month_start: agg.monthStart,
-          hours: agg.hours,
+          raw_client_label: row.raw_client_label,
+          raw_project_label: row.raw_project_label,
+          project_id: row.project_id,
+          month_start: row.month_start,
+          hours: row.hours,
           source: "drive_csv" as const,
           source_ref: fileRow.drive_file_id,
         }));
@@ -148,6 +200,8 @@ export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFi
           fileName: fileRow.file_name,
           entriesUpserted: rows.length,
           skippedRows: parsed.skippedRows,
+          knownProjects: tally.known,
+          unknownProjects: tally.unknown,
           warning: parsed.warning,
         };
       } catch (err) {
@@ -374,5 +428,100 @@ export async function updatePersonMonthHours(input: {
       hours: input.hours,
     },
     { type: "time_entry", id: input.personId },
+  );
+}
+
+export async function addPersonToHoursProject(input: {
+  personId: string;
+  rawClientLabel: string;
+  rawProjectLabel: string;
+  projectId: string | null;
+}) {
+  return withAudit(
+    "hours.add_person",
+    async () => {
+      const session = await requireSession();
+      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      if (!input.personId) throw new Error("Falta la persona.");
+      if (!input.rawProjectLabel.trim()) throw new Error("Falta el proyecto.");
+      const supabase = await createClient();
+
+      const { data: existing, error: readError } = await supabase
+        .from("person_project_budgets")
+        .select("id")
+        .eq("person_id", input.personId)
+        .eq("raw_client_label", input.rawClientLabel)
+        .eq("raw_project_label", input.rawProjectLabel)
+        .maybeSingle();
+      if (readError) throw new Error(readError.message);
+
+      if (existing) {
+        const { error } = await supabase
+          .from("person_project_budgets")
+          .update({ added_manually: true })
+          .eq("id", existing.id);
+        if (error) throw new Error(error.message);
+      } else {
+        const { error } = await supabase.from("person_project_budgets").insert({
+          person_id: input.personId,
+          raw_client_label: input.rawClientLabel,
+          raw_project_label: input.rawProjectLabel,
+          project_id: input.projectId,
+          estimated_hours: 0,
+          added_manually: true,
+        });
+        if (error) throw new Error(error.message);
+      }
+
+      revalidatePath("/horas");
+    },
+    {
+      personId: input.personId,
+      client: input.rawClientLabel,
+      project: input.rawProjectLabel,
+    },
+    { type: "person_project_budget", id: input.personId },
+  );
+}
+
+export async function mergeHoursProjects(input: {
+  sourceClient: string;
+  sourceProject: string;
+  targetClient: string;
+  targetProject: string;
+}) {
+  return withAudit(
+    "hours.merge_projects",
+    async () => {
+      const session = await requireSession();
+      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      if (!input.sourceProject.trim() || !input.targetProject.trim()) {
+        throw new Error("Falta el proyecto.");
+      }
+      if (
+        input.sourceClient === input.targetClient &&
+        input.sourceProject === input.targetProject
+      ) {
+        throw new Error("Elegí otro proyecto.");
+      }
+      const supabase = await createClient();
+      const { error } = await supabase.rpc("merge_hours_projects", {
+        p_source_client: input.sourceClient,
+        p_source_project: input.sourceProject,
+        p_target_client: input.targetClient,
+        p_target_project: input.targetProject,
+      });
+      if (error) throw new Error(error.message);
+      revalidatePath("/horas");
+      revalidatePath("/horas/sync");
+      revalidatePath("/proyectos", "layout");
+    },
+    {
+      sourceClient: input.sourceClient,
+      sourceProject: input.sourceProject,
+      targetClient: input.targetClient,
+      targetProject: input.targetProject,
+    },
+    { type: "hours_project", id: input.targetProject },
   );
 }

@@ -16,6 +16,7 @@ import {
   sniffCsv,
 } from "@/lib/drive";
 import type { HoursFileReport, HoursInventoryReport, PersonFolderReport } from "@/lib/hours-inventory";
+import { redirectMapFromRows, resolveHoursLabel } from "@/lib/hours-redirects";
 import {
   DRIVE_HISTORICAL_SYNC_THROUGH,
   fetchHoursSheetCsv,
@@ -24,6 +25,54 @@ import {
 } from "@/lib/hours-sheet";
 import { createClient } from "@/lib/supabase/server";
 import { withAudit } from "@/lib/audit";
+
+function collapseSheetBudgets<
+  T extends {
+    person_id: string;
+    raw_client_label: string;
+    raw_project_label: string;
+    project_id: string | null;
+    estimated_hours: number;
+  },
+>(rows: T[]) {
+  const map = new Map<string, T>();
+  for (const row of rows) {
+    const key = `${row.person_id}\0${row.raw_client_label}\0${row.raw_project_label}`;
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, { ...row });
+      continue;
+    }
+    prev.estimated_hours = Math.round((prev.estimated_hours + row.estimated_hours) * 100) / 100;
+    prev.project_id = prev.project_id ?? row.project_id;
+  }
+  return [...map.values()];
+}
+
+function collapseSheetEntries<
+  T extends {
+    person_id: string;
+    raw_client_label: string;
+    raw_project_label: string;
+    project_id: string | null;
+    month_start: string;
+    hours: number;
+    source: "hours_sheet";
+  },
+>(rows: T[]) {
+  const map = new Map<string, T>();
+  for (const row of rows) {
+    const key = `${row.person_id}\0${row.raw_client_label}\0${row.raw_project_label}\0${row.month_start}\0${row.source}`;
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, { ...row });
+      continue;
+    }
+    prev.hours = Math.round((prev.hours + row.hours) * 100) / 100;
+    prev.project_id = prev.project_id ?? row.project_id;
+  }
+  return [...map.values()];
+}
 
 async function chunkedUpsert(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -292,9 +341,14 @@ export async function importHoursSheet(): Promise<HoursSheetImportResult> {
         return byName.get(name) ?? byName.get(name.toLowerCase()) ?? null;
       });
 
-      const [{ data: projectAliases }] = await Promise.all([
+      const [{ data: projectAliases }, { data: redirectRows, error: redirectError }] = await Promise.all([
         supabase.from("project_aliases").select("alias_normalized, project_id"),
+        supabase
+          .from("hours_label_redirects")
+          .select("source_normalized, target_client_label, target_project_label"),
       ]);
+      if (redirectError) throw new Error(redirectError.message);
+      const redirects = redirectMapFromRows(redirectRows ?? []);
       const projectByAlias = new Map<string, string>();
       for (const row of projectAliases ?? []) {
         if (row.project_id) projectByAlias.set(row.alias_normalized, row.project_id);
@@ -321,23 +375,33 @@ export async function importHoursSheet(): Promise<HoursSheetImportResult> {
         );
       }
 
-      const budgetRows = parsed.budgets.map((budget) => ({
-        person_id: budget.personId,
-        raw_client_label: budget.rawClientLabel,
-        raw_project_label: budget.rawProjectLabel,
-        project_id: resolveProjectId(budget.rawClientLabel, budget.rawProjectLabel),
-        estimated_hours: budget.estimatedHours,
-      }));
-      const entryRows = parsed.entries.map((entry) => ({
-        person_id: entry.personId,
-        raw_client_label: entry.rawClientLabel,
-        raw_project_label: entry.rawProjectLabel,
-        project_id: resolveProjectId(entry.rawClientLabel, entry.rawProjectLabel),
-        month_start: entry.monthStart,
-        hours: entry.hours,
-        source: "hours_sheet" as const,
-        source_ref: "hours_sheet_csv",
-      }));
+      const budgetRows = collapseSheetBudgets(
+        parsed.budgets.map((budget) => {
+          const target = resolveHoursLabel(budget.rawClientLabel, budget.rawProjectLabel, redirects);
+          return {
+            person_id: budget.personId,
+            raw_client_label: target.client,
+            raw_project_label: target.project,
+            project_id: resolveProjectId(target.client, target.project),
+            estimated_hours: budget.estimatedHours,
+          };
+        }),
+      );
+      const entryRows = collapseSheetEntries(
+        parsed.entries.map((entry) => {
+          const target = resolveHoursLabel(entry.rawClientLabel, entry.rawProjectLabel, redirects);
+          return {
+            person_id: entry.personId,
+            raw_client_label: target.client,
+            raw_project_label: target.project,
+            project_id: resolveProjectId(target.client, target.project),
+            month_start: entry.monthStart,
+            hours: entry.hours,
+            source: "hours_sheet" as const,
+            source_ref: "hours_sheet_csv",
+          };
+        }),
+      );
 
       await chunkedUpsert(supabase, "person_project_budgets", budgetRows, "person_id,raw_client_label,raw_project_label");
       await chunkedUpsert(

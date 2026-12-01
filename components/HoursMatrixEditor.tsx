@@ -1,13 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
+  addPersonToHoursProject,
+  mergeHoursProjects,
   updatePersonMonthHours,
   updatePersonProjectBudget,
 } from "@/app/(app)/hours-actions";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AngleIcon } from "@/components/ui/AngleIcon";
+import { fieldControlClass } from "@/components/ui/Field";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
@@ -19,6 +23,11 @@ export type HoursEditorPerson = {
   name: string;
   estimatedHours: number;
   hoursByMonth: Record<string, number>;
+};
+
+export type HoursCatalogPerson = {
+  id: string;
+  name: string;
 };
 
 export type HoursEditorProject = {
@@ -74,10 +83,12 @@ function uniqueOptions(values: string[]) {
 export function HoursMatrixEditor({
   months,
   projects,
+  catalogPeople,
   canEdit,
 }: {
   months: string[];
   projects: HoursEditorProject[];
+  catalogPeople: HoursCatalogPerson[];
   canEdit: boolean;
 }) {
   const [editActuals, setEditActuals] = useState(false);
@@ -98,12 +109,21 @@ export function HoursMatrixEditor({
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>({ key: "client", dir: "asc" });
   const [proyEdits, setProyEdits] = useState<Record<string, number>>({});
   const [hourEdits, setHourEdits] = useState<Record<string, number>>({});
+  const [mergeFrom, setMergeFrom] = useState<HoursEditorProject | null>(null);
+  const [mergeTo, setMergeTo] = useState("");
+  const router = useRouter();
 
   useEffect(() => {
     const apply = () => setCompact(window.innerWidth < 1100);
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
   }, []);
+
+  const memberIds = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const project of projects) map.set(project.key, project.people.map((person) => person.id));
+    return map;
+  }, [projects]);
 
   const visibleCount = Math.min(compact ? COMPACT_MONTHS : DESKTOP_MONTHS, Math.max(months.length, 1));
   const end = months.length === 0 ? 0 : Math.min(endIndex, months.length - 1);
@@ -357,6 +377,12 @@ export function HoursMatrixEditor({
                     canEditProy={canEdit}
                     canEditActuals={canEdit && editActuals}
                     pending={pending}
+                    catalogPeople={catalogPeople}
+                    memberIds={memberIds.get(project.key) ?? []}
+                    onUnify={() => {
+                      setMergeFrom(project);
+                      setMergeTo("");
+                    }}
                     onToggle={() => toggleCollapsed(project.key)}
                     onError={setError}
                     onProy={(personId, hours) => {
@@ -373,6 +399,75 @@ export function HoursMatrixEditor({
           </tbody>
         </table>
       </div>
+
+      {mergeFrom ? (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hours-merge-title"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+          >
+            <h2 id="hours-merge-title" className="text-lg font-medium text-ink">
+              Unificar {mergeFrom.project}
+            </h2>
+            <p className="text-sm text-muted">
+              Las horas de las personas en común se suman al proyecto elegido. Quienes solo están en{" "}
+              {mergeFrom.project} pasan ahí, y ese nombre queda como alias para la próxima carga.
+            </p>
+            <select
+              value={mergeTo}
+              aria-label="Proyecto destino"
+              onChange={(event) => setMergeTo(event.target.value)}
+              className={`${fieldControlClass} w-full`}
+            >
+              <option value="">Elegí un proyecto</option>
+              {projects
+                .filter((project) => project.key !== mergeFrom.key)
+                .map((project) => (
+                  <option key={project.key} value={project.key}>
+                    {project.client ? `${project.client} · ${project.project}` : project.project}
+                  </option>
+                ))}
+            </select>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => setMergeFrom(null)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="ink"
+                disabled={pending || !mergeTo}
+                onClick={() => {
+                  const target = projects.find((project) => project.key === mergeTo);
+                  if (!target) return;
+                  const source = mergeFrom;
+                  setError(null);
+                  startTransition(async () => {
+                    try {
+                      await mergeHoursProjects({
+                        sourceClient: source.client,
+                        sourceProject: source.project,
+                        targetClient: target.client,
+                        targetProject: target.project,
+                      });
+                      setMergeFrom(null);
+                      setMergeTo("");
+                      setHourEdits({});
+                      setProyEdits({});
+                      router.refresh();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "No se pudo unificar");
+                    }
+                  });
+                }}
+              >
+                Confirmar
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {confirmOpen ? (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4">
@@ -420,6 +515,9 @@ function ProjectRows({
   canEditProy,
   canEditActuals,
   pending,
+  catalogPeople,
+  memberIds,
+  onUnify,
   onToggle,
   onError,
   onProy,
@@ -434,11 +532,14 @@ function ProjectRows({
   canEditProy: boolean;
   canEditActuals: boolean;
   pending: boolean;
+  catalogPeople: HoursCatalogPerson[];
+  memberIds: string[];
+  onUnify: () => void;
   onToggle: () => void;
   onError: (value: string | null) => void;
   onProy: (personId: string, hours: number) => void;
   onMonth: (personId: string, month: string, hours: number) => void;
-  startTransition: (fn: () => void) => void;
+  startTransition: (fn: () => void | Promise<void>) => void;
 }) {
   const dif = estimated - real;
   return (
@@ -467,23 +568,36 @@ function ProjectRows({
           className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
           style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
         >
-          {project.projectId ? (
-            <MarqueeText
-              text={project.project}
-              href={`/proyectos/${project.projectId}`}
-              className="text-ink hover:text-cyan"
-            />
-          ) : (
-            <div className="min-w-0">
-              <MarqueeText text={project.project} className="text-ink" />
-              <div className="truncate text-xs font-normal text-danger">sin vínculo SMS</div>
-            </div>
-          )}
+          <div className="min-w-0">
+            {project.projectId ? (
+              <MarqueeText
+                text={project.project}
+                href={`/proyectos/${project.projectId}`}
+                className="text-ink hover:text-cyan"
+              />
+            ) : (
+              <>
+                <MarqueeText text={project.project} className="text-ink" />
+                <div className="truncate text-xs font-normal text-danger">sin vínculo SMS</div>
+              </>
+            )}
+            {canEditProy ? (
+              <button type="button" onClick={onUnify} className="text-xs font-medium text-cyan hover:underline">
+                Unificar
+              </button>
+            ) : null}
+          </div>
         </td>
         <td className="px-3 py-2 text-muted">{project.people.length}</td>
-        <td className="px-3 py-2 tabular-nums text-ink">{formatHoursClock(estimated) || "—"}</td>
-        <td className="px-3 py-2 tabular-nums text-ink">{formatHoursClock(real) || "—"}</td>
-        <td className="px-3 py-2 tabular-nums text-muted">{formatHoursClock(dif) || "—"}</td>
+        <td className="px-3 py-2 tabular-nums text-ink">
+          <HoursFigure hours={estimated} />
+        </td>
+        <td className="px-3 py-2 tabular-nums text-ink">
+          <HoursFigure hours={real} />
+        </td>
+        <td className="px-3 py-2 tabular-nums text-muted">
+          <HoursFigure hours={dif} />
+        </td>
         <td className="bg-canvas" />
         {visibleMonths.map((month) => {
           const total = project.people.reduce((sum, person) => sum + monthHours(person.hoursByMonth, month), 0);
@@ -492,7 +606,7 @@ function ProjectRows({
               key={month}
               className={`px-2 py-2 text-center tabular-nums text-ink ${isCurrentMonth(month) ? "bg-cyan/5" : ""}`}
             >
-              {formatHoursClock(total)}
+              <HoursFigure hours={total} empty="" />
             </td>
           );
         })}
@@ -515,7 +629,120 @@ function ProjectRows({
             />
           ))
         : null}
+      {open && canEditProy ? (
+        <AddPersonRow
+          project={project}
+          catalogPeople={catalogPeople}
+          memberIds={memberIds}
+          visibleMonths={visibleMonths}
+          pending={pending}
+          onError={onError}
+          startTransition={startTransition}
+        />
+      ) : null}
     </>
+  );
+}
+
+function AddPersonRow({
+  project,
+  catalogPeople,
+  memberIds,
+  visibleMonths,
+  pending,
+  onError,
+  startTransition,
+}: {
+  project: HoursEditorProject;
+  catalogPeople: HoursCatalogPerson[];
+  memberIds: string[];
+  visibleMonths: string[];
+  pending: boolean;
+  onError: (value: string | null) => void;
+  startTransition: (fn: () => void | Promise<void>) => void;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [personId, setPersonId] = useState("");
+  const taken = new Set(memberIds);
+  const options = catalogPeople.filter((person) => !taken.has(person.id));
+
+  return (
+    <tr className="border-t border-line/70">
+      <td
+        className="sticky left-0 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
+      />
+      <td
+        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+      />
+      <td className="px-3 py-1.5" colSpan={5 + visibleMonths.length}>
+        {open ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={personId}
+              disabled={pending || options.length === 0}
+              onChange={(event) => setPersonId(event.target.value)}
+              className={`${fieldControlClass} max-w-xs`}
+              aria-label={`Persona para ${project.project}`}
+            >
+              <option value="">{options.length === 0 ? "No hay más personas" : "Elegí una persona"}</option>
+              {options.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              variant="primary"
+              className="!px-3 !py-1.5 !text-xs"
+              disabled={pending || !personId}
+              onClick={() => {
+                onError(null);
+                startTransition(async () => {
+                  try {
+                    await addPersonToHoursProject({
+                      personId,
+                      rawClientLabel: project.client,
+                      rawProjectLabel: project.project,
+                      projectId: project.projectId,
+                    });
+                    setPersonId("");
+                    setOpen(false);
+                    router.refresh();
+                  } catch (err) {
+                    onError(err instanceof Error ? err.message : "No se pudo agregar la persona");
+                  }
+                });
+              }}
+            >
+              Guardar
+            </Button>
+            <button
+              type="button"
+              className="text-xs text-muted hover:text-navy"
+              onClick={() => {
+                setOpen(false);
+                setPersonId("");
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            disabled={options.length === 0}
+            className="text-sm font-medium text-cyan hover:underline disabled:cursor-not-allowed disabled:text-line disabled:no-underline"
+          >
+            + Persona
+          </button>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -600,8 +827,12 @@ function PersonRow({
           onCommit={saveProy}
         />
       </td>
-      <td className="px-3 py-1.5 tabular-nums text-ink">{formatHoursClock(real) || "—"}</td>
-      <td className="px-3 py-1.5 tabular-nums text-muted">{formatHoursClock(dif) || "—"}</td>
+      <td className="px-3 py-1.5 tabular-nums text-ink">
+        <HoursFigure hours={real} />
+      </td>
+      <td className="px-3 py-1.5 tabular-nums text-muted">
+        <HoursFigure hours={dif} />
+      </td>
       <td />
       {visibleMonths.map((month) => (
         <td
@@ -637,7 +868,8 @@ function HoursField({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? formatHoursClock(hours);
-  if (!editable) return <span>{shown}</span>;
+  if (!editable) return <HoursFigure hours={hours} empty="" />;
+  const negative = draft !== null ? draft.trim().startsWith("-") : hours < 0;
   return (
     <input
       value={shown}
@@ -658,8 +890,19 @@ function HoursField({
       onKeyDown={(event) => {
         if (event.key === "Enter") (event.target as HTMLInputElement).blur();
       }}
-      className="w-20 rounded-md border border-line bg-paper px-2 py-1 text-right tabular-nums outline-none focus:border-cyan"
+      className={`w-20 rounded-md border px-2 py-1 text-right tabular-nums outline-none focus:border-cyan ${
+        negative ? "border-danger/30 bg-danger/10 text-danger" : "border-line bg-paper"
+      }`}
       placeholder="0:00"
     />
   );
+}
+
+function HoursFigure({ hours, empty = "—" }: { hours: number; empty?: string }) {
+  const text = formatHoursClock(hours);
+  if (!text) return empty ? <>{empty}</> : null;
+  if (hours < 0) {
+    return <span className="rounded-md bg-danger/10 px-1 text-danger">{text}</span>;
+  }
+  return <>{text}</>;
 }

@@ -6,6 +6,23 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { DRIVE_ROOT_FOLDER_ID } from "@/lib/drive-constants";
 import { monthLabelEs } from "@/lib/toggl-import";
 
+async function fetchPersonMonths(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const covered = new Set<string>();
+  const size = 1000;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase
+      .from("time_entries")
+      .select("person_id, month_start")
+      .range(from, from + size - 1);
+    if (error) throw new Error(error.message);
+    const batch = data ?? [];
+    for (const row of batch) {
+      covered.add(`${row.person_id}|${String(row.month_start).slice(0, 10)}`);
+    }
+    if (batch.length < size) return covered;
+  }
+}
+
 export default async function HorasSyncPage({
   searchParams,
 }: {
@@ -15,7 +32,7 @@ export default async function HorasSyncPage({
   const { connected, error, notice, noticeKind } = await searchParams;
   const actionNotice = noticeFromSearchParams({ notice, noticeKind });
   const supabase = await createClient();
-  const [{ data: files }, { data: connection }] = await Promise.all([
+  const [{ data: files }, { data: connection }, monthsWithHours] = await Promise.all([
     supabase
       .from("drive_hours_files")
       .select(
@@ -29,6 +46,7 @@ export default async function HorasSyncPage({
       .select("connected_by, connected_at, root_folder_id")
       .eq("provider", "google")
       .maybeSingle(),
+    fetchPersonMonths(supabase),
   ]);
 
   let connectedEmail: string | null = null;
@@ -65,7 +83,13 @@ export default async function HorasSyncPage({
       personName: personName ?? null,
       inferredMonth: file.inferred_month,
       monthLabel: file.inferred_month ? monthLabelEs(file.inferred_month) : null,
-      status: file.status,
+      status:
+        file.status !== "synced" &&
+        file.person_id &&
+        file.inferred_month &&
+        monthsWithHours.has(`${file.person_id}|${String(file.inferred_month).slice(0, 10)}`)
+          ? "manual"
+          : file.status,
       syncedAt: file.synced_at,
       errorMessage: file.error_message,
     };

@@ -12,6 +12,7 @@ type BudgetRow = {
   raw_project_label: string;
   project_id: string | null;
   estimated_hours: number | string | null;
+  added_manually: boolean | null;
   people: PersonJoin;
 };
 
@@ -89,18 +90,19 @@ export default async function HorasPage() {
       supabase
         .from("person_project_budgets")
         .select(
-          "person_id, raw_client_label, raw_project_label, project_id, estimated_hours, people(display_name)",
+          "person_id, raw_client_label, raw_project_label, project_id, estimated_hours, added_manually, people(display_name)",
         )
         .order("person_id", { ascending: true })
         .range(from, to),
     ),
-    supabase.from("people").select("id").eq("hidden", false),
+    supabase.from("people").select("id, display_name").eq("hidden", false).order("display_name"),
   ]);
 
   type PersonCell = {
     personId: string;
     personName: string;
     estimatedHours: number;
+    addedManually: boolean;
     byMonth: Record<string, number>;
   };
 
@@ -129,7 +131,7 @@ export default async function HorasPage() {
   function ensurePerson(group: ProjectGroup, personId: string, personName: string) {
     let cell = group.people.get(personId);
     if (!cell) {
-      cell = { personId, personName, estimatedHours: 0, byMonth: {} };
+      cell = { personId, personName, estimatedHours: 0, addedManually: false, byMonth: {} };
       group.people.set(personId, cell);
     }
     return cell;
@@ -140,6 +142,7 @@ export default async function HorasPage() {
     const name = personNameFrom(budget.people, budget.person_id);
     const cell = ensurePerson(group, budget.person_id, name);
     cell.estimatedHours = Number(budget.estimated_hours) || 0;
+    cell.addedManually = cell.addedManually || Boolean(budget.added_manually);
   }
 
   const recordedMonths = new Set<string>();
@@ -164,7 +167,12 @@ export default async function HorasPage() {
   const projectRows = [...groups.values()]
     .map((group) => {
       const peopleRows = [...group.people.values()]
-        .filter((person) => person.estimatedHours > 0 || Object.keys(person.byMonth).length > 0)
+        .filter(
+          (person) =>
+            person.addedManually ||
+            person.estimatedHours > 0 ||
+            Object.keys(person.byMonth).length > 0,
+        )
         .sort((a, b) => a.personName.localeCompare(b.personName, "es"));
       return {
         key: group.key,
@@ -201,6 +209,10 @@ export default async function HorasPage() {
       <HoursMatrixEditor
         canEdit={session.canWrite}
         months={months}
+        catalogPeople={(people ?? []).map((person) => ({
+          id: person.id,
+          name: person.display_name,
+        }))}
         projects={projectRows.map((project) => ({
           key: project.key,
           client: project.client,
