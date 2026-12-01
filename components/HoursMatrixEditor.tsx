@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   updatePersonMonthHours,
   updatePersonProjectBudget,
 } from "@/app/(app)/hours-actions";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { AngleIcon } from "@/components/ui/AngleIcon";
+import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
+import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
 import { parseDurationToHours } from "@/lib/hours-sheet";
 import { formatHoursClock } from "@/lib/toggl-import";
 
@@ -14,7 +17,7 @@ export type HoursEditorPerson = {
   id: string;
   name: string;
   estimatedHours: number;
-  monthHours: number[];
+  hoursByMonth: Record<string, number>;
 };
 
 export type HoursEditorProject = {
@@ -26,12 +29,53 @@ export type HoursEditorProject = {
   people: HoursEditorPerson[];
 };
 
+const COLLAPSED_KEY = "hours-collapsed-projects";
+const DESKTOP_MONTHS = 6;
+const COMPACT_MONTHS = 4;
+
+type SortKey = "client" | "project" | "person";
+
+function loadCollapsed(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = sessionStorage.getItem(COLLAPSED_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function sumHours(byMonth: Record<string, number>) {
+  let total = 0;
+  for (const hours of Object.values(byMonth)) total += hours;
+  return total;
+}
+
+function monthHours(byMonth: Record<string, number>, month: string) {
+  return byMonth[month] ?? 0;
+}
+
+function defaultStart(months: string[], count: number) {
+  const now = new Date();
+  const current = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  let end = months.findIndex((month) => month.startsWith(current));
+  if (end < 0) end = months.length - 1;
+  return Math.max(0, end - count + 1);
+}
+
+function uniqueOptions(values: string[]) {
+  return [...new Set(values)]
+    .sort((a, b) => a.localeCompare(b, "es"))
+    .map((value) => ({ value, label: value || "—" }));
+}
+
 export function HoursMatrixEditor({
   months,
   projects,
   canEdit,
 }: {
-  months: { key: string; label: string }[];
+  months: string[];
   projects: HoursEditorProject[];
   canEdit: boolean;
 }) {
@@ -39,6 +83,76 @@ export function HoursMatrixEditor({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [compact, setCompact] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 1100,
+  );
+  const [endIndex, setEndIndex] = useState(() => {
+    const start = defaultStart(months, DESKTOP_MONTHS);
+    return Math.min(months.length - 1, start + DESKTOP_MONTHS - 1);
+  });
+  const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
+  const [clientFilter, setClientFilter] = useState<string[] | null>(null);
+  const [projectFilter, setProjectFilter] = useState<string[] | null>(null);
+  const [personFilter, setPersonFilter] = useState<string[] | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>({ key: "client", dir: "asc" });
+  const [proyEdits, setProyEdits] = useState<Record<string, number>>({});
+  const [hourEdits, setHourEdits] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const apply = () => setCompact(window.innerWidth < 1100);
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, []);
+
+  const visibleCount = Math.min(compact ? COMPACT_MONTHS : DESKTOP_MONTHS, Math.max(months.length, 1));
+  const end = months.length === 0 ? 0 : Math.min(endIndex, months.length - 1);
+  const start = Math.max(0, end - visibleCount + 1);
+  const visibleMonths = months.slice(start, end + 1);
+
+  const view = useMemo(() => {
+    const selected = (filter: string[] | null, value: string) => filter === null || filter.includes(value);
+    const rows = projects.flatMap((project) => {
+      if (!selected(clientFilter, project.client) || !selected(projectFilter, project.project)) return [];
+      const people = project.people
+        .filter((person) => selected(personFilter, person.name))
+        .map((person) => {
+          const hoursByMonth = { ...person.hoursByMonth };
+          const prefix = `${project.key}\0${person.id}\0`;
+          for (const [key, hours] of Object.entries(hourEdits)) {
+            if (!key.startsWith(prefix)) continue;
+            const month = key.slice(prefix.length);
+            if (hours > 0) hoursByMonth[month] = hours;
+            else delete hoursByMonth[month];
+          }
+          return {
+            ...person,
+            estimatedHours: proyEdits[`${project.key}\0${person.id}`] ?? person.estimatedHours,
+            hoursByMonth,
+          };
+        });
+      if (!people.length) return [];
+      return [{ ...project, people }];
+    });
+
+    const dir = sort?.dir === "desc" ? -1 : 1;
+    if (sort?.key === "person") {
+      for (const project of rows) {
+        project.people.sort((a, b) => a.name.localeCompare(b.name, "es") * dir);
+      }
+    }
+    rows.sort((a, b) => {
+      if (sort?.key === "project") return a.project.localeCompare(b.project, "es") * dir;
+      if (sort?.key === "person") {
+        const an = a.people[0]?.name ?? "";
+        const bn = b.people[0]?.name ?? "";
+        return an.localeCompare(bn, "es") * dir;
+      }
+      const client = a.client.localeCompare(b.client, "es");
+      if (sort?.key === "client") return client * dir || a.project.localeCompare(b.project, "es");
+      return client || a.project.localeCompare(b.project, "es");
+    });
+    return rows;
+  }, [projects, clientFilter, projectFilter, personFilter, sort, proyEdits, hourEdits]);
 
   if (!projects.length) {
     return (
@@ -51,17 +165,28 @@ export function HoursMatrixEditor({
     );
   }
 
-  function requestEnableActuals() {
-    setConfirmOpen(true);
+  function persistCollapsed(next: Set<string>) {
+    sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+    setCollapsed(next);
   }
 
-  function confirmEnableActuals() {
-    setConfirmOpen(false);
-    setEditActuals(true);
+  function toggleCollapsed(key: string) {
+    const next = new Set(collapsed);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    persistCollapsed(next);
   }
 
-  function disableActuals() {
-    setEditActuals(false);
+  function shift(dir: -1 | 1) {
+    setEndIndex((current) => {
+      const bounded = Math.min(current, months.length - 1);
+      const minEnd = Math.max(0, visibleCount - 1);
+      return Math.max(minEnd, Math.min(months.length - 1, bounded + dir));
+    });
+  }
+
+  function setSortKey(key: string, dir: SortDir) {
+    if (key === "client" || key === "project" || key === "person") setSort({ key, dir });
   }
 
   return (
@@ -82,10 +207,8 @@ export function HoursMatrixEditor({
               role="switch"
               aria-checked={editActuals}
               disabled={pending}
-              onClick={() => (editActuals ? disableActuals() : requestEnableActuals())}
-              className={`relative h-7 w-12 rounded-full transition-colors ${
-                editActuals ? "bg-cyan" : "bg-line"
-              }`}
+              onClick={() => (editActuals ? setEditActuals(false) : setConfirmOpen(true))}
+              className={`relative h-7 w-12 rounded-full transition-colors ${editActuals ? "bg-cyan" : "bg-line"}`}
             >
               <span
                 className={`absolute top-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform ${
@@ -99,35 +222,144 @@ export function HoursMatrixEditor({
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
-      <div className="overflow-auto rounded-xl border border-line bg-paper">
-        <table className="min-w-full border-collapse text-sm">
-          <thead className="sticky top-0 z-10 bg-paper">
-            <tr className="border-b border-line text-left text-muted">
-              <th className="sticky left-0 z-20 bg-paper px-3 py-2 font-medium">Cliente / Proyecto</th>
-              <th className="px-3 py-2 font-medium">Equipo</th>
-              <th className="px-3 py-2 font-medium tabular-nums">PROY</th>
-              <th className="px-3 py-2 font-medium tabular-nums">REAL</th>
-              <th className="px-3 py-2 font-medium tabular-nums">DIF</th>
-              {months.map((month) => (
-                <th key={month.key} className="whitespace-nowrap px-3 py-2 font-medium tabular-nums">
-                  {month.label}
-                </th>
-              ))}
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="text-muted">Proyectos</span>
+        <button type="button" className="text-cyan hover:underline" onClick={() => persistCollapsed(new Set())}>
+          Abrir todos
+        </button>
+        <span className="text-line">·</span>
+        <button
+          type="button"
+          className="text-cyan hover:underline"
+          onClick={() => persistCollapsed(new Set(projects.map((project) => project.key)))}
+        >
+          Cerrar todos
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-line bg-paper">
+        <table className="w-full min-w-[64rem] border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className="sticky left-0 top-16 z-50 w-44 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]">
+                <TimelineColumnHeader
+                  label="Cliente"
+                  sortKey="client"
+                  currentSort={sort}
+                  onSort={setSortKey}
+                  options={uniqueOptions(projects.map((project) => project.client))}
+                  selected={clientFilter}
+                  onFilter={setClientFilter}
+                />
+              </th>
+              <th className="sticky left-44 top-16 z-50 w-52 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]">
+                <TimelineColumnHeader
+                  label="Proyecto"
+                  sortKey="project"
+                  currentSort={sort}
+                  onSort={setSortKey}
+                  options={uniqueOptions(projects.map((project) => project.project))}
+                  selected={projectFilter}
+                  onFilter={setProjectFilter}
+                />
+              </th>
+              <th className="sticky top-16 z-40 border-b border-line bg-paper px-3 py-2.5 text-left">
+                <TimelineColumnHeader
+                  label="Equipo"
+                  sortKey="person"
+                  currentSort={sort}
+                  onSort={setSortKey}
+                  options={uniqueOptions(projects.flatMap((project) => project.people.map((person) => person.name)))}
+                  selected={personFilter}
+                  onFilter={setPersonFilter}
+                />
+              </th>
+              <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
+                PROY
+              </th>
+              <th
+                className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted"
+                title="Suma de todos los meses cargados, incluido 2025. No depende de la ventana visible."
+              >
+                REAL
+              </th>
+              <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
+                DIF
+              </th>
+              <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+                <button
+                  type="button"
+                  onClick={() => shift(-1)}
+                  disabled={start <= 0}
+                  className="flex h-11 w-full items-center justify-center text-navy hover:text-cyan disabled:cursor-default disabled:text-line"
+                  aria-label="Mes anterior"
+                >
+                  <AngleIcon direction="left" />
+                </button>
+              </th>
+              {visibleMonths.map((month) => {
+                const current = isCurrentMonth(month);
+                return (
+                  <th
+                    key={month}
+                    className={`sticky top-16 z-40 whitespace-nowrap border-b border-line px-2 py-2 text-center font-medium capitalize ${
+                      current ? "bg-[#d9eef6] text-cyan" : "bg-paper text-muted"
+                    }`}
+                  >
+                    {formatMonthLabel(month.slice(0, 7))}
+                    {current ? <div className="text-xs font-normal normal-case">hoy</div> : null}
+                  </th>
+                );
+              })}
+              <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+                <button
+                  type="button"
+                  onClick={() => shift(1)}
+                  disabled={end >= months.length - 1}
+                  className="flex h-11 w-full items-center justify-center text-navy hover:text-cyan disabled:cursor-default disabled:text-line"
+                  aria-label="Mes siguiente"
+                >
+                  <AngleIcon direction="right" />
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {projects.map((project) => (
-              <ProjectBlock
-                key={project.key}
-                project={project}
-                months={months}
-                canEditProy={canEdit}
-                canEditActuals={canEdit && editActuals}
-                pending={pending}
-                startTransition={startTransition}
-                setError={setError}
-              />
-            ))}
+            {view.length === 0 ? (
+              <tr>
+                <td colSpan={7 + visibleMonths.length} className="px-4 py-8 text-muted">
+                  No hay proyectos con esos filtros.
+                </td>
+              </tr>
+            ) : (
+              view.map((project) => {
+                const open = !collapsed.has(project.key);
+                const estimated = project.people.reduce((total, person) => total + person.estimatedHours, 0);
+                const real = project.people.reduce((total, person) => total + sumHours(person.hoursByMonth), 0);
+                return (
+                  <ProjectRows
+                    key={project.key}
+                    project={project}
+                    open={open}
+                    estimated={estimated}
+                    real={real}
+                    visibleMonths={visibleMonths}
+                    canEditProy={canEdit}
+                    canEditActuals={canEdit && editActuals}
+                    pending={pending}
+                    onToggle={() => toggleCollapsed(project.key)}
+                    onError={setError}
+                    onProy={(personId, hours) => {
+                      setProyEdits((prev) => ({ ...prev, [`${project.key}\0${personId}`]: hours }));
+                    }}
+                    onMonth={(personId, month, hours) => {
+                      setHourEdits((prev) => ({ ...prev, [`${project.key}\0${personId}\0${month}`]: hours }));
+                    }}
+                    startTransition={startTransition}
+                  />
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
@@ -151,7 +383,14 @@ export function HoursMatrixEditor({
               <Button type="button" variant="ghost" onClick={() => setConfirmOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="button" variant="ink" onClick={confirmEnableActuals}>
+              <Button
+                type="button"
+                variant="ink"
+                onClick={() => {
+                  setConfirmOpen(false);
+                  setEditActuals(true);
+                }}
+              >
                 Sí, editar a mano
               </Button>
             </div>
@@ -162,68 +401,102 @@ export function HoursMatrixEditor({
   );
 }
 
-function ProjectBlock({
+function ProjectRows({
   project,
-  months,
+  open,
+  estimated,
+  real,
+  visibleMonths,
   canEditProy,
   canEditActuals,
   pending,
+  onToggle,
+  onError,
+  onProy,
+  onMonth,
   startTransition,
-  setError,
 }: {
   project: HoursEditorProject;
-  months: { key: string; label: string }[];
+  open: boolean;
+  estimated: number;
+  real: number;
+  visibleMonths: string[];
   canEditProy: boolean;
   canEditActuals: boolean;
   pending: boolean;
+  onToggle: () => void;
+  onError: (value: string | null) => void;
+  onProy: (personId: string, hours: number) => void;
+  onMonth: (personId: string, month: string, hours: number) => void;
   startTransition: (fn: () => void) => void;
-  setError: (value: string | null) => void;
 }) {
-  const totals = useMemo(() => {
-    let estimated = 0;
-    let real = 0;
-    for (const person of project.people) {
-      estimated += person.estimatedHours;
-      real += person.monthHours.reduce((a, b) => a + b, 0);
-    }
-    return { estimated, real };
-  }, [project.people]);
-
+  const dif = estimated - real;
   return (
     <>
-      <tr className="border-t border-line bg-canvas/60">
-        <td className="sticky left-0 z-[1] bg-canvas/95 px-3 py-2 font-medium text-ink">
-          <span className="text-muted">{project.client || "—"}</span>
-          <span className="text-muted"> · </span>
+      <tr className="border-t border-line bg-canvas">
+        <td className="sticky left-0 z-10 bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]">
+          <div className="flex min-w-0 items-start gap-1.5">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`${open ? "Cerrar" : "Abrir"} ${project.project}`}
+              onClick={onToggle}
+              className="mt-1 shrink-0 text-muted hover:text-navy"
+            >
+              <AngleIcon direction={open ? "down" : "right"} />
+            </button>
+            <button type="button" onClick={onToggle} className="min-w-0 truncate text-left font-medium text-ink">
+              {project.client || "—"}
+            </button>
+          </div>
+        </td>
+        <td className="sticky left-44 z-10 bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]">
           {project.projectId ? (
-            <a href={`/proyectos/${project.projectId}`} className="text-ink hover:text-cyan">
+            <a href={`/proyectos/${project.projectId}`} className="block truncate text-ink hover:text-cyan">
               {project.project}
             </a>
           ) : (
-            <span>
+            <span className="block truncate">
               {project.project}
               <span className="ml-2 text-xs font-normal text-danger">sin vínculo SMS</span>
             </span>
           )}
         </td>
         <td className="px-3 py-2 text-muted">{project.people.length}</td>
-        <td className="px-3 py-2 tabular-nums text-ink">{formatHoursClock(totals.estimated) || "—"}</td>
-        <td className="px-3 py-2 tabular-nums text-ink">{formatHoursClock(totals.real) || "—"}</td>
-        <td className="px-3 py-2 tabular-nums text-muted" colSpan={1 + months.length} />
+        <td className="px-3 py-2 tabular-nums text-ink">{formatHoursClock(estimated) || "—"}</td>
+        <td className="px-3 py-2 tabular-nums text-ink">{formatHoursClock(real) || "—"}</td>
+        <td className="px-3 py-2 tabular-nums text-muted">{formatHoursClock(dif) || "—"}</td>
+        <td className="bg-canvas" />
+        {visibleMonths.map((month) => {
+          const total = project.people.reduce((sum, person) => sum + monthHours(person.hoursByMonth, month), 0);
+          return (
+            <td
+              key={month}
+              className={`px-2 py-2 text-center tabular-nums text-ink ${isCurrentMonth(month) ? "bg-cyan/5" : ""}`}
+            >
+              {formatHoursClock(total)}
+            </td>
+          );
+        })}
+        <td className="bg-canvas" />
       </tr>
-      {project.people.map((person) => (
-        <PersonRow
-          key={`${project.key}-${person.id}`}
-          project={project}
-          person={person}
-          months={months}
-          canEditProy={canEditProy}
-          canEditActuals={canEditActuals}
-          pending={pending}
-          startTransition={startTransition}
-          setError={setError}
-        />
-      ))}
+      {open
+        ? project.people.map((person) => (
+            <PersonRow
+              key={`${project.key}-${person.id}`}
+              project={project}
+              person={person}
+              visibleMonths={visibleMonths}
+              canEditProy={canEditProy}
+              canEditActuals={canEditActuals}
+              pending={pending}
+              onError={onError}
+              onProy={onProy}
+              onMonth={onMonth}
+              startTransition={startTransition}
+            />
+          ))
+        : null}
     </>
   );
 }
@@ -231,42 +504,32 @@ function ProjectBlock({
 function PersonRow({
   project,
   person,
-  months,
+  visibleMonths,
   canEditProy,
   canEditActuals,
   pending,
+  onError,
+  onProy,
+  onMonth,
   startTransition,
-  setError,
 }: {
   project: HoursEditorProject;
   person: HoursEditorPerson;
-  months: { key: string; label: string }[];
+  visibleMonths: string[];
   canEditProy: boolean;
   canEditActuals: boolean;
   pending: boolean;
+  onError: (value: string | null) => void;
+  onProy: (personId: string, hours: number) => void;
+  onMonth: (personId: string, month: string, hours: number) => void;
   startTransition: (fn: () => void) => void;
-  setError: (value: string | null) => void;
 }) {
-  const [proy, setProy] = useState(formatHoursClock(person.estimatedHours));
-  const [monthValues, setMonthValues] = useState(
-    person.monthHours.map((hours) => formatHoursClock(hours)),
-  );
+  const real = sumHours(person.hoursByMonth);
+  const dif = person.estimatedHours - real;
 
-  const real = monthValues.reduce((sum, value) => {
-    const parsed = parseDurationToHours(value);
-    return sum + (parsed && parsed > 0 ? parsed : 0);
-  }, 0);
-  const proyNum = parseDurationToHours(proy) ?? 0;
-  const dif = proyNum - real;
-
-  function saveProy() {
-    const hours = parseDurationToHours(proy);
-    if (hours === null) {
-      setError("PROY inválido. Usá formato 12:30 o 12.5");
-      setProy(formatHoursClock(person.estimatedHours));
-      return;
-    }
-    setError(null);
+  function saveProy(hours: number) {
+    onError(null);
+    onProy(person.id, hours);
     startTransition(() => {
       void updatePersonProjectBudget({
         personId: person.id,
@@ -275,92 +538,104 @@ function PersonRow({
         projectId: project.projectId,
         estimatedHours: hours,
       }).catch((err) => {
-        setError(err instanceof Error ? err.message : "No se pudo guardar PROY");
-        setProy(formatHoursClock(person.estimatedHours));
+        onError(err instanceof Error ? err.message : "No se pudo guardar PROY");
+        onProy(person.id, person.estimatedHours);
       });
     });
   }
 
-  function saveMonth(index: number) {
-    const raw = monthValues[index] ?? "";
-    const hours = raw.trim() === "" ? 0 : parseDurationToHours(raw);
-    if (hours === null) {
-      setError("Horas inválidas. Usá formato 12:30 o 12.5");
-      setMonthValues((prev) => {
-        const next = [...prev];
-        next[index] = formatHoursClock(person.monthHours[index] ?? 0);
-        return next;
-      });
-      return;
-    }
-    setError(null);
+  function saveMonth(month: string, hours: number) {
+    onError(null);
+    onMonth(person.id, month, hours);
     startTransition(() => {
       void updatePersonMonthHours({
         personId: person.id,
         rawClientLabel: project.client,
         rawProjectLabel: project.project,
         projectId: project.projectId,
-        monthStart: months[index].key,
+        monthStart: month,
         hours,
       }).catch((err) => {
-        setError(err instanceof Error ? err.message : "No se pudo guardar horas");
-        setMonthValues((prev) => {
-          const next = [...prev];
-          next[index] = formatHoursClock(person.monthHours[index] ?? 0);
-          return next;
-        });
+        onError(err instanceof Error ? err.message : "No se pudo guardar horas");
+        onMonth(person.id, month, person.hoursByMonth[month] ?? 0);
       });
     });
   }
 
   return (
     <tr className="border-t border-line/70">
-      <td className="sticky left-0 z-[1] bg-paper px-3 py-1.5" />
+      <td className="sticky left-0 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]" />
+      <td className="sticky left-44 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]" />
       <td className="px-3 py-1.5 text-navy">{person.name}</td>
       <td className="px-3 py-1.5 tabular-nums text-ink">
-        {canEditProy ? (
-          <input
-            value={proy}
-            disabled={pending}
-            onChange={(e) => setProy(e.target.value)}
-            onBlur={saveProy}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-            }}
-            className="w-20 rounded-md border border-line bg-paper px-2 py-1 text-right tabular-nums outline-none focus:border-cyan"
-            placeholder="0:00"
-          />
-        ) : (
-          proy || "—"
-        )}
+        <HoursField
+          hours={person.estimatedHours}
+          editable={canEditProy}
+          disabled={pending}
+          onInvalid={() => onError("PROY inválido. Usá formato 12:30 o 12.5")}
+          onCommit={saveProy}
+        />
       </td>
       <td className="px-3 py-1.5 tabular-nums text-ink">{formatHoursClock(real) || "—"}</td>
       <td className="px-3 py-1.5 tabular-nums text-muted">{formatHoursClock(dif) || "—"}</td>
-      {months.map((month, index) => (
-        <td key={`${person.id}-${month.key}`} className="px-3 py-1.5 tabular-nums text-navy">
-          {canEditActuals ? (
-            <input
-              value={monthValues[index] ?? ""}
-              disabled={pending}
-              onChange={(e) =>
-                setMonthValues((prev) => {
-                  const next = [...prev];
-                  next[index] = e.target.value;
-                  return next;
-                })
-              }
-              onBlur={() => saveMonth(index)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-              }}
-              className="w-20 rounded-md border border-line bg-paper px-2 py-1 text-right tabular-nums outline-none focus:border-cyan"
-              placeholder="0:00"
-            />
-          ) : (
-            monthValues[index] || ""
-          )}
+      <td />
+      {visibleMonths.map((month) => (
+        <td
+          key={`${person.id}-${month}`}
+          className={`px-2 py-1.5 text-center tabular-nums text-navy ${isCurrentMonth(month) ? "bg-cyan/5" : ""}`}
+        >
+          <HoursField
+            hours={monthHours(person.hoursByMonth, month)}
+            editable={canEditActuals}
+            disabled={pending}
+            onInvalid={() => onError("Horas inválidas. Usá formato 12:30 o 12.5")}
+            onCommit={(hours) => saveMonth(month, hours)}
+          />
         </td>
       ))}
+      <td />
     </tr>
+  );
+}
+
+function HoursField({
+  hours,
+  editable,
+  disabled,
+  onInvalid,
+  onCommit,
+}: {
+  hours: number;
+  editable: boolean;
+  disabled: boolean;
+  onInvalid: () => void;
+  onCommit: (hours: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? formatHoursClock(hours);
+  if (!editable) return <span>{shown}</span>;
+  return (
+    <input
+      value={shown}
+      disabled={disabled}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (draft === null) return;
+        const raw = draft.trim();
+        setDraft(null);
+        const parsed = raw === "" ? 0 : parseDurationToHours(raw);
+        if (parsed === null) {
+          onInvalid();
+          return;
+        }
+        if (Math.abs(parsed - hours) < 0.001) return;
+        onCommit(parsed);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+      }}
+      className="w-20 rounded-md border border-line bg-paper px-2 py-1 text-right tabular-nums outline-none focus:border-cyan"
+      placeholder="0:00"
+    />
   );
 }
