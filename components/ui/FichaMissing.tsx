@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { HoverTip } from "@/components/ui/HoverTip";
+import { fichaIncomplete, type FichaCompletenessInput } from "@/lib/ficha-completeness";
 
-export function missingFicha(fichaUrl: string | null | undefined) {
-  return !fichaUrl?.trim();
-}
+export { fichaIncomplete, type FichaCompletenessInput };
 
-export function FichaMissing({ href }: { href?: string }) {
+export function FichaIncomplete({ href }: { href?: string }) {
   const mark = (
-    <HoverTip content="No tiene ficha">
-      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-danger text-[12px] font-medium lowercase leading-none text-white">
+    <HoverTip content="Ficha incompleta">
+      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-danger text-[12px] font-medium lowercase leading-none text-ink">
         i
       </span>
     </HoverTip>

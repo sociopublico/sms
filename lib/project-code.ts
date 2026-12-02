@@ -1,9 +1,20 @@
 /** Prefijo de ID de contrato para proyectos internos. */
 export const INTERNAL_PROJECT_CODE_PREFIX = "InternoSocio";
 
-/** Espacios en un segmento (cliente o nombre) → guiones medios (colapsa whitespace). */
+/**
+ * Segmento del ID: sin tildes, `&` se elimina (B&B → BB),
+ * el resto de la puntuación y los espacios pasan a un solo `-`.
+ */
 export function formatCodeSegment(value: string) {
-  return value.trim().replace(/\s+/g, "-");
+  const stripped = value
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/&/g, "");
+  return stripped
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 /** `YYYY-MM-DD` (o ISO) → `yyyy-mm` para el sufijo del ID. */
@@ -19,7 +30,7 @@ export function contractSignedMonth(isoDate: string | null | undefined) {
  * - Interno: `InternoSocio_{Nombre-del-proyecto}_{yyyy-mm}`
  *
  * Espacios dentro de cliente/nombre → `-`. Separadores entre partes → `_`.
- * El sufijo `yyyy-mm` sale de la fecha de firma. Sin fecha, solo la base.
+ * El sufijo `yyyy-mm` sale de la fecha de firma cuando hay fecha. Después se puede editar.
  */
 export function buildProjectCode(
   kind: "client" | "internal",

@@ -102,7 +102,7 @@ export function WorkstreamTeam({
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-medium text-ink">Equipo</h2>
+      <h2 className="mb-3 text-lg font-medium text-ink">Equipo Socio</h2>
 
       {groups.length > 0 ? (
         <p className="mb-3 text-sm text-muted">

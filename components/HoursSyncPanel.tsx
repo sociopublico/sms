@@ -57,6 +57,7 @@ export function HoursSyncPanel({
   const [settingsOpen, setSettingsOpen] = useState(!driveConnected);
   const [openPeople, setOpenPeople] = useState<Record<string, boolean>>({});
   const [pending, startTransition] = useTransition();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function togglePerson(name: string) {
@@ -71,14 +72,17 @@ export function HoursSyncPanel({
     router.refresh();
   }
 
-  function run(action: () => Promise<string | void>) {
+  function run(key: string, action: () => Promise<string | void>) {
     setError(null);
+    setBusyKey(key);
     startTransition(async () => {
       try {
         const message = await action();
         finishWithNotice(message || "Listo.");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error");
+      } finally {
+        setBusyKey(null);
       }
     });
   }
@@ -140,7 +144,7 @@ export function HoursSyncPanel({
                 />
               </div>
             ) : (
-              <p className="text-sm text-danger">
+              <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">
                 Tu cuenta de Google no está conectada. Conectala para leer los CSV de horas.
               </p>
             )}
@@ -152,13 +156,13 @@ export function HoursSyncPanel({
               variant="primary"
               disabled={pending || !driveConnected}
               onClick={() =>
-                run(async () => {
+                run("register", async () => {
                   const result = await callAction(registerDriveHoursFiles());
                   return `Estado actualizado: ${result.upserted} archivos · ${result.syncedHistorical} históricos · ${result.pending} pendientes.`;
                 })
               }
             >
-              Actualizar estado CSVs
+              {busyKey === "register" ? "Actualizando…" : "Actualizar estado CSVs"}
             </Button>
             <p className="text-sm text-muted">
               Relee las carpetas de Drive y actualiza qué CSV hay por persona (pending / ya
@@ -172,7 +176,7 @@ export function HoursSyncPanel({
               variant="ghost"
               disabled={pending}
               onClick={() =>
-                run(async () => {
+                run("sheet", async () => {
                   const result = await callAction(importHoursSheet());
                   return (
                     `Tabla pisada: ${result.budgetsUpserted} PROY · ${result.entriesUpserted} entries` +
@@ -181,7 +185,7 @@ export function HoursSyncPanel({
                 })
               }
             >
-              Pisar tabla de horas
+              {busyKey === "sheet" ? "Importando…" : "Pisar tabla de horas"}
             </Button>
             <p className="text-sm text-muted">
               Vuelve a importar el sheet histórico (PROY + horas mensuales) y reemplaza esos datos
@@ -191,7 +195,19 @@ export function HoursSyncPanel({
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {busyKey ? (
+        <p className="text-sm text-muted" role="status">
+          {busyKey === "register"
+            ? "Actualizando el estado de los CSV…"
+            : busyKey === "sheet"
+              ? "Importando la planilla de horas…"
+              : busyKey.startsWith("skip:")
+                ? "Omitiendo el CSV…"
+                : "Cargando el CSV…"}
+        </p>
+      ) : null}
+
+      {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
 
       {!driveConnected ? (
         <p className="text-sm text-muted">
@@ -246,45 +262,47 @@ export function HoursSyncPanel({
                         key={file.id}
                         className="flex flex-wrap items-center gap-2 text-sm"
                       >
-                        <StatusBadge status={file.status} />
+                        <StatusBadge status={file.status} noMonth={!file.inferredMonth} />
                         <span className="min-w-0 flex-1 text-navy">
                           <span className="font-medium text-ink">
                             {file.monthLabel ?? "sin mes"}
                           </span>
                           <span className="text-muted"> · {file.fileName}</span>
                           {file.errorMessage ? (
-                            <span className="block text-danger">{file.errorMessage}</span>
+                            <span className="mt-1 block rounded-md bg-danger/10 px-2 py-1 text-ink">{file.errorMessage}</span>
                           ) : null}
                         </span>
                         {file.status === "pending" || file.status === "error" ? (
                           <div className="flex gap-2">
-                            <Button
-                              type="button"
-                              variant="primary"
-                              className="!px-3 !py-1.5 !text-xs"
-                              disabled={pending || !file.personId}
-                              onClick={() =>
-                                run(async () => {
-                                  const result = await callAction(loadDriveHoursFile(file.id));
-                                  return formatHoursLoadNotice(result.knownProjects, result.unknownProjects);
-                                })
-                              }
-                            >
-                              Cargar
-                            </Button>
+                            {file.status === "error" || file.inferredMonth ? (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                className="!px-3 !py-1.5 !text-xs"
+                                disabled={pending || !file.personId}
+                                onClick={() =>
+                                  run(`load:${file.id}`, async () => {
+                                    const result = await callAction(loadDriveHoursFile(file.id));
+                                    return formatHoursLoadNotice(result.knownProjects, result.unknownProjects);
+                                  })
+                                }
+                              >
+                                {busyKey === `load:${file.id}` ? "Cargando…" : "Cargar"}
+                              </Button>
+                            ) : null}
                             <Button
                               type="button"
                               variant="ghost"
                               className="!px-3 !py-1.5 !text-xs"
                               disabled={pending}
                               onClick={() =>
-                                run(async () => {
+                                run(`skip:${file.id}`, async () => {
                                   await callAction(markDriveHoursFileSkipped(file.id));
                                   return `Omitido: ${file.fileName}`;
                                 })
                               }
                             >
-                              Skip
+                              {busyKey === `skip:${file.id}` ? "Omitiendo…" : "Skip"}
                             </Button>
                           </div>
                         ) : null}
@@ -319,22 +337,24 @@ function CountPill({
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status, noMonth }: { status: string; noMonth?: boolean }) {
+  const gray = status === "skipped" || (status === "pending" && noMonth);
   const labels: Record<string, string> = {
-    pending: "pendiente",
+    pending: noMonth ? "sin mes" : "pendiente",
     synced: "cargado",
     skipped: "skip",
     error: "no compatible",
     manual: "cargado manualmente",
   };
-  const tone =
-    status === "synced" || status === "manual"
+  const tone = gray
+    ? "bg-line text-muted"
+    : status === "synced" || status === "manual"
       ? "bg-green/15 text-ink"
       : status === "pending"
         ? "bg-cyan/10 text-cyan"
         : status === "error"
           ? "bg-danger/15 text-ink"
-          : "bg-canvas text-muted";
+          : "bg-line text-muted";
   return (
     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>
       {labels[status] ?? status}

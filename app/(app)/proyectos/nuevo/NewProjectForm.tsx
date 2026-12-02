@@ -1,8 +1,9 @@
 import { createProject } from "../../project-actions";
+import { ConfirmProjectField } from "@/components/ConfirmProjectControl";
 import { ProjectContractFields } from "@/components/ProjectContractFields";
 import { ProjectFields } from "@/components/ProjectFields";
-import { Button } from "@/components/ui/Button";
 import { Field, fieldControlClass } from "@/components/ui/Field";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 
 export function NewProjectForm({ clients }: { clients: { id: string; name: string }[] }) {
   return (
@@ -17,9 +18,10 @@ export function NewProjectForm({ clients }: { clients: { id: string; name: strin
           <option value="finalizado">Finalizado</option>
         </select>
       </Field>
-      <Button type="submit" variant="primary">
+      <ConfirmProjectField />
+      <SubmitButton variant="primary" pendingLabel="Creando…">
         Crear proyecto
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

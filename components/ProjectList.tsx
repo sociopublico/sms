@@ -5,16 +5,12 @@ import Link from "next/link";
 import { updateProjectStatus, updateWorkstreamStatus } from "@/app/(app)/project-actions";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { Card } from "@/components/ui/Card";
-import { missingFicha } from "@/components/ui/FichaMissing";
+import { fichaIncomplete, type FichaCompletenessInput } from "@/lib/ficha-completeness";
 import { StatusSelect } from "@/components/ui/StatusSelect";
 
-export type ProjectListItem = {
+export type ProjectListItem = FichaCompletenessInput & {
   id: string;
-  code: string;
-  name: string;
-  ficha_url: string | null;
   status: string;
-  clientName: string;
   hasHoursAlias: boolean;
   workstreams: { id: string; name: string; status: string }[];
 };
@@ -79,7 +75,7 @@ export function ProjectList({
       {projects.map((project) => {
         const open = expanded.has(project.id);
         const count = project.workstreams.length;
-        const hasFicha = !missingFicha(project.ficha_url);
+        const hasFicha = !fichaIncomplete(project);
         const hasWorkstreams = count > 0;
         return (
           <Card key={project.id} className="p-5">
@@ -99,7 +95,7 @@ export function ProjectList({
                     <Link href={`/proyectos/${project.id}`} className="font-medium text-ink hover:text-cyan">
                       {project.name || project.code}
                     </Link>
-                    <MetaPill ok={hasFicha} okLabel="Con ficha" missingLabel="Sin ficha" />
+                    <MetaPill ok={hasFicha} okLabel="Ficha completa" missingLabel="Ficha incompleta" />
                     <MetaPill
                       ok={project.hasHoursAlias}
                       okLabel="Con label horas"

@@ -4,12 +4,16 @@ import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { updateProjectStatus, updateWorkstreamStatus } from "../../project-actions";
 import { AddWorkstreamSection } from "@/components/AddWorkstreamSection";
+import { ConfirmProjectSwitch } from "@/components/ConfirmProjectControl";
 import { FileRetentionBanner } from "@/components/FileRetentionBanner";
+import { ImportFichaButton } from "@/components/ImportFichaButton";
+import { ProjectContacts } from "@/components/ProjectContacts";
 import { ProjectEditor } from "@/components/ProjectEditor";
 import { ProjectHoursAliases } from "@/components/ProjectHoursAliases";
 import { isFileRetentionPending } from "@/lib/file-retention";
+import { fichaIncomplete } from "@/lib/ficha-completeness";
 import { Card } from "@/components/ui/Card";
-import { FichaMissing, missingFicha } from "@/components/ui/FichaMissing";
+import { FichaIncomplete } from "@/components/ui/FichaMissing";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { StatusSelect } from "@/components/ui/StatusSelect";
@@ -87,12 +91,12 @@ export default async function ProjectDetailPage({
   const session = await requireSession();
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: project }, { data: clients }, { data: aliases }, { data: unmatchedRows }] =
+  const [{ data: project }, { data: clients }, { data: aliases }, { data: unmatchedRows }, { data: contacts }] =
     await Promise.all([
       supabase
         .from("projects")
         .select(
-          "id, code, name, ficha_url, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, actual_end_on, payment_schedule, billing_point, file_retention_resolution, clients(name), workstreams(id, name, status, start_on, end_on)",
+          "id, code, name, ficha_url, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, actual_end_on, payment_schedule, billing_point, comments, confirmed_at, file_retention_resolution, clients(name), workstreams(id, name, status, start_on, end_on)",
         )
         .eq("id", id)
         .maybeSingle(),
@@ -107,6 +111,12 @@ export default async function ProjectDetailPage({
         .select("raw_client_label, raw_project_label")
         .is("project_id", null)
         .limit(2000),
+      supabase
+        .from("project_contacts")
+        .select("id, name, contact_type, job_title, email, phone, comment, sort_order")
+        .eq("project_id", id)
+        .order("sort_order")
+        .order("name"),
     ]);
   if (!project) notFound();
   const client = project.clients as { name: string } | { name: string }[] | null;
@@ -149,8 +159,26 @@ export default async function ProjectDetailPage({
     a.name.localeCompare(b.name, "es"),
   );
 
+  const fichaFields = {
+    name: project.name,
+    code: project.code,
+    kind: project.kind,
+    clientName: clientName ?? null,
+    partner: project.partner,
+    contract_signed_on: project.contract_signed_on,
+    proposal_url: project.proposal_url,
+    drive_folder_url: project.drive_folder_url,
+    planned_duration: project.planned_duration,
+    kickoff_on: project.kickoff_on,
+    end_on: project.end_on,
+    payment_schedule: project.payment_schedule,
+    billing_point: project.billing_point,
+  };
+  const incomplete = fichaIncomplete(fichaFields);
+
   return (
     <div className="mx-auto max-w-xl space-y-10">
+      {session.canWrite ? <ImportFichaButton projectId={project.id} fichaUrl={project.ficha_url} /> : null}
       <PageHeader
         kicker={
           <nav aria-label="Migas de pan" className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -184,7 +212,7 @@ export default async function ProjectDetailPage({
         }
         actions={
           <div className="flex items-center gap-2">
-            {missingFicha(project.ficha_url) ? <FichaMissing /> : null}
+            {incomplete ? <FichaIncomplete /> : null}
             <StatusSelect
               value={project.status}
               canWrite={session.canWrite}
@@ -207,11 +235,16 @@ export default async function ProjectDetailPage({
         />
       ) : null}
 
+      <ConfirmProjectSwitch
+        projectId={project.id}
+        confirmed={Boolean(project.confirmed_at)}
+        canWrite={session.canWrite}
+      />
+
       <ProjectEditor
         projectId={project.id}
         canWrite={session.canWrite}
         clients={clients ?? []}
-        detailsOpenByDefault={session.appRole === "staff"}
         values={{
           kind: project.kind,
           client_id: project.client_id,
@@ -230,7 +263,14 @@ export default async function ProjectDetailPage({
           actual_end_on: project.actual_end_on,
           payment_schedule: project.payment_schedule,
           billing_point: project.billing_point,
+          comments: project.comments,
         }}
+      />
+
+      <ProjectContacts
+        projectId={project.id}
+        canWrite={session.canWrite}
+        contacts={contacts ?? []}
       />
 
       <ProjectHoursAliases
@@ -249,10 +289,10 @@ export default async function ProjectDetailPage({
         <SectionHeading
           title="Workstreams"
           count={workstreams.length}
-          hint="Líneas de trabajo del proyecto."
+          hint="El equipo Socio y los entregables están en cada workstream."
         />
         {workstreams.length === 0 ? (
-          <p className="text-sm text-danger">Este proyecto todavía no tiene workstreams.</p>
+          <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">Este proyecto todavía no tiene workstreams.</p>
         ) : (
           <ul className="space-y-2">
             {workstreams.map((ws) => (

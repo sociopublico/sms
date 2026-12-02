@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { ProjectList } from "@/components/ProjectList";
 import { Button } from "@/components/ui/Button";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
-import { missingFicha } from "@/components/ui/FichaMissing";
+import { fichaIncomplete } from "@/lib/ficha-completeness";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 function listParam(value: string | undefined) {
@@ -28,13 +28,20 @@ export default async function ProjectsPage({
   const { status, client, ficha, horas } = await searchParams;
   const statusList = listParam(status);
   const clientList = listParam(client);
-  const fichaFilter = ficha === "con" || ficha === "sin" ? ficha : undefined;
+  const fichaFilter =
+    ficha === "completa" || ficha === "con"
+      ? "completa"
+      : ficha === "incompleta" || ficha === "sin"
+        ? "incompleta"
+        : undefined;
   const horasFilter = horas === "con" || horas === "sin" ? horas : undefined;
 
   const supabase = await createClient();
   let query = supabase
     .from("projects")
-    .select("id, code, name, ficha_url, kind, status, client_id, clients(name), workstreams(id, name, status)")
+    .select(
+      "id, code, name, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, payment_schedule, billing_point, clients(name), workstreams(id, name, status)",
+    )
     .order("name");
   if (statusList?.length === 1) query = query.eq("status", statusList[0]);
   else if (statusList && statusList.length > 1) query = query.in("status", statusList);
@@ -58,9 +65,18 @@ export default async function ProjectsPage({
       id: project.id,
       code: project.code,
       name: project.name?.trim() || "",
-      ficha_url: project.ficha_url,
-      status: project.status,
+      kind: project.kind,
       clientName: clientName ?? "",
+      partner: project.partner,
+      contract_signed_on: project.contract_signed_on,
+      proposal_url: project.proposal_url,
+      drive_folder_url: project.drive_folder_url,
+      planned_duration: project.planned_duration,
+      kickoff_on: project.kickoff_on,
+      end_on: project.end_on,
+      payment_schedule: project.payment_schedule,
+      billing_point: project.billing_point,
+      status: project.status,
       hasHoursAlias: projectsWithAlias.has(project.id),
       workstreams: [...(project.workstreams ?? [])].sort((a, b) => a.name.localeCompare(b.name, "es")),
     };
@@ -68,8 +84,8 @@ export default async function ProjectsPage({
 
   const filtered = mapped
     .filter((project) => {
-      if (fichaFilter === "con" && missingFicha(project.ficha_url)) return false;
-      if (fichaFilter === "sin" && !missingFicha(project.ficha_url)) return false;
+      if (fichaFilter === "completa" && fichaIncomplete(project)) return false;
+      if (fichaFilter === "incompleta" && !fichaIncomplete(project)) return false;
       if (horasFilter === "con" && !project.hasHoursAlias) return false;
       if (horasFilter === "sin" && project.hasHoursAlias) return false;
       return true;
@@ -118,8 +134,8 @@ export default async function ProjectsPage({
             label: "Ficha",
             type: "single",
             options: [
-              { value: "con", label: "Con ficha" },
-              { value: "sin", label: "Sin ficha" },
+              { value: "completa", label: "Completa" },
+              { value: "incompleta", label: "Incompleta" },
             ],
           },
           {

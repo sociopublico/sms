@@ -232,11 +232,11 @@ export function HoursMatrixEditor({
               aria-checked={editActuals}
               disabled={pending}
               onClick={() => (editActuals ? setEditActuals(false) : setConfirmOpen(true))}
-              className={`relative h-7 w-12 rounded-full transition-colors ${editActuals ? "bg-cyan" : "bg-line"}`}
+              className={`relative h-7 w-12 shrink-0 rounded-full p-0 transition-colors ${editActuals ? "bg-cyan" : "bg-line"}`}
             >
               <span
-                className={`absolute top-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform ${
-                  editActuals ? "translate-x-5" : "translate-x-0.5"
+                className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform ${
+                  editActuals ? "translate-x-5" : "translate-x-0"
                 }`}
               />
             </button>

@@ -6,6 +6,11 @@ import { canManageDelivery, requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addWeeks, mondayOf, toISODate } from "@/lib/dates";
 import { formPayload, withAudit } from "@/lib/audit";
+import { exposeAction } from "@/lib/action-error";
+import { downloadSpreadsheetXlsx, parseFichaWorkbook, spreadsheetIdFromUrl } from "@/lib/ficha-sheet";
+import { currentGoogleAccessToken } from "@/lib/google-token";
+import { applyFichaImport } from "@/lib/import-project-ficha";
+import { syncConfirmedProjectHours } from "@/lib/project-hours-rows";
 import { parseOptionalHttpUrl } from "@/lib/urls";
 import { syncFileRetentionTimelineMarker } from "@/lib/file-retention-sync";
 import type { FileRetentionResolution } from "@/lib/file-retention";
@@ -87,6 +92,7 @@ export async function createProject(formData: FormData) {
       const endOn = parseOptionalDate(formData, "end_on");
       const actualEndOn =
         parseOptionalDate(formData, "actual_end_on") ?? endOn;
+      const confirmed = String(formData.get("confirmed") ?? "") === "1";
       const { data: project, error } = await supabase
         .from("projects")
         .insert({
@@ -109,10 +115,13 @@ export async function createProject(formData: FormData) {
           actual_end_on: actualEndOn,
           payment_schedule: parseOptionalText(formData, "payment_schedule"),
           billing_point: parseBillingPoint(formData),
+          comments: parseOptionalText(formData, "comments"),
+          confirmed_at: confirmed ? new Date().toISOString() : null,
         })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
+      if (confirmed) await syncConfirmedProjectHours(supabase, project.id);
 
       await syncFileRetentionTimelineMarker(supabase, project.id, actualEndOn, null);
 
@@ -120,6 +129,7 @@ export async function createProject(formData: FormData) {
       revalidatePath("/timeline");
       revalidatePath("/editor");
       revalidatePath("/staff");
+      revalidatePath("/horas");
       redirect(`/proyectos/${project.id}`);
     },
     formPayload(formData),
@@ -215,6 +225,7 @@ export async function updateProject(formData: FormData) {
           actual_end_on: actualEndOn,
           payment_schedule: parseOptionalText(formData, "payment_schedule"),
           billing_point: parseBillingPoint(formData),
+          comments: parseOptionalText(formData, "comments"),
           kind,
           status: String(formData.get("status") ?? "en_curso"),
         })
@@ -303,6 +314,15 @@ export async function addAssignment(formData: FormData) {
         role_id: String(formData.get("role_id") ?? ""),
       });
       if (error) throw new Error(error.message);
+      const { data: workstream } = await supabase
+        .from("workstreams")
+        .select("project_id")
+        .eq("id", workstreamId)
+        .maybeSingle();
+      if (workstream?.project_id) {
+        await syncConfirmedProjectHours(supabase, workstream.project_id);
+        revalidatePath("/horas");
+      }
       revalidatePath(`/workstreams/${workstreamId}`);
       revalidatePath("/carga");
       revalidatePath("/timeline");
@@ -319,6 +339,7 @@ export async function removeAssignment(assignmentId: string, workstreamId: strin
       const supabase = await assertDeliveryManager();
       const { error } = await supabase.from("assignments").delete().eq("id", assignmentId);
       if (error) throw new Error(error.message);
+      // Si el proyecto está confirmado, la fila de esta persona en la planilla de horas se conserva.
       revalidatePath(`/workstreams/${workstreamId}`);
       revalidatePath("/carga");
     },
@@ -360,5 +381,109 @@ export async function setWeekTasks(workstreamId: string, weekStart: string, task
     },
     { workstreamId, weekStart, taskIds },
     { type: "workstream", id: workstreamId },
+  );
+}
+
+export async function confirmProject(projectId: string) {
+  return exposeAction(() =>
+    withAudit(
+      "projects.confirm",
+      async () => {
+        const supabase = await assertWrite();
+        const { data: project, error: readError } = await supabase
+          .from("projects")
+          .select("id, confirmed_at")
+          .eq("id", projectId)
+          .maybeSingle();
+        if (readError) throw new Error(readError.message);
+        if (!project) throw new Error("No encontré el proyecto.");
+        if (!project.confirmed_at) {
+          const { error } = await supabase
+            .from("projects")
+            .update({ confirmed_at: new Date().toISOString() })
+            .eq("id", projectId)
+            .is("confirmed_at", null);
+          if (error) throw new Error(error.message);
+        }
+        await syncConfirmedProjectHours(supabase, projectId);
+        revalidatePath(`/proyectos/${projectId}`);
+        revalidatePath("/proyectos");
+        revalidatePath("/horas");
+      },
+      { projectId },
+      { type: "project", id: projectId },
+    ),
+  );
+}
+
+export async function importProjectFicha(projectId: string, fichaUrl: string) {
+  return exposeAction(() =>
+    withAudit(
+      "projects.import_ficha",
+      async () => {
+        const supabase = await assertWrite();
+        const url = fichaUrl.trim();
+        const fileId = spreadsheetIdFromUrl(url);
+        if (!fileId) throw new Error("Esa URL no es de un spreadsheet de Google.");
+        let token: string | null = null;
+        try {
+          token = await currentGoogleAccessToken();
+        } catch {
+          token = null;
+        }
+        const bytes = await downloadSpreadsheetXlsx(fileId, token);
+        const summary = await applyFichaImport(supabase, projectId, url, parseFichaWorkbook(bytes));
+        revalidatePath(`/proyectos/${projectId}`);
+        revalidatePath("/proyectos");
+        revalidatePath("/timeline");
+        revalidatePath("/horas");
+        return { summary };
+      },
+      { projectId, fichaUrl },
+      { type: "project", id: projectId },
+    ),
+  );
+}
+
+export async function addProjectContact(formData: FormData) {
+  return withAudit(
+    "projects.add_contact",
+    async () => {
+      const supabase = await assertWrite();
+      const projectId = String(formData.get("project_id") ?? "");
+      const name = String(formData.get("name") ?? "").trim();
+      if (!projectId) throw new Error("Falta el proyecto.");
+      if (!name) throw new Error("El nombre del contacto es obligatorio.");
+      const { error } = await supabase.from("project_contacts").insert({
+        project_id: projectId,
+        name,
+        contact_type: parseOptionalText(formData, "contact_type"),
+        job_title: parseOptionalText(formData, "job_title"),
+        email: parseOptionalText(formData, "email"),
+        phone: parseOptionalText(formData, "phone"),
+        comment: parseOptionalText(formData, "comment"),
+      });
+      if (error) throw new Error(error.message);
+      revalidatePath(`/proyectos/${projectId}`);
+    },
+    formPayload(formData),
+    { type: "project", id: String(formData.get("project_id") ?? "") },
+  );
+}
+
+export async function removeProjectContact(formData: FormData) {
+  return withAudit(
+    "projects.remove_contact",
+    async () => {
+      const supabase = await assertWrite();
+      const projectId = String(formData.get("project_id") ?? "");
+      const contactId = String(formData.get("contact_id") ?? "");
+      if (!contactId) throw new Error("Falta el contacto.");
+      const { error } = await supabase.from("project_contacts").delete().eq("id", contactId);
+      if (error) throw new Error(error.message);
+      revalidatePath(`/proyectos/${projectId}`);
+    },
+    formPayload(formData),
+    { type: "project", id: String(formData.get("project_id") ?? "") },
   );
 }

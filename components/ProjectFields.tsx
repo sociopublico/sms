@@ -170,8 +170,11 @@ export function ProjectFields({
           title="Se sugiere a partir del nombre, el cliente y la fecha de firma; podés editarlo"
           className={fieldControlClass}
         />
+        <span className="mt-1 block text-xs font-normal text-muted">
+          Se arma con el cliente, el nombre y, si hay fecha de firma, el mes. Después lo podés cambiar.
+        </span>
       </Field>
-      <Field label="URL de ficha">
+      <Field label="URL del spreadsheet">
         <input
           name="ficha_url"
           defaultValue={defaultFichaUrl}

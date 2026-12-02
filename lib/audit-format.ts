@@ -30,6 +30,12 @@ const FIELD_LABEL: Record<string, string> = {
   actual_end_on: "Fin real",
   payment_schedule: "Agenda de pagos",
   billing_point: "Punto de cobro",
+  comments: "Comentarios",
+  comment: "Comentario",
+  confirmed_at: "Confirmado",
+  contact_type: "Tipo de contacto",
+  job_title: "Cargo",
+  phone: "Teléfono",
   description: "Descripción",
   triggers_invoice: "Dispara factura",
   invoice_percent: "Porcentaje",
@@ -355,6 +361,7 @@ const NOUN: Record<string, string> = {
   assignments: "la asignación",
   clients: "el cliente",
   deliverables: "el entregable",
+  project_contacts: "el contacto",
   timeline_weeks: "la semana del timeline",
   timeline_week_tasks: "la tarea de la semana",
   profiles: "el usuario",
@@ -655,6 +662,10 @@ function describeApp(
       return `Guardó la ficha del proyecto ${q(nombre) ?? q(resourceName) ?? "sin nombre"}${codigo ? ` (${codigo})` : ""}.`;
     case "projects.update_status":
       return `Pasó el proyecto ${q(resourceName) ?? q(codigo) ?? "sin nombre"} a ${estado || "otro estado"}.`;
+    case "projects.confirm":
+      return `Confirmó el proyecto ${q(resourceName) ?? "sin nombre"} y lo sumó a la planilla de horas.`;
+    case "projects.import_ficha":
+      return `Importó la ficha spreadsheet del proyecto ${q(resourceName) ?? "sin nombre"}.`;
     case "projects.file_retention_resolve": {
       const resolution = prettyValue("resolution", payloadText(payload, "resolution") ?? "");
       return resolution === "no aplica"

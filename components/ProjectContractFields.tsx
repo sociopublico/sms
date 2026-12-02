@@ -14,6 +14,7 @@ export type ProjectContractValues = {
   actual_end_on: string | null;
   payment_schedule: string | null;
   billing_point: string | null;
+  comments: string | null;
 };
 
 export function ProjectContractFields({ defaults }: { defaults?: Partial<ProjectContractValues> }) {
@@ -107,6 +108,14 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           <option value="spar">SPAR</option>
         </select>
       </Field>
+      <Field label="Comentarios">
+        <textarea
+          name="comments"
+          rows={3}
+          defaultValue={defaults?.comments ?? ""}
+          className={fieldControlClass}
+        />
+      </Field>
     </>
   );
 }
@@ -150,6 +159,7 @@ export function ProjectContractReadout({ values }: { values: ProjectContractValu
     { label: "Finalización real", value: formatDay(values.actual_end_on) },
     { label: "Agenda de pagos", value: dash(values.payment_schedule) },
     { label: "Punto de cobro", value: billingLabel(values.billing_point) },
+    { label: "Comentarios", value: dash(values.comments) },
   ];
 
   return (

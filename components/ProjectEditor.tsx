@@ -8,6 +8,7 @@ import {
 } from "@/components/ProjectContractFields";
 import { ProjectFields } from "@/components/ProjectFields";
 import { Button } from "@/components/ui/Button";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Card } from "@/components/ui/Card";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
@@ -74,37 +75,23 @@ export function ProjectEditor({
   canWrite,
   clients,
   values,
-  detailsOpenByDefault = false,
 }: {
   projectId: string;
   canWrite: boolean;
   clients: { id: string; name: string }[];
   values: ProjectEditorValues;
-  detailsOpenByDefault?: boolean;
 }) {
-  const [open, setOpen] = useState(detailsOpenByDefault);
   const [editing, setEditing] = useState(false);
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeading
-          title="Detalles del proyecto"
-          hint="Datos de contrato, fechas y links."
+          title="Ficha del proyecto"
+          hint="Datos de contrato, fechas y links. Siempre visible."
         />
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={open}
-            onClick={() => {
-              setOpen((value) => !value);
-              if (open) setEditing(false);
-            }}
-          >
-            {open ? "Ocultar detalles" : "Ver detalles"}
-          </Button>
-          {open && canWrite && !editing ? (
+          {canWrite && !editing ? (
             <Button type="button" variant="ghost" onClick={() => setEditing(true)}>
               Editar
             </Button>
@@ -112,8 +99,7 @@ export function ProjectEditor({
         </div>
       </div>
 
-      {open ? (
-        editing && canWrite ? (
+      {editing && canWrite ? (
           <Card className="p-6">
             <form
               action={async (formData) => {
@@ -136,9 +122,9 @@ export function ProjectEditor({
               />
               <ProjectContractFields defaults={values} />
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary" pendingLabel="Guardando…">
                   Guardar
-                </Button>
+                </SubmitButton>
                 <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
                   Cancelar
                 </Button>
@@ -156,7 +142,7 @@ export function ProjectEditor({
               />
               <DetailRow label="Fecha de firma" value={formatDay(values.contract_signed_on)} />
               <DetailRow label="ID de contrato" value={dash(values.code)} />
-              <DetailRow label="Ficha" value={dash(values.ficha_url)} />
+              <DetailRow label="Spreadsheet" value={<UrlOrDash href={values.ficha_url} />} />
               <DetailRow label="Partner" value={dash(values.partner)} />
               <DetailRow label="Propuesta" value={<UrlOrDash href={values.proposal_url} />} />
               <DetailRow label="Carpeta general" value={<UrlOrDash href={values.drive_folder_url} />} />
@@ -166,10 +152,10 @@ export function ProjectEditor({
               <DetailRow label="Finalización real" value={formatDay(values.actual_end_on)} />
               <DetailRow label="Agenda de pagos" value={dash(values.payment_schedule)} />
               <DetailRow label="Punto de cobro" value={billingLabel(values.billing_point)} />
+              <DetailRow label="Comentarios" value={dash(values.comments)} />
             </dl>
           </Card>
-        )
-      ) : null}
+      )}
     </section>
   );
 }

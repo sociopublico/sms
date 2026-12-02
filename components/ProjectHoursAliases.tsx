@@ -45,6 +45,7 @@ export function ProjectHoursAliases({
   canWrite: boolean;
 }) {
   const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
   const [alias, setAlias] = useState("");
   const [client, setClient] = useState("");
@@ -106,13 +107,18 @@ export function ProjectHoursAliases({
 
   return (
     <section className="space-y-4">
-      <SectionHeading
-        title="Aliases de horas"
-        count={aliases.length}
-        hint="Vinculá nombres del sheet/Toggl a este proyecto SMS para que la matriz sume acá."
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <SectionHeading
+          title="Aliases de horas"
+          count={aliases.length}
+          hint="Vinculá nombres del sheet/Toggl a este proyecto para que la matriz sume acá."
+        />
+        <Button type="button" variant="ghost" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          {open ? "Ocultar aliases" : "Ver aliases"}
+        </Button>
+      </div>
 
-      {aliases.length ? (
+      {open && aliases.length ? (
         <ul className="space-y-2">
           {aliases.map((row) => (
             <li
@@ -139,11 +145,11 @@ export function ProjectHoursAliases({
             </li>
           ))}
         </ul>
-      ) : (
+      ) : open ? (
         <p className="text-sm text-muted">Todavía no hay aliases vinculados.</p>
-      )}
+      ) : null}
 
-      {canWrite ? (
+      {open && canWrite ? (
         <form onSubmit={submitLink} className="space-y-3 rounded-xl border border-line bg-paper p-4">
           {unmatched.length ? (
             <div className="space-y-2">
@@ -182,7 +188,7 @@ export function ProjectHoursAliases({
                 </p>
               )}
               {unmatchedTruncated ? (
-                <p className="text-sm text-danger">
+                <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">
                   La lista de labels sin vincular está truncada. Vinculá aliases y volvé a cargar para
                   ver el resto.
                 </p>
@@ -206,9 +212,9 @@ export function ProjectHoursAliases({
               placeholder="ej. BID"
             />
           </Field>
-          {error ? <p className="text-sm text-danger">{error}</p> : null}
+          {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
           <Button type="submit" variant="primary" disabled={pending}>
-            Vincular alias
+            {pending ? "Vinculando…" : "Vincular alias"}
           </Button>
         </form>
       ) : null}
