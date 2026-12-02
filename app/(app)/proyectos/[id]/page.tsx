@@ -154,7 +154,7 @@ export default async function ProjectDetailPage({
     project.actual_end_on,
     project.file_retention_resolution as "done" | "not_applicable" | null,
   );
-  const canResolveRetention = session.appRole === "admin" || session.appRole === "pm";
+  const canResolveRetention = session.canEditProjects;
   const workstreams = [...(project.workstreams ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name, "es"),
   );
@@ -178,7 +178,7 @@ export default async function ProjectDetailPage({
 
   return (
     <div className="mx-auto max-w-xl space-y-10">
-      {session.canWrite ? <ImportFichaButton projectId={project.id} fichaUrl={project.ficha_url} /> : null}
+      {session.canEditProjects ? <ImportFichaButton projectId={project.id} fichaUrl={project.ficha_url} /> : null}
       <PageHeader
         kicker={
           <nav aria-label="Migas de pan" className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -215,7 +215,7 @@ export default async function ProjectDetailPage({
             {incomplete ? <FichaIncomplete /> : null}
             <StatusSelect
               value={project.status}
-              canWrite={session.canWrite}
+              canWrite={session.canEditProjects}
               onChange={updateProjectStatus.bind(null, project.id)}
             />
           </div>
@@ -238,12 +238,12 @@ export default async function ProjectDetailPage({
       <ConfirmProjectSwitch
         projectId={project.id}
         confirmed={Boolean(project.confirmed_at)}
-        canWrite={session.canWrite}
+        canWrite={session.canEditProjects}
       />
 
       <ProjectEditor
         projectId={project.id}
-        canWrite={session.canWrite}
+        canWrite={session.canEditProjects}
         clients={clients ?? []}
         values={{
           kind: project.kind,
@@ -269,13 +269,13 @@ export default async function ProjectDetailPage({
 
       <ProjectContacts
         projectId={project.id}
-        canWrite={session.canWrite}
+        canWrite={session.canEditProjects}
         contacts={contacts ?? []}
       />
 
       <ProjectHoursAliases
         projectId={project.id}
-        canWrite={session.canWrite}
+        canWrite={session.canEditProjects}
         aliases={(aliases ?? []).map((row) => ({
           id: row.id,
           alias: row.alias,
@@ -306,7 +306,7 @@ export default async function ProjectDetailPage({
                   </Link>
                   <StatusSelect
                     value={ws.status}
-                    canWrite={session.canWrite}
+                    canWrite={session.canEditProjects}
                     onChange={updateWorkstreamStatus.bind(null, ws.id)}
                   />
                   <span className="text-xs text-muted">
@@ -317,9 +317,7 @@ export default async function ProjectDetailPage({
             ))}
           </ul>
         )}
-        {session.appRole === "admin" || session.appRole === "pm" ? (
-          <AddWorkstreamSection projectId={project.id} />
-        ) : null}
+        {session.canEditProjects ? <AddWorkstreamSection projectId={project.id} /> : null}
       </section>
     </div>
   );

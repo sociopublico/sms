@@ -1,4 +1,4 @@
-import { requireWriter } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { upsertRole } from "../catalog-actions";
 import { RoleRow } from "./RoleRow";
@@ -8,7 +8,7 @@ import { Field, fieldControlClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export default async function RolesPage() {
-  const session = await requireWriter();
+  const session = await requirePeopleEditor();
   const supabase = await createClient();
   const { data: roles } = await supabase.from("roles").select("*").is("deleted_at", null).order("name");
 
@@ -18,7 +18,7 @@ export default async function RolesPage() {
         title="Roles"
         description="PM y Supervisión pueden marcarse como siempre activos: cuentan +1 si hay cualquier tarea esa semana."
       />
-      {session.canWrite ? (
+      {session.canEditPeople ? (
         <Card className="p-5">
           <form action={upsertRole} className="flex flex-wrap items-end gap-4">
             <Field label="Nombre" className="min-w-56">
@@ -42,7 +42,7 @@ export default async function RolesPage() {
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">
                 Siempre activo
               </th>
-              {session.canWrite ? (
+              {session.canEditPeople ? (
                 <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
               ) : null}
             </tr>
@@ -51,7 +51,7 @@ export default async function RolesPage() {
             {(roles ?? []).map((role) => (
               <RoleRow
                 key={role.id}
-                canWrite={session.canWrite}
+                canWrite={session.canEditPeople}
                 role={{ id: role.id, name: role.name, always_on_duty: role.always_on_duty }}
               />
             ))}

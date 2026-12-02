@@ -2,14 +2,24 @@ export function Field({
   label,
   children,
   className = "",
+  required = false,
 }: {
   label: string;
   children: React.ReactNode;
   className?: string;
+  required?: boolean;
 }) {
   return (
     <label className={`block text-sm text-navy ${className}`.trim()}>
-      <span className="mb-1 block font-medium">{label}</span>
+      <span className="mb-1 block font-medium">
+        {label}
+        {required ? (
+          <span className="text-danger" title="Requerido para la ficha completa">
+            {" "}
+            *
+          </span>
+        ) : null}
+      </span>
       <span className="block w-full [&_input]:w-full [&_select]:w-full [&_textarea]:w-full">
         {children}
       </span>

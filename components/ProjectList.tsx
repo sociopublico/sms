@@ -74,9 +74,8 @@ export function ProjectList({
     <div className="space-y-3">
       {projects.map((project) => {
         const open = expanded.has(project.id);
-        const count = project.workstreams.length;
         const hasFicha = !fichaIncomplete(project);
-        const hasWorkstreams = count > 0;
+        const hasWorkstreams = project.workstreams.length > 0;
         return (
           <Card key={project.id} className="p-5">
             <div className="flex items-start justify-between gap-4">
@@ -100,11 +99,6 @@ export function ProjectList({
                       ok={project.hasHoursAlias}
                       okLabel="Con label horas"
                       missingLabel="Sin label horas"
-                    />
-                    <MetaPill
-                      ok={hasWorkstreams}
-                      okLabel={`${count} ${count === 1 ? "workstream" : "workstreams"}`}
-                      missingLabel="Sin workstream"
                     />
                   </div>
                   <button type="button" onClick={() => toggle(project.id)} className="mt-1 block text-left">

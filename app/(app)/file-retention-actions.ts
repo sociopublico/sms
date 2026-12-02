@@ -7,10 +7,6 @@ import type { FileRetentionResolution } from "@/lib/file-retention";
 import { syncFileRetentionTimelineMarker } from "@/lib/file-retention-sync";
 import { createClient } from "@/lib/supabase/server";
 
-function canResolveRetention(appRole: string) {
-  return appRole === "admin" || appRole === "pm";
-}
-
 export async function resolveFileRetention(
   projectId: string,
   resolution: FileRetentionResolution,
@@ -20,8 +16,8 @@ export async function resolveFileRetention(
     "projects.file_retention_resolve",
     async () => {
       const session = await requireSession();
-      if (!canResolveRetention(session.appRole)) {
-        throw new Error("Solo la PM o un admin pueden cerrar este recordatorio.");
+      if (!session.canEditProjects) {
+        throw new Error("No tenés permiso para cerrar este recordatorio.");
       }
       if (resolution !== "done" && resolution !== "not_applicable") {
         throw new Error("Resolución inválida.");

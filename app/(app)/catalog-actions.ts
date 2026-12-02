@@ -7,7 +7,7 @@ import { formPayload, withAudit } from "@/lib/audit";
 
 async function assertWrite() {
   const session = await requireSession();
-  if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+  if (!session.canEditPeople) throw new Error("No tenés permiso para editar.");
   return createClient();
 }
 

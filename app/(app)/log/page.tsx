@@ -1,9 +1,11 @@
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
-  canRevertAudit,
+  auditActionTitle,
+  auditKind,
+  auditKindLabel,
   collectAuditIds,
-  describeAuditEvent,
+  describeVisibleAudit,
   formatLogWhen,
   type AuditLookups,
 } from "@/lib/audit-format";
@@ -12,83 +14,13 @@ import { Card } from "@/components/ui/Card";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
 
-const ACTION_LABEL: Record<string, string> = {
-  "page.view": "Vio página",
-  "users.set_role": "Cambió permiso",
-  "users.add_user": "Sumó usuario",
-  "users.add_editor": "Invitó editor",
-  "catalog.upsert_person": "Guardó persona",
-  "catalog.rename_person": "Renombró persona",
-  "catalog.set_person_hidden": "Ocultó/mostró persona",
-  "catalog.upsert_role": "Guardó rol",
-  "catalog.archive_role": "Archivó rol",
-  "catalog.upsert_task": "Guardó tarea",
-  "catalog.archive_task": "Archivó tarea",
-  "projects.create": "Creó proyecto",
-  "projects.create_workstream": "Creó workstream",
-  "projects.update": "Editó proyecto",
-  "projects.update_status": "Cambió status de proyecto",
-  "workstreams.create": "Creó workstream",
-  "workstreams.update": "Editó workstream",
-  "workstreams.update_status": "Cambió status de workstream",
-  "workstreams.add_assignment": "Asignó persona",
-  "workstreams.remove_assignment": "Quitó asignación",
-  "deliverables.create": "Creó entregable",
-  "deliverables.update": "Editó entregable",
-  "deliverables.archive": "Archivó entregable",
-  "deliverables.set_invoiced": "Marcó facturación de entregable",
-  "timeline.set_week_tasks": "Editó timeline",
-  "projects.file_retention_resolve": "Cerró retención de archivos",
-  "users.set_person": "Vinculó usuario con persona",
-  "hours.load_drive_file": "Importó archivo de horas",
-  "hours.skip_drive_file": "Omitió archivo de horas",
-  "hours.link_project_alias": "Vinculó alias de proyecto",
-  "hours.unlink_project_alias": "Quitó alias de proyecto",
-  "hours.update_budget": "Editó presupuesto de horas",
-  "hours.update_month": "Cargó horas del mes",
-  "hours.add_person": "Sumó persona en horas",
-  "hours.merge_projects": "Unió proyectos de horas",
-  "hours.import_sheet": "Importó planilla de horas",
-  "hours.register_drive_files": "Registró archivos de Drive",
-  "drive.connect": "Conectó Google Drive",
-  "drive.disconnect": "Desconectó Google Drive",
-  "audit.revert": "Revirtió un cambio",
-  "auth.login_failed": "Falló el login",
-};
-
-const TABLE_LABEL: Record<string, string> = {
-  timeline_week_tasks: "tarea del timeline",
-  timeline_weeks: "semana del timeline",
-  assignments: "asignación",
-  workstreams: "workstream",
-  projects: "proyecto",
-  clients: "cliente",
-  people: "persona",
-  roles: "rol",
-  tasks: "tarea",
-  profiles: "usuario",
-  editor_emails: "editor",
-  admin_emails: "admin",
-  app_emails: "usuario",
-  person_roles: "rol de persona",
-  task_roles: "rol de tarea",
-};
-
-function actionLabel(action: string) {
-  if (ACTION_LABEL[action]) return ACTION_LABEL[action];
-  const match = action.match(/^db\.(insert|update|delete)\.(.+)$/);
-  if (match) {
-    const verb = match[1] === "insert" ? "Agregó" : match[1] === "update" ? "Actualizó" : "Borró";
-    return `${verb} ${TABLE_LABEL[match[2]] ?? match[2]}`;
-  }
-  return action;
-}
-
 function roleLabel(role: string | null) {
   if (role === "admin") return "Admin";
-  if (role === "pm") return "Editor";
+  if (role === "pmom") return "PMom";
+  if (role === "pm") return "PM";
   if (role === "staff") return "Staff";
   if (role === "member") return "Lector";
+  if (role === "cursor") return "agente";
   return role ?? "—";
 }
 
@@ -227,6 +159,30 @@ async function loadResourceNames(
   return names;
 }
 
+type LogRow = {
+  id: string;
+  ids: string[] | null;
+  at: string;
+  actor_email: string | null;
+  actor_role: string | null;
+  action: string;
+  path: string | null;
+  resource_type: string | null;
+  resource_id: string | null;
+  payload: unknown;
+  ok: boolean;
+  error: string | null;
+  reverted_at: string | null;
+  group_count: number;
+  can_revert: boolean;
+};
+
+function logKind(kind: string | undefined) {
+  if (kind === "vista" || kind === "pages") return "vista";
+  if (kind === "modificacion" || kind === "writes" || kind === "db" || kind === "errors") return "modificacion";
+  return null;
+}
+
 export default async function LogPage({
   searchParams,
 }: {
@@ -234,27 +190,17 @@ export default async function LogPage({
 }) {
   await requireAdmin();
   const { kind, user, from, to } = await searchParams;
+  const selectedKind = logKind(kind);
   const supabase = await createClient();
 
-  let query = supabase
-    .from("audit_events")
-    .select(
-      "id, at, actor_email, actor_role, action, path, resource_type, resource_id, payload, ok, error, reverted_at",
-    )
-    .order("at", { ascending: false })
-    .limit(400);
-
-  if (kind === "pages") query = query.eq("action", "page.view");
-  else if (kind === "db") query = query.like("action", "db.%");
-  else if (kind === "errors") query = query.eq("ok", false);
-  else if (kind === "writes") query = query.not("action", "like", "db.%").neq("action", "page.view");
-  if (user?.trim()) query = query.eq("actor_email", user.trim().toLowerCase());
-  if (from) query = query.gte("at", `${from}T00:00:00`);
-  if (to) query = query.lte("at", `${to}T23:59:59`);
-
-  const { data: events, error } = await query;
+  const { data: events, error } = await supabase.rpc("list_audit_log", {
+    p_kind: selectedKind,
+    p_user: user?.trim() ? user.trim() : null,
+    p_from: from ? `${from}T00:00:00` : null,
+    p_to: to ? `${to}T23:59:59` : null,
+  });
   if (error) throw new Error(error.message);
-  const rows = events ?? [];
+  const rows = (events ?? []) as LogRow[];
   const [lookups, resourceNames] = await Promise.all([
     loadLookups(supabase, rows.map((event) => event.payload)),
     loadResourceNames(supabase, rows),
@@ -264,12 +210,12 @@ export default async function LogPage({
     <div className="mx-auto w-full max-w-[1080px] space-y-6">
       <PageHeader
         title="Log"
-        description="Cada visita y cada cambio queda acá, con una frase de lo que hizo la persona. En los cambios se puede revertir. Solo lo ven los admin."
+        description="Vistas y modificaciones, con el texto del botón. Cada modificación se puede revertir. Varias filas del mismo botón cuentan como una sola acción."
       />
       <UrlFilterBar
         basePath="/log"
         values={{
-          kind: kind ? [kind] : null,
+          kind: selectedKind ? [selectedKind] : null,
           user: user ? [user] : null,
           from: from ? [from] : null,
           to: to ? [to] : null,
@@ -280,26 +226,24 @@ export default async function LogPage({
             label: "Tipo",
             type: "single",
             options: [
-              { value: "writes", label: "Acciones" },
-              { value: "errors", label: "Errores" },
-              { value: "pages", label: "Páginas" },
-              { value: "db", label: "Base de datos" },
+              { value: "vista", label: "Vista" },
+              { value: "modificacion", label: "Modificación" },
             ],
           },
-          { key: "user", label: "Usuario", type: "text", placeholder: "mail@sociopublico.com" },
+          { key: "user", label: "Usuario", type: "text", placeholder: "mail o Cursor" },
           { key: "from", label: "Desde", type: "date" },
           { key: "to", label: "Hasta", type: "date" },
         ]}
       />
       <Card className="overflow-x-auto overflow-y-clip">
-        <table className="w-full min-w-[48rem] border-collapse text-sm">
+        <table className="w-full min-w-[52rem] border-collapse text-sm">
           <thead>
             <tr className="text-left text-muted">
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Cuando</th>
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Quién</th>
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Acción</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Recurso</th>
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Detalle</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Revertir</th>
             </tr>
           </thead>
           <tbody>
@@ -310,40 +254,64 @@ export default async function LogPage({
                 </td>
               </tr>
             ) : (
-              rows.map((event) => (
-                <tr key={event.id} className="border-b border-line last:border-0">
-                  <td className="whitespace-nowrap px-4 py-3 text-navy">{formatLogWhen(event.at)}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-ink">{event.actor_email ?? "—"}</div>
-                    <div className="text-muted">{roleLabel(event.actor_role)}</div>
-                  </td>
-                  <td className="px-4 py-3 text-navy">
-                    {actionLabel(event.action)}
-                    {event.path ? <div className="text-muted">{event.path}</div> : null}
-                  </td>
-                  <td className="px-4 py-3 text-muted">
-                    {TABLE_LABEL[event.resource_type ?? ""] ?? event.resource_type ?? "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <AuditDetail
-                      summary={describeAuditEvent(
-                        {
-                          action: event.action,
-                          path: event.path,
-                          payload: event.payload,
-                          ok: event.ok,
-                          resourceName: event.resource_id ? resourceNames[event.resource_id] : null,
-                        },
-                        lookups,
+              rows.map((event) => {
+                const kindOf = auditKind(event.action);
+                const ids = (event.ids?.length ? event.ids : [event.id]).join(",");
+                return (
+                  <tr key={event.id} className="border-b border-line last:border-0">
+                    <td className="whitespace-nowrap px-4 py-3 text-navy">{formatLogWhen(event.at)}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-ink">
+                        {event.actor_email === "Cursor" ? "Cursor" : (event.actor_email ?? "—")}
+                      </div>
+                      <div className="text-muted">{roleLabel(event.actor_role)}</div>
+                    </td>
+                    <td className="px-4 py-3 text-navy">
+                      <div className="text-xs font-medium uppercase tracking-wide text-muted">
+                        {auditKindLabel(kindOf)}
+                      </div>
+                      <div>{auditActionTitle(event.action, event.path, event.payload)}</div>
+                      {event.path && kindOf === "vista" ? <div className="text-muted">{event.path}</div> : null}
+                    </td>
+                    <td className="px-4 py-3">
+                      <AuditDetail
+                        summary={describeVisibleAudit(
+                          {
+                            action: event.action,
+                            path: event.path,
+                            payload: event.payload,
+                            ok: event.ok,
+                            resourceName: event.resource_id ? resourceNames[event.resource_id] : null,
+                          },
+                          lookups,
+                          event.group_count,
+                        )}
+                        error={event.error}
+                        eventIds={ids}
+                        canRevert={false}
+                        reverted={false}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      {event.can_revert ? (
+                        <AuditDetail
+                          summary=""
+                          error={null}
+                          eventIds={ids}
+                          canRevert
+                          reverted={false}
+                        />
+                      ) : event.reverted_at ? (
+                        <p className="text-xs text-muted">Revertido</p>
+                      ) : kindOf === "modificacion" && event.ok && event.action.startsWith("db.") ? (
+                        <p className="text-xs text-muted">Sin datos para revertir</p>
+                      ) : (
+                        <p className="text-muted">—</p>
                       )}
-                      error={event.error}
-                      eventId={event.id}
-                      canRevert={canRevertAudit(event.action, event.ok, event.reverted_at, event.payload)}
-                      reverted={Boolean(event.reverted_at)}
-                    />
-                  </td>
-                </tr>
-              ))
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

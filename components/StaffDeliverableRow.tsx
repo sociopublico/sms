@@ -33,9 +33,11 @@ const checkboxClass = "h-4 w-4 rounded border-line text-cyan accent-cyan";
 
 export function StaffDeliverableRow({
   item,
+  canEdit,
   showInvoicedToggle = true,
 }: {
   item: StaffDeliverableItem;
+  canEdit: boolean;
   showInvoicedToggle?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
@@ -68,13 +70,14 @@ export function StaffDeliverableRow({
         </div>
 
         {showInvoicedToggle ? (
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 pt-0.5 text-sm text-navy">
+          <label className={`flex shrink-0 items-center gap-2 pt-0.5 text-sm text-navy ${canEdit ? "cursor-pointer" : ""}`}>
             <input
               type="checkbox"
               className={checkboxClass}
               checked={item.invoiced}
-              disabled={pending}
+              disabled={pending || !canEdit}
               onChange={(event) => {
+                if (!canEdit) return;
                 const next = event.target.checked;
                 startTransition(async () => {
                   await setDeliverableInvoiced(item.id, item.workstreamId, next);

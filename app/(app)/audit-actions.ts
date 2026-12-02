@@ -14,17 +14,20 @@ export async function revertAuditEvent(
   formData: FormData,
 ): Promise<{ error: string } | null> {
   await requireAdmin();
-  const eventId = String(formData.get("eventId") ?? "").trim();
-  if (!eventId) return { error: "Falta el registro." };
+  const eventIds = String(formData.get("eventIds") ?? formData.get("eventId") ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (!eventIds.length) return { error: "Falta el registro." };
   try {
     await withAudit(
       "audit.revert",
       async () => {
         const supabase = await createClient();
-        const { error } = await supabase.rpc("revert_audit_event", { p_id: eventId });
+        const { error } = await supabase.rpc("revert_audit_events", { p_ids: eventIds });
         if (error) throw new Error(error.message);
       },
-      { eventId },
+      { eventIds },
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "No se pudo revertir.";

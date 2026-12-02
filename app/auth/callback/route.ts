@@ -53,12 +53,12 @@ export async function GET(request: Request) {
 
       const wantsDrive =
         next.startsWith("/horas/sync") || next.startsWith("/integraciones/drive");
-      const canConnectDrive = appRole === "admin" || appRole === "pm" || appRole === "staff";
+      const canConnectDrive = appRole === "admin" || appRole === "pmom" || appRole === "staff";
       if (wantsDrive && data.session?.provider_refresh_token) {
         if (!canConnectDrive || !userId) {
           const response = NextResponse.redirect(
             `${origin}/horas/sync?error=${encodeURIComponent(
-              "Tu usuario no puede conectar Google. Hace falta rol Staff, Editor o Admin.",
+              "Tu usuario no puede conectar Google. Hace falta rol PMom, Staff o Admin.",
             )}`,
           );
           response.cookies.set(clearCookie);

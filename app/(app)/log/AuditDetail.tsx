@@ -3,22 +3,22 @@ import { RevertAuditButton } from "./RevertAuditButton";
 export function AuditDetail({
   summary,
   error,
-  eventId,
+  eventIds,
   canRevert,
   reverted,
 }: {
   summary: string;
   error: string | null;
-  eventId: string;
+  eventIds: string;
   canRevert: boolean;
   reverted: boolean;
 }) {
   return (
     <div className="space-y-2">
       {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">Error: {error}</p> : null}
-      <p className="text-navy">{summary}</p>
+      {summary ? <p className="text-navy">{summary}</p> : null}
       {reverted ? <p className="text-xs text-muted">Revertido</p> : null}
-      {canRevert ? <RevertAuditButton eventId={eventId} /> : null}
+      {canRevert ? <RevertAuditButton eventIds={eventIds} /> : null}
     </div>
   );
 }

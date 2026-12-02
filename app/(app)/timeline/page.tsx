@@ -115,7 +115,7 @@ export default async function TimelinePage({
           windowStart={windowStart}
           rows={rows}
           tasks={(tasks ?? []) as TimelineTask[]}
-          canWrite={session.canWrite}
+          canWrite={session.canEditProjects}
           thisWeek={thisWeek}
         />
       </Suspense>

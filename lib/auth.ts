@@ -1,13 +1,15 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type AppRole = "admin" | "pm" | "staff" | "member";
+export type AppRole = "admin" | "pmom" | "pm" | "staff" | "member";
 
 export type SessionProfile = {
   id: string;
   email: string | null;
   appRole: AppRole;
-  canWrite: boolean;
+  canEditProjects: boolean;
+  canCreateProjects: boolean;
+  canEditPeople: boolean;
   isAdmin: boolean;
 };
 
@@ -16,15 +18,23 @@ export function homePathForRole(role: AppRole): string {
     case "staff":
       return "/staff";
     case "admin":
+    case "pmom":
     case "pm":
     case "member":
       return "/timeline";
   }
 }
 
-/** Alta de workstreams, equipo, entregables nuevos, etc. (no Staff). */
-export function canManageDelivery(role: AppRole): boolean {
-  return role === "admin" || role === "pm";
+export function canEditProjects(role: AppRole): boolean {
+  return role === "admin" || role === "pmom" || role === "staff" || role === "pm";
+}
+
+export function canCreateProjects(role: AppRole): boolean {
+  return role === "admin" || role === "pmom" || role === "staff";
+}
+
+export function canEditPeople(role: AppRole): boolean {
+  return role === "admin" || role === "pmom" || role === "staff";
 }
 
 export async function getSessionProfile(): Promise<SessionProfile | null> {
@@ -44,7 +54,9 @@ export async function getSessionProfile(): Promise<SessionProfile | null> {
     id: claims.sub,
     email: typeof claims.email === "string" ? claims.email : null,
     appRole,
-    canWrite: appRole === "admin" || appRole === "pm" || appRole === "staff",
+    canEditProjects: canEditProjects(appRole),
+    canCreateProjects: canCreateProjects(appRole),
+    canEditPeople: canEditPeople(appRole),
     isAdmin: appRole === "admin",
   };
 }
@@ -61,8 +73,14 @@ export async function requireAdmin() {
   return profile;
 }
 
-export async function requireWriter() {
+export async function requirePeopleEditor() {
   const profile = await requireSession();
-  if (!profile.canWrite) redirect(homePathForRole(profile.appRole));
+  if (!profile.canEditPeople) redirect(homePathForRole(profile.appRole));
+  return profile;
+}
+
+export async function requireProjectCreator() {
+  const profile = await requireSession();
+  if (!profile.canCreateProjects) redirect(homePathForRole(profile.appRole));
   return profile;
 }

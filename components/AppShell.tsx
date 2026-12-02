@@ -11,46 +11,34 @@ type NavItem = { href: string; label: string };
 type NavGroup = { id: string; label: string; items: NavItem[] };
 
 function buildNav({
-  canWrite,
+  canCreateProjects,
+  canSeePeople,
   isAdmin,
-  isStaff,
 }: {
-  canWrite: boolean;
+  canCreateProjects: boolean;
+  canSeePeople: boolean;
   isAdmin: boolean;
-  isStaff: boolean;
 }): NavGroup[] {
-  const proyectos: NavItem[] = [{ href: "/proyectos", label: "Lista de proyectos" }];
-  if (canWrite) proyectos.push({ href: "/proyectos/nuevo", label: "Nuevo proyecto" });
-
-  const personasItems: NavItem[] = [
-    { href: "/personas", label: "Personas" },
-    { href: "/carga", label: "Workload" },
+  const proyectos: NavItem[] = [
+    { href: "/timeline", label: "Timeline" },
+    { href: "/proyectos", label: "Lista de proyectos" },
+    { href: "/staff", label: "Entregables" },
   ];
-  if (canWrite) {
-    personasItems.push({ href: "/tareas", label: "Tareas" }, { href: "/roles", label: "Roles" });
-  }
+  if (canCreateProjects) proyectos.push({ href: "/proyectos/nuevo", label: "Nuevo proyecto" });
 
-  const groups: NavGroup[] = [
-    { id: "proyectos", label: "Proyectos", items: proyectos },
-    { id: "timeline", label: "Timeline", items: [{ href: "/timeline", label: "Timeline" }] },
-    { id: "personas", label: "Personas", items: personasItems },
-  ];
+  const groups: NavGroup[] = [{ id: "proyectos", label: "Proyectos", items: proyectos }];
 
-  if (isStaff) {
+  if (canSeePeople) {
     groups.push({
-      id: "entregables",
-      label: "Entregables",
-      items: [{ href: "/staff", label: "Entregables" }],
-    });
-  }
-
-  if (canWrite) {
-    groups.push({
-      id: "horas",
-      label: "Horas",
+      id: "personas",
+      label: "Personas",
       items: [
         { href: "/horas", label: "Tabla de horas" },
         { href: "/horas/sync", label: "Sync de horas" },
+        { href: "/personas", label: "Lista de personas" },
+        { href: "/carga", label: "Workload" },
+        { href: "/tareas", label: "Tareas" },
+        { href: "/roles", label: "Roles" },
       ],
     });
   }
@@ -65,6 +53,12 @@ function buildNav({
       ],
     });
   }
+
+  groups.push({
+    id: "ayuda",
+    label: "Ayuda",
+    items: [{ href: "/ayuda", label: "Ayuda" }],
+  });
 
   return groups;
 }
@@ -224,22 +218,22 @@ function MobileGroup({
 
 export function AppShell({
   displayName,
-  canWrite,
+  canCreateProjects,
+  canSeePeople,
   isAdmin,
-  isStaff,
   homeHref,
   children,
 }: {
   displayName: string;
-  canWrite: boolean;
+  canCreateProjects: boolean;
+  canSeePeople: boolean;
   isAdmin: boolean;
-  isStaff: boolean;
   homeHref: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const nav = buildNav({ canWrite, isAdmin, isStaff });
+  const nav = buildNav({ canCreateProjects, canSeePeople, isAdmin });
 
   async function logout() {
     const supabase = createClient();

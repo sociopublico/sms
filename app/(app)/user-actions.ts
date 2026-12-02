@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";
 
 function parseRole(raw: string): AppRole {
-  if (raw === "admin" || raw === "pm" || raw === "staff" || raw === "member") return raw;
+  if (raw === "admin" || raw === "pmom" || raw === "pm" || raw === "staff" || raw === "member") return raw;
   throw new Error("Permiso inválido.");
 }
 

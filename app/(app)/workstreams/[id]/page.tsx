@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canManageDelivery, requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { WorkstreamDeliverables } from "@/components/WorkstreamDeliverables";
 import { WorkstreamEditor } from "@/components/WorkstreamEditor";
@@ -64,7 +64,7 @@ export default async function WorkstreamPage({
   const projectLabel = proj?.name?.trim() || proj?.code || "Sin proyecto";
   const startLabel = formatDay(ws.start_on) ?? "Sin inicio";
   const endLabel = formatDay(ws.end_on) ?? "Sin fin";
-  const canManage = canManageDelivery(session.appRole);
+  const canManage = session.canEditProjects;
 
   const teamAssignments = (ws.assignments ?? []).map((asg) => ({
     id: asg.id,
@@ -120,12 +120,12 @@ export default async function WorkstreamPage({
         workstreamId={ws.id}
         name={ws.name}
         status={ws.status}
-        canWrite={session.canWrite}
+        canWrite={session.canEditProjects}
       />
 
       <WorkstreamDeliverables
         workstreamId={ws.id}
-        canEdit={session.canWrite}
+        canEdit={session.canEditProjects}
         canManage={canManage}
         deliverables={deliverables ?? []}
       />

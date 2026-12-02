@@ -14,19 +14,17 @@ export type FichaCompletenessInput = {
   billing_point: string | null;
 };
 
-/** Campos de la pestaña Proyecto de la ficha. Comentarios y contactos pueden ir vacíos. */
+/** Ficha completa: todos los campos menos partner, kickoff, spreadsheet, finalización real y comentarios. */
 export function fichaIncomplete(project: FichaCompletenessInput) {
   const client = project.kind === "internal" ? "interno" : project.clientName;
   return [
     project.name,
     project.code,
     client,
-    project.partner,
     project.contract_signed_on,
     project.proposal_url,
     project.drive_folder_url,
     project.planned_duration,
-    project.kickoff_on,
     project.end_on,
     project.payment_schedule,
     project.billing_point,

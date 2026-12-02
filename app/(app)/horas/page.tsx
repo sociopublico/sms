@@ -1,4 +1,4 @@
-import { requireWriter } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { HoursMatrixEditor } from "@/components/HoursMatrixEditor";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -23,6 +23,7 @@ type EntryRow = {
   project_id: string | null;
   month_start: string;
   hours: number | string | null;
+  source: string;
   people: PersonJoin;
 };
 
@@ -72,7 +73,7 @@ async function fetchPages<T>(
 }
 
 export default async function HorasPage() {
-  const session = await requireWriter();
+  const session = await requirePeopleEditor();
   const supabase = await createClient();
 
   const [entries, budgets, statuses, { data: people }] = await Promise.all([
@@ -80,7 +81,7 @@ export default async function HorasPage() {
       supabase
         .from("time_entries")
         .select(
-          "person_id, raw_client_label, raw_project_label, project_id, month_start, hours, people(display_name)",
+          "person_id, raw_client_label, raw_project_label, project_id, month_start, hours, source, people(display_name)",
         )
         .order("month_start", { ascending: true })
         .order("person_id", { ascending: true })
@@ -122,6 +123,9 @@ export default async function HorasPage() {
     client: string;
     project: string;
     projectId: string | null;
+    fromSheet: boolean;
+    fromReport: boolean;
+    hasSheetBudget: boolean;
     people: Map<string, PersonCell>;
   };
 
@@ -131,7 +135,16 @@ export default async function HorasPage() {
     const key = `${client}\0${project}`;
     let group = groups.get(key);
     if (!group) {
-      group = { key, client, project, projectId, people: new Map() };
+      group = {
+        key,
+        client,
+        project,
+        projectId,
+        fromSheet: false,
+        fromReport: false,
+        hasSheetBudget: false,
+        people: new Map(),
+      };
       groups.set(key, group);
     } else if (!group.projectId && projectId) {
       group.projectId = projectId;
@@ -154,6 +167,7 @@ export default async function HorasPage() {
     const cell = ensurePerson(group, budget.person_id, name);
     cell.estimatedHours = Number(budget.estimated_hours) || 0;
     cell.addedManually = cell.addedManually || Boolean(budget.added_manually);
+    if (!budget.added_manually) group.hasSheetBudget = true;
   }
 
   const recordedMonths = new Set<string>();
@@ -163,6 +177,8 @@ export default async function HorasPage() {
     if (hours <= 0) continue;
     recordedMonths.add(month);
     const group = ensureGroup(entry.raw_client_label, entry.raw_project_label, entry.project_id);
+    if (entry.source === "hours_sheet") group.fromSheet = true;
+    else if (entry.source === "drive_csv") group.fromReport = true;
     const name = personNameFrom(entry.people, entry.person_id);
     const cell = ensurePerson(group, entry.person_id, name);
     cell.byMonth[month] = (cell.byMonth[month] ?? 0) + hours;
@@ -185,11 +201,20 @@ export default async function HorasPage() {
             Object.keys(person.byMonth).length > 0,
         )
         .sort((a, b) => a.personName.localeCompare(b.personName, "es"));
+      const fromSheet = group.fromSheet || statusByProject.has(group.key);
+      const linkIssue: "unknown" | "unlinked" | null = group.projectId
+        ? null
+        : fromSheet || (group.hasSheetBudget && !group.fromReport)
+          ? "unlinked"
+          : group.fromReport
+            ? "unknown"
+            : null;
       return {
         key: group.key,
         client: group.client,
         project: group.project,
         projectId: group.projectId,
+        linkIssue,
         sheetStatus: statusByProject.get(group.key) ?? "",
         people: peopleRows,
       };
@@ -211,7 +236,7 @@ export default async function HorasPage() {
         title="Horas"
         description="PROY contra las horas reales de todos los meses, incluido 2025. Las columnas son una ventana: las flechas mueven mes a mes."
         actions={
-          session.isAdmin || session.canWrite ? (
+          session.canEditPeople ? (
             <a href="/horas/sync" className="text-sm font-medium text-cyan hover:text-cyan">
               Sync CSV →
             </a>
@@ -219,7 +244,7 @@ export default async function HorasPage() {
         }
       />
       <HoursMatrixEditor
-        canEdit={session.canWrite}
+        canEdit={session.canEditPeople}
         months={months}
         catalogPeople={(people ?? []).map((person) => ({
           id: person.id,
@@ -230,7 +255,7 @@ export default async function HorasPage() {
           client: project.client,
           project: project.project,
           projectId: project.projectId,
-          linked: Boolean(project.projectId),
+          linkIssue: project.linkIssue,
           sheetStatus: project.sheetStatus,
           people: project.people.map((person) => ({
             id: person.personId,

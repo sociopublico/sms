@@ -98,7 +98,7 @@ export default async function ProjectsPage({
         title="Proyectos"
         description="Contrato (ID) con cero o más workstreams."
         actions={
-          session.canWrite ? (
+          session.canCreateProjects ? (
             <Button href="/proyectos/nuevo" variant="primary">
               Nuevo proyecto
             </Button>
@@ -149,7 +149,7 @@ export default async function ProjectsPage({
           },
         ]}
       />
-      <ProjectList canWrite={session.canWrite} projects={filtered} />
+      <ProjectList canWrite={session.canEditProjects} projects={filtered} />
     </div>
   );
 }

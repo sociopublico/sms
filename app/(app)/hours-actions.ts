@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { describeError, exposeAction } from "@/lib/action-error";
-import { requireSession, requireWriter } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { withAudit } from "@/lib/audit";
 import {
   downloadDriveFileText,
@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseTogglDetailedToMonthly, projectAliasKey } from "@/lib/toggl-import";
 
 async function getUsableAccessToken() {
-  const session = await requireWriter();
+  const session = await requirePeopleEditor();
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from("drive_connections")
@@ -226,7 +226,7 @@ export async function markDriveHoursFileSkipped(fileRowId: string) {
   return exposeAction(() => withAudit(
     "hours.skip_drive_file",
     async () => {
-      await requireWriter();
+      await requirePeopleEditor();
       const supabase = await createClient();
       const { error } = await supabase
         .from("drive_hours_files")
@@ -248,8 +248,7 @@ export async function linkProjectAlias(formData: FormData) {
   return exposeAction(() => withAudit(
     "hours.link_project_alias",
     async () => {
-      const session = await requireSession();
-      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      await requirePeopleEditor();
       const supabase = await createClient();
 
       const projectId = String(formData.get("project_id") ?? "");
@@ -326,8 +325,7 @@ export async function unlinkProjectAlias(formData: FormData) {
   return exposeAction(() => withAudit(
     "hours.unlink_project_alias",
     async () => {
-      const session = await requireSession();
-      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      await requirePeopleEditor();
       const supabase = await createClient();
       const aliasId = String(formData.get("alias_id") ?? "");
       const projectId = String(formData.get("project_id") ?? "");
@@ -358,8 +356,7 @@ export async function updatePersonProjectBudget(input: {
   return exposeAction(() => withAudit(
     "hours.update_budget",
     async () => {
-      const session = await requireSession();
-      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      await requirePeopleEditor();
       if (input.estimatedHours < 0) throw new Error("PROY no puede ser negativo.");
       const supabase = await createClient();
       const { error } = await supabase.from("person_project_budgets").upsert(
@@ -395,8 +392,7 @@ export async function updatePersonMonthHours(input: {
   return exposeAction(() => withAudit(
     "hours.update_month",
     async () => {
-      const session = await requireSession();
-      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      await requirePeopleEditor();
       if (input.hours < 0) throw new Error("Las horas no pueden ser negativas.");
       const supabase = await createClient();
 
@@ -444,8 +440,7 @@ export async function addPersonToHoursProject(input: {
   return exposeAction(() => withAudit(
     "hours.add_person",
     async () => {
-      const session = await requireSession();
-      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      await requirePeopleEditor();
       if (!input.personId) throw new Error("Falta la persona.");
       if (!input.rawProjectLabel.trim()) throw new Error("Falta el proyecto.");
       const supabase = await createClient();
@@ -497,8 +492,7 @@ export async function mergeHoursProjects(input: {
   return exposeAction(() => withAudit(
     "hours.merge_projects",
     async () => {
-      const session = await requireSession();
-      if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+      await requirePeopleEditor();
       if (!input.sourceProject.trim() || !input.targetProject.trim()) {
         throw new Error("Falta el proyecto.");
       }

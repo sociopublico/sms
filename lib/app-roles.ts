@@ -1,9 +1,10 @@
-export const ROLE_OPTIONS = ["member", "staff", "pm", "admin"] as const;
+export const ROLE_OPTIONS = ["pmom", "staff", "pm", "admin", "member"] as const;
 export type RoleValue = (typeof ROLE_OPTIONS)[number];
 
 export const ROLE_LABEL: Record<RoleValue, string> = {
-  member: "Lector",
+  pmom: "PMom",
   staff: "Staff",
-  pm: "Editor",
+  pm: "PM",
   admin: "Admin",
+  member: "Lector",
 };

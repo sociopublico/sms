@@ -32,12 +32,14 @@ export type HoursCatalogPerson = {
   name: string;
 };
 
+export type HoursLinkIssue = "unknown" | "unlinked";
+
 export type HoursEditorProject = {
   key: string;
   client: string;
   project: string;
   projectId: string | null;
-  linked: boolean;
+  linkIssue: HoursLinkIssue | null;
   sheetStatus: string;
   people: HoursEditorPerson[];
 };
@@ -606,18 +608,20 @@ function ProjectRows({
           }}
         >
           <div className="min-w-0">
-            {project.projectId ? (
-              <MarqueeText
-                text={project.project}
-                href={`/proyectos/${project.projectId}`}
-                className="text-ink hover:text-cyan"
-              />
-            ) : (
-              <>
-                <MarqueeText text={project.project} className="text-ink" />
-                <div className="truncate rounded bg-danger/10 px-1 text-xs font-normal text-ink">sin vínculo SMS</div>
-              </>
-            )}
+            <div className="flex min-w-0 items-center gap-1">
+              <div className="min-w-0 flex-1">
+                {project.projectId ? (
+                  <MarqueeText
+                    text={project.project}
+                    href={`/proyectos/${project.projectId}`}
+                    className="text-ink hover:text-cyan"
+                  />
+                ) : (
+                  <MarqueeText text={project.project} className="text-ink" />
+                )}
+              </div>
+              {project.linkIssue ? <HoursLinkMark issue={project.linkIssue} /> : null}
+            </div>
             {canEditProy ? (
               <button type="button" onClick={onUnify} className="text-xs font-medium text-cyan hover:underline">
                 Unificar
@@ -678,6 +682,23 @@ function ProjectRows({
         />
       ) : null}
     </>
+  );
+}
+
+function HoursLinkMark({ issue }: { issue: HoursLinkIssue }) {
+  const label =
+    issue === "unknown"
+      ? "Proyecto - cliente no reconocido, es necesario unificar con un proyecto existente"
+      : "Es necesario vincular este proyecto desde la lista de proyectos";
+  const tone = issue === "unknown" ? "border-danger text-danger" : "border-cyan text-cyan";
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className={`inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border text-[11px] font-serif italic leading-none ${tone}`}
+    >
+      i
+    </span>
   );
 }
 

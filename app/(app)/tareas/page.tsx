@@ -1,4 +1,4 @@
-import { requireWriter } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { archiveTask, upsertTask } from "../catalog-actions";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +9,7 @@ import { Field, fieldControlClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export default async function TasksPage() {
-  const session = await requireWriter();
+  const session = await requirePeopleEditor();
   const supabase = await createClient();
   const [{ data: tasks }, { data: roles }] = await Promise.all([
     supabase
@@ -26,7 +26,7 @@ export default async function TasksPage() {
         title="Tareas × rol"
         description="El color pinta el Gantt. Los roles asociados son quienes se enteran esa semana. On hold no dispara ejecución."
       />
-      {session.canWrite ? (
+      {session.canEditPeople ? (
         <Card className="p-5">
           <form action={upsertTask} className="space-y-4">
             <Field label="Nueva tarea" className="max-w-sm">
@@ -60,7 +60,7 @@ export default async function TasksPage() {
             <tr className="border-b border-line text-left text-muted">
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Tarea</th>
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Roles</th>
-              {session.canWrite ? (
+              {session.canEditPeople ? (
                 <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
               ) : null}
             </tr>
@@ -85,7 +85,7 @@ export default async function TasksPage() {
                     {task.name}
                   </td>
                   <td className="px-4 py-3 text-muted">{roleNames || "—"}</td>
-                  {session.canWrite ? (
+                  {session.canEditPeople ? (
                     <td className="px-4 py-3 text-right">
                       <ConfirmDelete label={task.name} action={archiveTask.bind(null, task.id)} />
                     </td>

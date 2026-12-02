@@ -1,23 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { canManageDelivery, requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";
 import { parseOptionalHttpUrl } from "@/lib/urls";
 
-async function assertWrite() {
+async function assertProjectEditor() {
   const session = await requireSession();
-  if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+  if (!session.canEditProjects) throw new Error("No tenés permiso para editar.");
   return { supabase: await createClient(), session };
-}
-
-async function assertDeliveryManager() {
-  const { supabase, session } = await assertWrite();
-  if (!canManageDelivery(session.appRole)) {
-    throw new Error("No tenés permiso para esta acción.");
-  }
-  return supabase;
 }
 
 function parseDeliverableKind(formData: FormData) {
@@ -62,7 +54,7 @@ export async function createDeliverable(formData: FormData) {
   return withAudit(
     "deliverables.create",
     async () => {
-      const supabase = await assertDeliveryManager();
+      const { supabase } = await assertProjectEditor();
       const workstreamId = String(formData.get("workstream_id") ?? "").trim();
       const description = String(formData.get("description") ?? "").trim();
       if (!workstreamId) throw new Error("El workstream es obligatorio.");
@@ -100,7 +92,7 @@ export async function updateDeliverable(formData: FormData) {
   return withAudit(
     "deliverables.update",
     async () => {
-      const { supabase } = await assertWrite();
+      const { supabase } = await assertProjectEditor();
       const id = String(formData.get("id") ?? "").trim();
       const workstreamId = String(formData.get("workstream_id") ?? "").trim();
       const description = String(formData.get("description") ?? "").trim();
@@ -137,7 +129,7 @@ export async function archiveDeliverable(deliverableId: string, workstreamId: st
   return withAudit(
     "deliverables.archive",
     async () => {
-      const supabase = await assertDeliveryManager();
+      const { supabase } = await assertProjectEditor();
       const { error } = await supabase
         .from("deliverables")
         .update({ deleted_at: new Date().toISOString() })
@@ -159,7 +151,7 @@ export async function setDeliverableInvoiced(
   return withAudit(
     "deliverables.set_invoiced",
     async () => {
-      const { supabase } = await assertWrite();
+      const { supabase } = await assertProjectEditor();
       if (!deliverableId || !workstreamId) throw new Error("El entregable es obligatorio.");
       const { error } = await supabase
         .from("deliverables")

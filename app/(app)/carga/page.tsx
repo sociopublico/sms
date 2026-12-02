@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { requireSession } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addWeeks, mondayOf, toISODate, weekRange } from "@/lib/dates";
 import { LoadHeatmap } from "@/components/LoadHeatmap";
@@ -17,7 +17,7 @@ export default async function CargaPage({
 }: {
   searchParams: Promise<{ start?: string; role?: string }>;
 }) {
-  await requireSession();
+  await requirePeopleEditor();
   const { start, role } = await searchParams;
   const roleIds = listParam(role);
   const startMonday = start ?? toISODate(addWeeks(mondayOf(new Date()), -2));

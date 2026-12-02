@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { canManageDelivery, requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addWeeks, mondayOf, toISODate } from "@/lib/dates";
 import { formPayload, withAudit } from "@/lib/audit";
@@ -17,17 +17,15 @@ import type { FileRetentionResolution } from "@/lib/file-retention";
 
 const INTERNAL_CLIENT_NAME = "Interno";
 
-async function assertWrite() {
+async function assertProjectEditor() {
   const session = await requireSession();
-  if (!session.canWrite) throw new Error("No tenés permiso para editar.");
+  if (!session.canEditProjects) throw new Error("No tenés permiso para editar.");
   return createClient();
 }
 
-async function assertDeliveryManager() {
+async function assertProjectCreator() {
   const session = await requireSession();
-  if (!canManageDelivery(session.appRole)) {
-    throw new Error("No tenés permiso para esta acción.");
-  }
+  if (!session.canCreateProjects) throw new Error("No tenés permiso para crear proyectos.");
   return createClient();
 }
 
@@ -77,16 +75,14 @@ export async function createProject(formData: FormData) {
   return withAudit(
     "projects.create",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectCreator();
       const kind = parseProjectKind(formData);
       const fichaUrl = parseOptionalText(formData, "ficha_url");
-      const projectName = String(formData.get("name") ?? "").trim();
-      if (!projectName) throw new Error("El nombre del proyecto es obligatorio.");
+      const projectName = parseOptionalText(formData, "name");
       const status = String(formData.get("status") ?? "en_curso");
       const code = String(formData.get("code") ?? "").trim();
       if (!code) throw new Error("El ID de contrato es obligatorio.");
       const contractSignedOn = parseOptionalDate(formData, "contract_signed_on");
-      if (!contractSignedOn) throw new Error("La fecha de firma del contrato es obligatoria.");
       const clientId = await resolveClientId(supabase, formData, kind);
 
       const endOn = parseOptionalDate(formData, "end_on");
@@ -140,7 +136,7 @@ export async function createWorkstream(formData: FormData) {
   return withAudit(
     "workstreams.create",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const projectId = String(formData.get("project_id") ?? "").trim();
       const name = String(formData.get("workstream_name") ?? "").trim();
       const status = String(formData.get("status") ?? "en_curso");
@@ -187,19 +183,17 @@ export async function updateProject(formData: FormData) {
   return withAudit(
     "projects.update",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const id = String(formData.get("id") ?? "");
       const kind = parseProjectKind(formData);
       const clientId = await resolveClientId(supabase, formData, kind);
       const endOn = parseOptionalDate(formData, "end_on");
       const actualEndOn =
         parseOptionalDate(formData, "actual_end_on") ?? endOn;
-      const projectName = String(formData.get("name") ?? "").trim();
-      if (!projectName) throw new Error("El nombre del proyecto es obligatorio.");
+      const projectName = parseOptionalText(formData, "name");
       const code = String(formData.get("code") ?? "").trim();
       if (!code) throw new Error("El ID de contrato es obligatorio.");
       const contractSignedOn = parseOptionalDate(formData, "contract_signed_on");
-      if (!contractSignedOn) throw new Error("La fecha de firma del contrato es obligatoria.");
       const { data: before } = await supabase
         .from("projects")
         .select("file_retention_resolution")
@@ -252,7 +246,7 @@ export async function updateProjectStatus(id: string, status: string) {
   return withAudit(
     "projects.update_status",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const { error } = await supabase.from("projects").update({ status }).eq("id", id);
       if (error) throw new Error(error.message);
       revalidatePath("/proyectos");
@@ -267,7 +261,7 @@ export async function updateWorkstreamStatus(id: string, status: string) {
   return withAudit(
     "workstreams.update_status",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const { error } = await supabase.from("workstreams").update({ status }).eq("id", id);
       if (error) throw new Error(error.message);
       revalidatePath("/proyectos");
@@ -283,7 +277,7 @@ export async function updateWorkstream(formData: FormData) {
   return withAudit(
     "workstreams.update",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const id = String(formData.get("id") ?? "");
       const { error } = await supabase
         .from("workstreams")
@@ -306,7 +300,7 @@ export async function addAssignment(formData: FormData) {
   return withAudit(
     "workstreams.add_assignment",
     async () => {
-      const supabase = await assertDeliveryManager();
+      const supabase = await assertProjectEditor();
       const workstreamId = String(formData.get("workstream_id") ?? "");
       const { error } = await supabase.from("assignments").insert({
         workstream_id: workstreamId,
@@ -336,7 +330,7 @@ export async function removeAssignment(assignmentId: string, workstreamId: strin
   return withAudit(
     "workstreams.remove_assignment",
     async () => {
-      const supabase = await assertDeliveryManager();
+      const supabase = await assertProjectEditor();
       const { error } = await supabase.from("assignments").delete().eq("id", assignmentId);
       if (error) throw new Error(error.message);
       // Si el proyecto está confirmado, la fila de esta persona en la planilla de horas se conserva.
@@ -352,7 +346,7 @@ export async function setWeekTasks(workstreamId: string, weekStart: string, task
   return withAudit(
     "timeline.set_week_tasks",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const { data: existing } = await supabase
         .from("timeline_weeks")
         .select("id")
@@ -389,7 +383,7 @@ export async function confirmProject(projectId: string) {
     withAudit(
       "projects.confirm",
       async () => {
-        const supabase = await assertWrite();
+        const supabase = await assertProjectEditor();
         const { data: project, error: readError } = await supabase
           .from("projects")
           .select("id, confirmed_at")
@@ -421,7 +415,7 @@ export async function importProjectFicha(projectId: string, fichaUrl: string) {
     withAudit(
       "projects.import_ficha",
       async () => {
-        const supabase = await assertWrite();
+        const supabase = await assertProjectEditor();
         const url = fichaUrl.trim();
         const fileId = spreadsheetIdFromUrl(url);
         if (!fileId) throw new Error("Esa URL no es de un spreadsheet de Google.");
@@ -449,7 +443,7 @@ export async function addProjectContact(formData: FormData) {
   return withAudit(
     "projects.add_contact",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const projectId = String(formData.get("project_id") ?? "");
       const name = String(formData.get("name") ?? "").trim();
       if (!projectId) throw new Error("Falta el proyecto.");
@@ -475,7 +469,7 @@ export async function removeProjectContact(formData: FormData) {
   return withAudit(
     "projects.remove_contact",
     async () => {
-      const supabase = await assertWrite();
+      const supabase = await assertProjectEditor();
       const projectId = String(formData.get("project_id") ?? "");
       const contactId = String(formData.get("contact_id") ?? "");
       if (!contactId) throw new Error("Falta el contacto.");

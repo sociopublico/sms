@@ -118,7 +118,6 @@ export function ProjectEditor({
                 defaultCode={values.code}
                 defaultContractSignedOn={values.contract_signed_on ?? ""}
                 defaultFichaUrl={values.ficha_url ?? ""}
-                codeRequired
               />
               <ProjectContractFields defaults={values} />
               <div className="flex flex-wrap items-center gap-3">

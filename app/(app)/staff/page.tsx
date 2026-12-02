@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { homePathForRole, requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
   StaffDeliverableRow,
@@ -26,12 +25,12 @@ function DeliverableList({
   title,
   items,
   empty,
-  showInvoicedToggle = true,
+  canEdit,
 }: {
   title: string;
   items: StaffDeliverableItem[];
   empty: string;
-  showInvoicedToggle?: boolean;
+  canEdit: boolean;
 }) {
   return (
     <section>
@@ -41,11 +40,7 @@ function DeliverableList({
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
-            <StaffDeliverableRow
-              key={item.id}
-              item={item}
-              showInvoicedToggle={showInvoicedToggle}
-            />
+            <StaffDeliverableRow key={item.id} item={item} canEdit={canEdit} />
           ))}
         </ul>
       )}
@@ -55,9 +50,6 @@ function DeliverableList({
 
 export default async function StaffHomePage() {
   const session = await requireSession();
-  if (session.appRole !== "staff") {
-    redirect(homePathForRole(session.appRole));
-  }
 
   const supabase = await createClient();
   const { data: rows } = await supabase
@@ -115,38 +107,45 @@ export default async function StaffHomePage() {
       />
 
       <div className="flex flex-wrap gap-3">
-        <Button href="/proyectos/nuevo" variant="primary">
-          Nuevo proyecto
-        </Button>
+        {session.canCreateProjects ? (
+          <Button href="/proyectos/nuevo" variant="primary">
+            Nuevo proyecto
+          </Button>
+        ) : null}
         <Button href="/proyectos" variant="ghost">
           Proyectos
         </Button>
-        <Button href="/horas" variant="ghost">
-          Horas
-        </Button>
+        {session.canEditPeople ? (
+          <Button href="/horas" variant="ghost">
+            Horas
+          </Button>
+        ) : null}
       </div>
 
       <FileRetentionSection
         projects={retentionProjects}
-        canResolve={false}
+        canResolve={session.canEditProjects}
       />
 
       <DeliverableList
         title="Próximos 7 días"
         items={upcoming}
         empty="No hay entregables con factura en los próximos 7 días."
+        canEdit={session.canEditProjects}
       />
 
       <DeliverableList
         title="Sin fecha de entrega"
         items={undated}
         empty="No hay entregables con factura sin fecha."
+        canEdit={session.canEditProjects}
       />
 
       <DeliverableList
         title="Vencidos sin facturar"
         items={overdue}
         empty="No hay entregables vencidos pendientes de facturar."
+        canEdit={session.canEditProjects}
       />
     </div>
   );

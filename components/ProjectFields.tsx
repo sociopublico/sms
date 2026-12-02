@@ -25,7 +25,6 @@ export function ProjectFields({
   defaultCode = "",
   defaultContractSignedOn = "",
   defaultFichaUrl = "",
-  codeRequired = false,
   requireKindChoice = false,
 }: {
   clients: { id: string; name: string }[];
@@ -35,7 +34,6 @@ export function ProjectFields({
   defaultCode?: string;
   defaultContractSignedOn?: string;
   defaultFichaUrl?: string;
-  codeRequired?: boolean;
   requireKindChoice?: boolean;
 }) {
   const clientOptions = clients.filter((client) => client.name !== "Interno");
@@ -80,10 +78,9 @@ export function ProjectFields({
 
   return (
     <>
-      <Field label="Nombre del proyecto">
+      <Field label="Nombre del proyecto" required>
         <input
           name="name"
-          required
           value={projectName}
           onChange={(event) => {
             const next = event.target.value;
@@ -93,7 +90,7 @@ export function ProjectFields({
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Tipo">
+      <Field label="Tipo" required>
         <select
           name="kind"
           required
@@ -121,7 +118,7 @@ export function ProjectFields({
         </select>
       </Field>
       {isClient ? (
-        <Field label="Cliente">
+        <Field label="Cliente" required>
           <ClientSelect
             clients={clientOptions}
             value={clientId}
@@ -143,11 +140,10 @@ export function ProjectFields({
           />
         </Field>
       ) : null}
-      <Field label="Fecha de firma del contrato">
+      <Field label="Fecha de firma del contrato" required>
         <input
           name="contract_signed_on"
           type="date"
-          required
           value={contractSignedOn}
           onChange={(event) => {
             const next = event.target.value;
@@ -157,10 +153,10 @@ export function ProjectFields({
           className={fieldControlClass}
         />
       </Field>
-      <Field label="ID de contrato">
+      <Field label="ID de contrato" required>
         <input
           name="code"
-          required={codeRequired || Boolean(projectName.trim())}
+          required
           value={code}
           onChange={(event) => {
             setCodeTouched(true);

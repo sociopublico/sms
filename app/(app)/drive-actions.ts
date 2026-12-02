@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { describeError, exposeAction } from "@/lib/action-error";
-import { requireWriter } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import {
   DRIVE_OAUTH_SCOPES,
   DRIVE_ROOT_FOLDER_ID,
@@ -117,7 +117,7 @@ export async function saveDriveConnectionFromSession() {
   return exposeAction(() => withAudit(
     "drive.connect",
     async () => {
-      const session = await requireWriter();
+      const session = await requirePeopleEditor();
       const supabase = await createClient();
       const { data, error } = await supabase.auth.getSession();
       if (error) throw new Error(describeError(error));
@@ -155,7 +155,7 @@ export async function disconnectDrive() {
   return exposeAction(() => withAudit(
     "drive.disconnect",
     async () => {
-      const session = await requireWriter();
+      const session = await requirePeopleEditor();
       const supabase = await createClient();
       const { error } = await supabase
         .from("drive_connections")
@@ -172,7 +172,7 @@ export async function disconnectDrive() {
 }
 
 async function getUsableAccessToken() {
-  const session = await requireWriter();
+  const session = await requirePeopleEditor();
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from("drive_connections")
@@ -322,10 +322,12 @@ export type HoursSheetImportResult = {
 };
 
 export async function importHoursSheet() {
+  const payload: Record<string, unknown> = {};
   return exposeAction(() => withAudit(
     "hours.import_sheet",
     async () => {
-      await requireWriter();
+      const session = await requirePeopleEditor();
+      if (!session.isAdmin) throw new Error("Solo un admin puede pisar la tabla de horas.");
       const supabase = await createClient();
       const [{ data: people }, { data: aliases }] = await Promise.all([
         supabase.from("people").select("id, display_name").eq("hidden", false),
@@ -436,6 +438,9 @@ export async function importHoursSheet() {
       revalidatePath("/horas");
       revalidatePath("/horas/sync");
 
+      payload.projectCount = parsed.projectCount;
+      payload.budgetsUpserted = budgetRows.length;
+      payload.entriesUpserted = entryRows.length;
       return {
         projectCount: parsed.projectCount,
         budgetsUpserted: budgetRows.length,
@@ -444,7 +449,7 @@ export async function importHoursSheet() {
         skippedPersonNames: parsed.skippedPersonNames,
       };
     },
-    {},
+    payload,
     { type: "hours", id: "sheet" },
   ));
 }
@@ -459,6 +464,7 @@ export type DriveHoursFilesRegisterResult = {
 };
 
 export async function registerDriveHoursFiles() {
+  const payload: Record<string, unknown> = {};
   return exposeAction(() => withAudit(
     "hours.register_drive_files",
     async () => {
@@ -551,6 +557,10 @@ export async function registerDriveHoursFiles() {
 
       revalidatePath("/horas/sync");
 
+      payload.filesSeen = rows.length;
+      payload.upserted = rows.length;
+      payload.pending = pending;
+      payload.syncedHistorical = syncedHistorical;
       return {
         filesSeen: rows.length,
         upserted: rows.length,
@@ -560,7 +570,7 @@ export async function registerDriveHoursFiles() {
         withoutMonth,
       };
     },
-    {},
+    payload,
     { type: "hours", id: "drive_files" },
   ));
 }

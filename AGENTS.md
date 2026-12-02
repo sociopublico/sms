@@ -16,7 +16,7 @@ Producción: `https://sms-sociopublico.vercel.app`
 Repo: `sociopublico/sms`  
 Supabase prod: proyecto **Sociopublico Management System** (ref `wcblurhmsiicxtcmzwkn`)
 
-Antes de codear, leé `README.md`. Historia y backlog: `docs/historia.md`, `docs/backlog.md`.
+Antes de codear, leé `README.md`. Historia y backlog: `docs/historia.md`, `docs/backlog.md`. Roles y ayuda por rol: `docs/roles.md` (README, historia y backlog todavía dicen Editor; no los uses para eso).
 
 ## Stack (no improvisar)
 
@@ -41,12 +41,13 @@ Roles de app (`profiles.app_role`):
 
 | DB | UI | Puede |
 | --- | --- | --- |
-| `admin` | Admin | todo, usuarios, logs, conectar Drive |
-| `pm` | Editor | escribir datos |
-| `staff` | Staff | escribir datos (mismo RLS que Editor); home en `/staff` (UI a refinar) |
-| `member` | Lector | leer. Default para `@sociopublico.com` |
+| `pmom` | PMom | escribir proyectos y personas. Home en `/timeline`. No ve Admin |
+| `staff` | Staff | igual que PMom. Home en `/staff` (Entregables) |
+| `pm` | PM | ve y edita proyectos (ficha, equipo, timeline, entregables). No crea proyectos ni entra a Personas o Admin. Home en `/timeline` |
+| `admin` | Admin | todo, usuarios, logs. Home en `/timeline` |
+| `member` | Lector | ve proyectos, sin editar. Default para `@sociopublico.com`. Home en `/timeline` |
 
-Helpers: `requireSession`, `requireWriter`, `requireAdmin` en `lib/auth.ts`. Nav en `components/AppShell.tsx`.
+Detalle de menú, homes y qué edita cada uno: `docs/roles.md`. Helpers: `requireSession`, `requirePeopleEditor`, `requireProjectCreator`, `requireAdmin` en `lib/auth.ts`. Nav en `components/AppShell.tsx`.
 
 ## Auth (zona delicada)
 
@@ -65,8 +66,9 @@ Abrir la app en `http://localhost:3000`, no mezclar con `127.0.0.1:3000`.
 1. `npx supabase migration new nombre_en_snake_case` (no inventes el filename).
 2. SQL en ese archivo. Iterá con `npx supabase db query --linked` o local, no con `apply_migration` a lo loco.
 3. Prod: `npx supabase db push --linked --yes` (hace falta proyecto linkeado). Vercel **no** aplica SQL.
-4. RLS en todo `public`. Funciones privilegiadas en schema `private`, `SECURITY DEFINER`, `SET search_path`.
-5. GRANTs explícitos a `authenticated` / `service_role`. Tablas nuevas no se auto-exponen.
+4. Un cambio de datos por SQL, sin usuario logueado, queda en el log como **Cursor**.
+5. RLS en todo `public`. Funciones privilegiadas en schema `private`, `SECURITY DEFINER`, `SET search_path`.
+6. GRANTs explícitos a `authenticated` / `service_role`. Tablas nuevas no se auto-exponen.
 
 ## Cómo cambiar la app
 
@@ -74,7 +76,7 @@ Abrir la app en `http://localhost:3000`, no mezclar con `127.0.0.1:3000`.
 - Toda escritura pasa por `withAudit(...)` (`lib/audit.ts`) con un `action` estable tipo `projects.update`.
 - Server Components por defecto. `"use client"` solo si hay estado/eventos.
 - `revalidatePath` después de mutar.
-- Copy en español. Permisos: no muestres edición a lectores; `canWrite` / `isAdmin` ya cortan el nav.
+- Copy en español. Permisos: no muestres edición a lectores; `canEditProjects` / `canEditPeople` / `isAdmin` ya cortan el nav.
 - No agregues librerías si se puede con lo que hay.
 
 ## UI

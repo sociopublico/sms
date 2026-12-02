@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { revertAuditEvent } from "@/app/(app)/audit-actions";
 
-export function RevertAuditButton({ eventId }: { eventId: string }) {
+export function RevertAuditButton({ eventIds }: { eventIds: string }) {
   const [state, action, pending] = useActionState(revertAuditEvent, null);
 
   return (
@@ -13,7 +13,7 @@ export function RevertAuditButton({ eventId }: { eventId: string }) {
         if (!window.confirm("¿Revertir este cambio?")) event.preventDefault();
       }}
     >
-      <input type="hidden" name="eventId" value={eventId} />
+      <input type="hidden" name="eventIds" value={eventIds} />
       <button
         type="submit"
         disabled={pending}

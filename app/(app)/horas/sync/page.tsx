@@ -1,9 +1,8 @@
-import { requireWriter } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { HoursSyncPanel } from "@/components/HoursSyncPanel";
 import { noticeFromSearchParams, PageNotice } from "@/components/ui/PageNotice";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { DRIVE_ROOT_FOLDER_ID } from "@/lib/drive-constants";
 import { monthLabelEs } from "@/lib/toggl-import";
 
 async function fetchPersonMonths(supabase: Awaited<ReturnType<typeof createClient>>) {
@@ -28,7 +27,7 @@ export default async function HorasSyncPage({
 }: {
   searchParams: Promise<{ connected?: string; error?: string; notice?: string; noticeKind?: string }>;
 }) {
-  const session = await requireWriter();
+  const session = await requirePeopleEditor();
   const { connected, error, notice, noticeKind } = await searchParams;
   const actionNotice = noticeFromSearchParams({ notice, noticeKind });
   const supabase = await createClient();
@@ -142,9 +141,7 @@ export default async function HorasSyncPage({
       ) : null}
       <HoursSyncPanel
         driveConnected={Boolean(connection)}
-        connectedEmail={connection ? session.email : null}
-        connectedAt={connection?.connected_at ?? null}
-        rootFolderId={connection?.root_folder_id || DRIVE_ROOT_FOLDER_ID}
+        isAdmin={session.isAdmin}
         banner={banner}
         groups={groups.map((group) => ({
           personName: group.personName,

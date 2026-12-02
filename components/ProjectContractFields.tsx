@@ -31,7 +31,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
       <Field label="Partner">
         <input name="partner" defaultValue={defaults?.partner ?? ""} className={fieldControlClass} />
       </Field>
-      <Field label="Link a la propuesta">
+      <Field label="Link a la propuesta" required>
         <input
           name="proposal_url"
           type="url"
@@ -42,7 +42,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Carpeta general">
+      <Field label="Carpeta general" required>
         <input
           name="drive_folder_url"
           type="url"
@@ -53,7 +53,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Duración prevista">
+      <Field label="Duración prevista" required>
         <input
           name="planned_duration"
           defaultValue={defaults?.planned_duration ?? ""}
@@ -68,7 +68,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Fecha de finalización (contrato)">
+      <Field label="Fecha de finalización (contrato)" required>
         <input
           name="end_on"
           type="date"
@@ -93,7 +93,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Agenda de pagos">
+      <Field label="Agenda de pagos" required>
         <textarea
           name="payment_schedule"
           rows={4}
@@ -101,7 +101,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Punto de cobro">
+      <Field label="Punto de cobro" required>
         <select name="billing_point" defaultValue={defaults?.billing_point ?? ""} className={fieldControlClass}>
           <option value="">Sin definir</option>
           <option value="spuy">SPUY</option>

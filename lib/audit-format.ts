@@ -172,7 +172,8 @@ function fieldLabel(key: string) {
 
 function roleValue(raw: string) {
   if (raw === "admin") return "Admin";
-  if (raw === "pm") return "Editor";
+  if (raw === "pmom") return "PMom";
+  if (raw === "pm") return "PM";
   if (raw === "staff") return "Staff";
   if (raw === "member") return "Lector";
   return raw;
@@ -665,7 +666,7 @@ function describeApp(
     case "projects.confirm":
       return `Confirmó el proyecto ${q(resourceName) ?? "sin nombre"} y lo sumó a la planilla de horas.`;
     case "projects.import_ficha":
-      return `Importó la ficha spreadsheet del proyecto ${q(resourceName) ?? "sin nombre"}.`;
+      return `Apretó «Importar de ficha spreadsheet» en el proyecto ${q(resourceName) ?? "sin nombre"}.`;
     case "projects.file_retention_resolve": {
       const resolution = prettyValue("resolution", payloadText(payload, "resolution") ?? "");
       return resolution === "no aplica"
@@ -738,13 +739,17 @@ function describeApp(
     case "hours.unlink_project_alias":
       return `Quitó un alias del proyecto ${q(resourceName) ?? q(proyecto) ?? "sin nombre"}.`;
     case "hours.load_drive_file":
-      return "Importó un archivo de horas desde Drive.";
+      return `Apretó «Cargar» en el archivo ${q(resourceName) ?? "de horas"}.`;
     case "hours.skip_drive_file":
-      return "Omitió un archivo de horas de Drive.";
+      return `Apretó «Skip» en el archivo ${q(resourceName) ?? "de horas"}.`;
     case "hours.import_sheet":
-      return "Importó la planilla de horas.";
+      return payloadText(payload, "entriesUpserted")
+        ? `Apretó «Pisar tabla de horas»: ${payloadText(payload, "entriesUpserted")} filas de horas.`
+        : "Apretó «Pisar tabla de horas».";
     case "hours.register_drive_files":
-      return "Registró los archivos de horas que hay en Drive.";
+      return payloadText(payload, "upserted")
+        ? `Apretó «Actualizar estado CSVs» y actualizó ${payloadText(payload, "upserted")} archivos.`
+        : "Apretó «Actualizar estado CSVs».";
     case "drive.connect":
       return "Conectó Google Drive.";
     case "drive.disconnect":
@@ -760,6 +765,159 @@ function describeApp(
       return resourceName ? `En ${q(resourceName)}: ${detalle}.` : `${detalle.charAt(0).toUpperCase()}${detalle.slice(1)}.`;
     }
   }
+}
+
+const BUTTON_LABEL: Record<string, string> = {
+  "projects.create": "Crear proyecto",
+  "projects.update": "Guardar",
+  "projects.update_status": "Estado del proyecto",
+  "projects.confirm": "Confirmado",
+  "projects.import_ficha": "Importar de ficha spreadsheet",
+  "projects.add_contact": "Agregar contacto",
+  "projects.remove_contact": "Quitar contacto",
+  "workstreams.create": "Agregar workstream",
+  "workstreams.update": "Guardar workstream",
+  "workstreams.update_status": "Estado del workstream",
+  "workstreams.add_assignment": "Asignar",
+  "workstreams.remove_assignment": "Quitar rol",
+  "timeline.set_week_tasks": "Tareas de la semana",
+  "catalog.upsert_person": "Guardar persona",
+  "catalog.rename_person": "Guardar persona",
+  "catalog.upsert_role": "Agregar rol",
+  "catalog.archive_role": "Eliminar rol",
+  "catalog.upsert_task": "Guardar tarea",
+  "catalog.archive_task": "Eliminar tarea",
+  "users.add_user": "Agregar usuario",
+  "users.add_editor": "Agregar usuario",
+  "users.set_role": "Permiso",
+  "users.set_person": "Vincular persona",
+  "deliverables.create": "Guardar entregable",
+  "deliverables.update": "Guardar entregable",
+  "deliverables.archive": "Archivar",
+  "deliverables.set_invoiced": "Facturado",
+  "hours.load_drive_file": "Cargar",
+  "hours.skip_drive_file": "Skip",
+  "hours.link_project_alias": "Vincular alias",
+  "hours.unlink_project_alias": "Quitar alias",
+  "hours.update_budget": "Guardar presupuesto",
+  "hours.update_month": "Guardar horas",
+  "hours.add_person": "Guardar",
+  "hours.merge_projects": "Confirmar",
+  "hours.import_sheet": "Pisar tabla de horas",
+  "hours.register_drive_files": "Actualizar estado CSVs",
+  "drive.connect": "Conectar mi cuenta de Google",
+  "drive.disconnect": "Desconectar Drive",
+  "audit.revert": "Revertir",
+  "auth.login_failed": "Ingreso fallido",
+};
+
+const DB_NOUN: Record<string, [string, string]> = {
+  projects: ["proyecto", "proyectos"],
+  workstreams: ["workstream", "workstreams"],
+  people: ["persona", "personas"],
+  roles: ["rol", "roles"],
+  tasks: ["tarea", "tareas"],
+  assignments: ["asignación", "asignaciones"],
+  clients: ["cliente", "clientes"],
+  deliverables: ["entregable", "entregables"],
+  project_contacts: ["contacto", "contactos"],
+  timeline_weeks: ["semana del timeline", "semanas del timeline"],
+  timeline_week_tasks: ["tarea de la semana", "tareas de la semana"],
+  profiles: ["usuario", "usuarios"],
+  app_emails: ["usuario", "usuarios"],
+  time_entries: ["fila de horas", "filas de horas"],
+  person_project_budgets: ["presupuesto", "presupuestos"],
+  project_aliases: ["alias", "aliases"],
+  drive_hours_files: ["archivo de horas", "archivos de horas"],
+  hours_project_statuses: ["estado de horas", "estados de horas"],
+  rms_institutions: ["institución", "instituciones"],
+  rms_proposals: ["propuesta", "propuestas"],
+  rms_contacts: ["contacto RMS", "contactos RMS"],
+  rms_rfp_sources: ["fuente de RFP", "fuentes de RFP"],
+  hours_label_redirects: ["redirección de horas", "redirecciones de horas"],
+  person_roles: ["rol de persona", "roles de persona"],
+  task_roles: ["rol de tarea", "roles de tarea"],
+};
+
+export type AuditKind = "vista" | "modificacion";
+
+export function auditKind(action: string): AuditKind {
+  return action === "page.view" ? "vista" : "modificacion";
+}
+
+export function auditKindLabel(kind: AuditKind) {
+  return kind === "vista" ? "Vista" : "Modificación";
+}
+
+function viewTitle(path: string | null) {
+  const clean = (path ?? "").split("?")[0];
+  if (!clean || clean === "/") return "Abrió Timeline";
+  if (clean === "/timeline") return "Abrió Timeline";
+  if (clean === "/proyectos") return "Abrió Lista de proyectos";
+  if (clean === "/proyectos/nuevo") return "Abrió Nuevo proyecto";
+  if (clean.startsWith("/proyectos/")) return "Abrió una ficha de proyecto";
+  if (clean.startsWith("/workstreams/")) return "Abrió un workstream";
+  if (clean === "/personas") return "Abrió Personas";
+  if (clean === "/carga") return "Abrió Workload";
+  if (clean === "/tareas") return "Abrió Tareas";
+  if (clean === "/roles") return "Abrió Roles";
+  if (clean === "/staff") return "Abrió Entregables";
+  if (clean === "/horas") return "Abrió Tabla de horas";
+  if (clean === "/horas/sync") return "Abrió Sync de horas";
+  if (clean === "/usuarios") return "Abrió Usuarios";
+  if (clean === "/log") return "Abrió Logs";
+  if (clean.startsWith("/integraciones")) return "Abrió Sync de horas";
+  return `Abrió ${clean}`;
+}
+
+export function auditActionTitle(
+  action: string,
+  path?: string | null,
+  payload?: unknown,
+) {
+  if (action === "page.view") return viewTitle(path ?? null);
+  const record = isRecord(payload) ? payload : {};
+  if (action === "projects.file_retention_resolve") {
+    const resolution = prettyValue("resolution", payloadText(record, "resolution") ?? "");
+    return resolution === "no aplica" ? "No aplica" : "Ya ordené los archivos";
+  }
+  if (action === "catalog.set_person_hidden") {
+    return prettyValue("hidden", asText(record.hidden) ?? "") === "sí" ? "Ocultar" : "Mostrar";
+  }
+  if (BUTTON_LABEL[action]) return BUTTON_LABEL[action];
+  const db = action.match(/^db\.(insert|update|delete)\.(.+)$/);
+  if (db) {
+    const verb = db[1] === "insert" ? "Agregó" : db[1] === "delete" ? "Borró" : "Actualizó";
+    const noun = DB_NOUN[db[2]]?.[1] ?? db[2].replaceAll("_", " ");
+    return `${verb} ${noun}`;
+  }
+  return action.replaceAll(".", " ").replaceAll("_", " ");
+}
+
+export function describeVisibleAudit(
+  input: {
+    action: string;
+    path?: string | null;
+    payload: unknown;
+    ok?: boolean;
+    resourceName?: string | null;
+  },
+  lookups: AuditLookups,
+  count = 1,
+) {
+  if (count > 1) {
+    const db = input.action.match(/^db\.(insert|update|delete)\.(.+)$/);
+    if (db) {
+      const verb = db[1] === "insert" ? "Sumó" : db[1] === "delete" ? "Borró" : "Actualizó";
+      const noun = DB_NOUN[db[2]]?.[1] ?? db[2].replaceAll("_", " ");
+      const sentence = `${verb} ${count} ${noun} en una sola acción.`;
+      if (input.ok === false) {
+        return `No se pudo: ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;
+      }
+      return sentence;
+    }
+  }
+  return describeAuditEvent(input, lookups);
 }
 
 export function canRevertAudit(

@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth";
+import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { renamePerson, setPersonHidden, upsertPerson } from "../catalog-actions";
 import { Badge } from "@/components/ui/Badge";
@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 
 export default async function PeoplePage() {
-  const session = await requireSession();
+  const session = await requirePeopleEditor();
   const supabase = await createClient();
   const [{ data: people }, { data: roles }] = await Promise.all([
     supabase
@@ -27,7 +27,7 @@ export default async function PeoplePage() {
         description="El nombre es el que se ve en timeline, carga y el menú. Ocultar a alguien lo saca de esas vistas, sin borrarlo del catálogo."
       />
 
-      {session.canWrite ? (
+      {session.canEditPeople ? (
         <Card className="p-5">
           <form action={upsertPerson}>
             <h2 className="text-sm font-medium text-ink">Nueva persona</h2>
@@ -61,7 +61,7 @@ export default async function PeoplePage() {
             <tr className="border-b border-line text-left text-muted">
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Persona</th>
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Roles</th>
-              {session.canWrite ? (
+              {session.canEditPeople ? (
                 <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
               ) : null}
             </tr>
@@ -82,7 +82,7 @@ export default async function PeoplePage() {
                   className={`border-b border-line last:border-0 ${person.hidden ? "bg-canvas/60" : ""}`}
                 >
                   <td className="px-4 py-3 font-medium text-ink">
-                    {session.canWrite ? (
+                    {session.canEditPeople ? (
                       <form action={renamePerson.bind(null, person.id)} className="flex flex-wrap items-center gap-2">
                         <input
                           name="display_name"
@@ -104,7 +104,7 @@ export default async function PeoplePage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-muted">{roleNames || "—"}</td>
-                  {session.canWrite ? (
+                  {session.canEditPeople ? (
                     <td className="px-4 py-3 text-right">
                       {person.hidden ? (
                         <form action={setPersonHidden.bind(null, person.id, false)}>

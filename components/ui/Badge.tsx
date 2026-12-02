@@ -6,6 +6,7 @@ const STYLES: Record<string, string> = {
   edita: "bg-green/15 text-ink",
   lectura: "bg-canvas text-muted",
   admin: "bg-ink text-white",
+  pmom: "bg-navy/10 text-navy",
   pm: "bg-green/15 text-ink",
   staff: "bg-cyan/15 text-navy",
   member: "bg-canvas text-ink",
