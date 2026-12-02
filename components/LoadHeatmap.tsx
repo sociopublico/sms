@@ -38,8 +38,8 @@ function cellStyle(count: number) {
   if (count === 0) return { background: "transparent", color: undefined as string | undefined };
   const intensity = Math.min(count / 8, 1);
   return {
-    background: `rgba(64, 153, 247, ${0.12 + intensity * 0.78})`,
-    color: intensity > 0.45 ? "#fff" : "#16222F",
+    background: `rgba(32, 143, 255, ${0.12 + intensity * 0.78})`,
+    color: intensity > 0.45 ? "#fff" : "#202020",
   };
 }
 
@@ -249,7 +249,7 @@ export function LoadHeatmap({
                 <th
                   key={week}
                   className={`sticky top-16 z-40 min-w-16 border-b border-line px-1 py-2.5 font-medium ${
-                    current ? "bg-[#d9eef6] text-cyan" : month ? "bg-canvas text-ink" : "bg-paper text-muted"
+                    current ? "bg-[#ABE2FF] text-cyan" : month ? "bg-canvas text-ink" : "bg-paper text-muted"
                   }`}
                 >
                   {formatWeekLabel(week)}

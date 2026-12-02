@@ -244,7 +244,7 @@ export function HoursMatrixEditor({
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
 
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <FilterBar
@@ -358,7 +358,7 @@ export function HoursMatrixEditor({
                   <th
                     key={month}
                     className={`sticky top-16 z-40 whitespace-nowrap border-b border-line px-2 py-2 text-center font-medium capitalize ${
-                      current ? "bg-[#d9eef6] text-cyan" : "bg-paper text-muted"
+                      current ? "bg-[#ABE2FF] text-cyan" : "bg-paper text-muted"
                     }`}
                   >
                     {formatMonthLabel(month.slice(0, 7))}
@@ -615,7 +615,7 @@ function ProjectRows({
             ) : (
               <>
                 <MarqueeText text={project.project} className="text-ink" />
-                <div className="truncate text-xs font-normal text-danger">sin vínculo SMS</div>
+                <div className="truncate rounded bg-danger/10 px-1 text-xs font-normal text-ink">sin vínculo SMS</div>
               </>
             )}
             {canEditProy ? (
@@ -944,7 +944,7 @@ function HoursField({
         if (event.key === "Enter") (event.target as HTMLInputElement).blur();
       }}
       className={`w-20 rounded-md border px-2 py-1 text-right tabular-nums outline-none focus:border-cyan ${
-        negative ? "border-danger/30 bg-danger/10 text-danger" : "border-line bg-paper"
+        negative ? "border-danger/30 bg-danger/10 text-ink" : "border-line bg-paper"
       }`}
       placeholder="0:00"
     />
@@ -955,7 +955,7 @@ function HoursFigure({ hours, empty = "—" }: { hours: number; empty?: string }
   const text = formatHoursClock(hours);
   if (!text) return empty ? <>{empty}</> : null;
   if (hours < 0) {
-    return <span className="rounded-md bg-danger/10 px-1 text-danger">{text}</span>;
+    return <span className="rounded-md bg-danger/10 px-1 text-ink">{text}</span>;
   }
   return <>{text}</>;
 }

@@ -193,7 +193,7 @@ export async function upsertTask(formData: FormData) {
       const supabase = await assertWrite();
       const id = String(formData.get("id") ?? "");
       const name = String(formData.get("name") ?? "").trim();
-      const color = String(formData.get("color") ?? "#4A9BE8");
+      const color = String(formData.get("color") ?? "#208FFF");
       const roleIds = formData.getAll("role_ids").map(String).filter(Boolean);
       if (!name) throw new Error("El nombre es obligatorio.");
 

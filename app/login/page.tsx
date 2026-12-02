@@ -76,7 +76,7 @@ export default function LoginPage() {
         <p className="mt-2 text-sm text-muted">
           Entrá con tu cuenta Google de @sociopublico.com.
         </p>
-        {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
+        {error ? <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
         <Button type="button" variant="primary" onClick={signIn} className="mt-8 w-full">
           Continuar con Google
         </Button>

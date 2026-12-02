@@ -21,7 +21,7 @@ export function RevertAuditButton({ eventId }: { eventId: string }) {
       >
         {pending ? "Revirtiendo…" : "Revertir"}
       </button>
-      {state?.error ? <p className="mt-1 text-xs text-danger">{state.error}</p> : null}
+      {state?.error ? <p className="mt-1 rounded-md bg-danger/10 px-2 py-1 text-xs text-ink">{state.error}</p> : null}
     </form>
   );
 }

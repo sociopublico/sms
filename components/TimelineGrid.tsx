@@ -127,9 +127,9 @@ function contrastRatio(a: number, b: number) {
 
 function contrastText(color: string) {
   const bg = relativeLuminance(color);
-  const ink = relativeLuminance("#16222f");
+  const ink = relativeLuminance("#202020");
   const white = 1;
-  return contrastRatio(ink, bg) >= contrastRatio(white, bg) ? "#16222f" : "#ffffff";
+  return contrastRatio(ink, bg) >= contrastRatio(white, bg) ? "#202020" : "#ffffff";
 }
 
 function TaskPills({ items }: { items: { task: TimelineTask; count: number }[] }) {
@@ -1117,7 +1117,7 @@ export function TimelineGrid({
                       <div
                         key={col.id}
                         className={`flex h-full min-w-0 shrink-0 flex-col items-center justify-center px-1 text-center font-medium capitalize ${
-                          col.current ? "bg-[#d9eef6] text-cyan" : col.tint ? "bg-canvas text-ink" : "bg-paper text-muted"
+                          col.current ? "bg-[#ABE2FF] text-cyan" : col.tint ? "bg-canvas text-ink" : "bg-paper text-muted"
                         }`}
                         style={{ width: colWidth }}
                       >

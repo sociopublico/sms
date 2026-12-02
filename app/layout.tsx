@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Work_Sans } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 
-const workSans = Work_Sans({
-  variable: "--font-work-sans",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
   weight: ["400", "500", "700"],
 });
@@ -14,12 +14,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0092C8",
+  themeColor: "#202020",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${workSans.variable} h-full antialiased`}>
+    <html lang="es" className={`${geist.variable} h-full antialiased`}>
       <body className="min-h-full bg-canvas font-sans text-navy">{children}</body>
     </html>
   );

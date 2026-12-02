@@ -91,7 +91,7 @@ export function ConfirmDelete({
         }}
         className={
           triggerClassName ??
-          "inline-flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-canvas hover:text-danger"
+          "inline-flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-canvas hover:text-ink"
         }
       >
         {triggerLabel ?? "×"}
@@ -120,7 +120,7 @@ export function ConfirmDelete({
                 {description}
               </p>
             ) : null}
-            {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+            {error ? <p className="mt-3 rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
             <div className="mt-5 flex justify-end gap-2">
               <Button
                 ref={cancelRef}

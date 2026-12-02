@@ -73,7 +73,7 @@ function RoleChip({
         <button
           type="button"
           onClick={onRemove}
-          className="cursor-pointer text-muted hover:text-danger"
+          className="cursor-pointer text-muted hover:text-ink"
           aria-label={`Quitar rol ${roleName}`}
           title="Quitar rol"
         >

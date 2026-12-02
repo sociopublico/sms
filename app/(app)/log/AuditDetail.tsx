@@ -15,7 +15,7 @@ export function AuditDetail({
 }) {
   return (
     <div className="space-y-2">
-      {error ? <p className="text-sm text-danger">Error: {error}</p> : null}
+      {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">Error: {error}</p> : null}
       <p className="text-navy">{summary}</p>
       {reverted ? <p className="text-xs text-muted">Revertido</p> : null}
       {canRevert ? <RevertAuditButton eventId={eventId} /> : null}

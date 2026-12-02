@@ -49,7 +49,7 @@ function formatPercent(value: number | string) {
 
 function MetaPill({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "ok" | "warn" }) {
   const toneClass =
-    tone === "ok" ? "bg-green/15 text-ink" : tone === "warn" ? "bg-danger/10 text-danger" : "bg-canvas text-muted";
+    tone === "ok" ? "bg-green/15 text-ink" : tone === "warn" ? "bg-danger/10 text-ink" : "bg-canvas text-muted";
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${toneClass}`}>
       {children}
@@ -229,7 +229,7 @@ function DeliverableRow({
                       if (!confirmArchive()) return;
                       await archiveDeliverable(item.id, workstreamId);
                     }}
-                    className="cursor-pointer text-sm text-danger hover:underline"
+                    className="cursor-pointer text-sm text-ink hover:underline"
                   >
                     Archivar
                   </button>
@@ -251,7 +251,7 @@ function DeliverableRow({
                         if (!confirmArchive()) return;
                         await archiveDeliverable(item.id, workstreamId);
                       }}
-                      className="cursor-pointer text-sm text-danger hover:underline"
+                      className="cursor-pointer text-sm text-ink hover:underline"
                     >
                       Archivar
                     </button>

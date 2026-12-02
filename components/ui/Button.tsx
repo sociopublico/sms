@@ -2,12 +2,11 @@ import Link from "next/link";
 import { forwardRef } from "react";
 
 const VARIANTS = {
-  primary:
-    "brand-gradient text-white hover:opacity-90 hover:text-white rounded-full px-5 py-2.5 font-bold uppercase tracking-wide",
+  primary: "bg-cyan text-white hover:opacity-90 hover:text-white rounded-full px-5 py-2.5",
   ink: "bg-ink text-white hover:bg-navy hover:text-white rounded-full px-4 py-2",
   ghost:
     "border border-line bg-paper text-navy hover:bg-canvas hover:text-navy rounded-full px-4 py-2",
-  danger: "bg-danger text-white hover:opacity-90 hover:text-white rounded-full px-4 py-2",
+  danger: "bg-danger text-ink hover:opacity-90 hover:text-ink rounded-full px-4 py-2",
 } as const;
 
 type Variant = keyof typeof VARIANTS;
