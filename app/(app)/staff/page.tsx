@@ -110,8 +110,8 @@ export default async function StaffHomePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <PageHeader
-        title="Inicio"
-        description="Accesos rápidos y entregables que disparan factura."
+        title="Entregables"
+        description="Entregables que disparan factura."
       />
 
       <div className="flex flex-wrap gap-3">

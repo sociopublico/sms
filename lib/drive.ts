@@ -100,8 +100,11 @@ export async function downloadDriveFileText(accessToken: string, file: DriveFile
     url.searchParams.set("mimeType", "text/csv");
     const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!response.ok) {
-      const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-      throw new Error(payload?.error?.message || `No se pudo exportar ${file.name}`);
+      const payload = (await response.json().catch(() => null)) as { error?: { message?: string; status?: string } } | null;
+      throw new Error(
+        payload?.error?.message ||
+          `No se pudo exportar ${file.name} (HTTP ${response.status}${payload?.error?.status ? ` ${payload.error.status}` : ""}).`,
+      );
     }
     return response.text();
   }
@@ -111,8 +114,11 @@ export async function downloadDriveFileText(accessToken: string, file: DriveFile
   url.searchParams.set("supportsAllDrives", "true");
   const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new Error(payload?.error?.message || `No se pudo descargar ${file.name}`);
+    const payload = (await response.json().catch(() => null)) as { error?: { message?: string; status?: string } } | null;
+    throw new Error(
+      payload?.error?.message ||
+        `No se pudo descargar ${file.name} (HTTP ${response.status}${payload?.error?.status ? ` ${payload.error.status}` : ""}).`,
+    );
   }
   return response.text();
 }

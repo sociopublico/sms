@@ -33,7 +33,7 @@ export function ConnectDriveButton() {
 
   return (
     <Button type="button" variant="primary" onClick={connect}>
-      Conectar Google Drive
+      Conectar mi cuenta de Google
     </Button>
   );
 }

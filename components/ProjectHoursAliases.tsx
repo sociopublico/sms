@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { linkProjectAlias, unlinkProjectAlias } from "@/app/(app)/hours-actions";
+import { callAction } from "@/lib/action-error";
 import { Button } from "@/components/ui/Button";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -80,7 +81,7 @@ export function ProjectHoursAliases({
     formData.set("alias", alias.trim() || rawProject || "");
     startTransition(async () => {
       try {
-        await linkProjectAlias(formData);
+        await callAction(linkProjectAlias(formData));
         window.location.reload();
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo vincular");
@@ -95,7 +96,7 @@ export function ProjectHoursAliases({
     formData.set("project_id", projectId);
     startTransition(async () => {
       try {
-        await unlinkProjectAlias(formData);
+        await callAction(unlinkProjectAlias(formData));
         window.location.reload();
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo quitar");

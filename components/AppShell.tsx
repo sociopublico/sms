@@ -10,7 +10,15 @@ import { AngleIcon } from "@/components/ui/AngleIcon";
 type NavItem = { href: string; label: string };
 type NavGroup = { id: string; label: string; items: NavItem[] };
 
-function buildNav({ canWrite, isAdmin }: { canWrite: boolean; isAdmin: boolean }): NavGroup[] {
+function buildNav({
+  canWrite,
+  isAdmin,
+  isStaff,
+}: {
+  canWrite: boolean;
+  isAdmin: boolean;
+  isStaff: boolean;
+}): NavGroup[] {
   const proyectos: NavItem[] = [{ href: "/proyectos", label: "Lista de proyectos" }];
   if (canWrite) proyectos.push({ href: "/proyectos/nuevo", label: "Nuevo proyecto" });
 
@@ -27,6 +35,14 @@ function buildNav({ canWrite, isAdmin }: { canWrite: boolean; isAdmin: boolean }
     { id: "timeline", label: "Timeline", items: [{ href: "/timeline", label: "Timeline" }] },
     { id: "personas", label: "Personas", items: personasItems },
   ];
+
+  if (isStaff) {
+    groups.push({
+      id: "entregables",
+      label: "Entregables",
+      items: [{ href: "/staff", label: "Entregables" }],
+    });
+  }
 
   if (canWrite) {
     groups.push({
@@ -210,18 +226,20 @@ export function AppShell({
   displayName,
   canWrite,
   isAdmin,
+  isStaff,
   homeHref,
   children,
 }: {
   displayName: string;
   canWrite: boolean;
   isAdmin: boolean;
+  isStaff: boolean;
   homeHref: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const nav = buildNav({ canWrite, isAdmin });
+  const nav = buildNav({ canWrite, isAdmin, isStaff });
 
   async function logout() {
     const supabase = createClient();

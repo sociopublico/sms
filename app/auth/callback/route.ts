@@ -53,23 +53,38 @@ export async function GET(request: Request) {
 
       const wantsDrive =
         next.startsWith("/horas/sync") || next.startsWith("/integraciones/drive");
+      const canConnectDrive = appRole === "admin" || appRole === "pm" || appRole === "staff";
       if (wantsDrive && data.session?.provider_refresh_token) {
-        if (profile?.app_role === "admin" && userId) {
-          await supabase.from("drive_connections").upsert(
-            {
-              provider: "google",
-              connected_by: userId,
-              refresh_token: data.session.provider_refresh_token,
-              access_token: data.session.provider_token ?? null,
-              access_token_expires_at: data.session.provider_token
-                ? new Date(Date.now() + 55 * 60 * 1000).toISOString()
-                : null,
-              scopes: DRIVE_OAUTH_SCOPES,
-              root_folder_id: DRIVE_ROOT_FOLDER_ID,
-              connected_at: new Date().toISOString(),
-            },
-            { onConflict: "provider" },
+        if (!canConnectDrive || !userId) {
+          const response = NextResponse.redirect(
+            `${origin}/horas/sync?error=${encodeURIComponent(
+              "Tu usuario no puede conectar Google. Hace falta rol Staff, Editor o Admin.",
+            )}`,
           );
+          response.cookies.set(clearCookie);
+          return response;
+        }
+        const { error: saveError } = await supabase.from("drive_connections").upsert(
+          {
+            provider: "google",
+            connected_by: userId,
+            refresh_token: data.session.provider_refresh_token,
+            access_token: data.session.provider_token ?? null,
+            access_token_expires_at: data.session.provider_token
+              ? new Date(Date.now() + 55 * 60 * 1000).toISOString()
+              : null,
+            scopes: DRIVE_OAUTH_SCOPES,
+            root_folder_id: DRIVE_ROOT_FOLDER_ID,
+            connected_at: new Date().toISOString(),
+          },
+          { onConflict: "connected_by,provider" },
+        );
+        if (saveError) {
+          const response = NextResponse.redirect(
+            `${origin}/horas/sync?error=${encodeURIComponent(saveError.message)}`,
+          );
+          response.cookies.set(clearCookie);
+          return response;
         }
       } else if (wantsDrive && !data.session?.provider_refresh_token) {
         const response = NextResponse.redirect(

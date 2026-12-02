@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requireSession, requireWriter } from "@/lib/auth";
+import { describeError, exposeAction } from "@/lib/action-error";
+import { requireSession, requireWriter } from "@/lib/auth";
 import { withAudit } from "@/lib/audit";
 import {
   downloadDriveFileText,
@@ -18,15 +19,16 @@ import { createClient } from "@/lib/supabase/server";
 import { parseTogglDetailedToMonthly, projectAliasKey } from "@/lib/toggl-import";
 
 async function getUsableAccessToken() {
-  await requireWriter();
+  const session = await requireWriter();
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from("drive_connections")
     .select("id, refresh_token, access_token, access_token_expires_at, root_folder_id")
     .eq("provider", "google")
+    .eq("connected_by", session.id)
     .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!connection) throw new Error("Drive no está conectado.");
+  if (error) throw new Error(describeError(error));
+  if (!connection) throw new Error("Tu cuenta de Google no está conectada.");
 
   const stillValid =
     connection.access_token &&
@@ -49,7 +51,7 @@ async function getUsableAccessToken() {
       access_token_expires_at: refreshed.expiresAt.toISOString(),
     })
     .eq("id", connection.id);
-  if (updateError) throw new Error(updateError.message);
+  if (updateError) throw new Error(describeError(updateError));
 
   return {
     accessToken: refreshed.accessToken,
@@ -92,12 +94,12 @@ async function loadRedirectMap(supabase: Awaited<ReturnType<typeof createClient>
   const { data, error } = await supabase
     .from("hours_label_redirects")
     .select("source_normalized, target_client_label, target_project_label");
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(describeError(error));
   return redirectMapFromRows(data ?? []);
 }
 
-export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFileResult> {
-  return withAudit(
+export async function loadDriveHoursFile(fileRowId: string) {
+  return exposeAction(() => withAudit(
     "hours.load_drive_file",
     async () => {
       const { accessToken, supabase } = await getUsableAccessToken();
@@ -106,7 +108,7 @@ export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFi
         .select("id, drive_file_id, file_name, mime_type, person_id, inferred_month, status")
         .eq("id", fileRowId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(describeError(error));
       if (!fileRow) throw new Error("Archivo no encontrado.");
       if (!fileRow.person_id) throw new Error("El archivo no tiene persona asignada.");
 
@@ -178,11 +180,13 @@ export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFi
           source_ref: fileRow.drive_file_id,
         }));
 
-        if (rows.length) {
-          const { error: upsertError } = await supabase.from("time_entries").upsert(rows, {
+        const size = 200;
+        for (let i = 0; i < rows.length; i += size) {
+          const slice = rows.slice(i, i + size);
+          const { error: upsertError } = await supabase.from("time_entries").upsert(slice, {
             onConflict: "person_id,raw_client_label,raw_project_label,month_start,source",
           });
-          if (upsertError) throw new Error(upsertError.message);
+          if (upsertError) throw new Error(describeError(upsertError));
         }
 
         await supabase
@@ -215,11 +219,11 @@ export async function loadDriveHoursFile(fileRowId: string): Promise<LoadDriveFi
     },
     { fileRowId },
     { type: "drive_hours_file", id: fileRowId },
-  );
+  ));
 }
 
 export async function markDriveHoursFileSkipped(fileRowId: string) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.skip_drive_file",
     async () => {
       await requireWriter();
@@ -232,16 +236,16 @@ export async function markDriveHoursFileSkipped(fileRowId: string) {
           error_message: null,
         })
         .eq("id", fileRowId);
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(describeError(error));
       revalidatePath("/horas/sync");
     },
     { fileRowId },
     { type: "drive_hours_file", id: fileRowId },
-  );
+  ));
 }
 
 export async function linkProjectAlias(formData: FormData) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.link_project_alias",
     async () => {
       const session = await requireSession();
@@ -267,7 +271,7 @@ export async function linkProjectAlias(formData: FormData) {
         },
         { onConflict: "alias_normalized" },
       );
-      if (aliasError) throw new Error(aliasError.message);
+      if (aliasError) throw new Error(describeError(aliasError));
 
       // También alias compuesto cliente+proyecto si hay cliente
       if (rawClientLabel && rawProjectLabel) {
@@ -315,11 +319,11 @@ export async function linkProjectAlias(formData: FormData) {
     },
     formDataToPayload(formData),
     { type: "project", id: String(formData.get("project_id") ?? "") },
-  );
+  ));
 }
 
 export async function unlinkProjectAlias(formData: FormData) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.unlink_project_alias",
     async () => {
       const session = await requireSession();
@@ -329,13 +333,13 @@ export async function unlinkProjectAlias(formData: FormData) {
       const projectId = String(formData.get("project_id") ?? "");
       if (!aliasId) throw new Error("Falta el alias.");
       const { error } = await supabase.from("project_aliases").delete().eq("id", aliasId);
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(describeError(error));
       revalidatePath(`/proyectos/${projectId}`);
       revalidatePath("/horas");
     },
     formDataToPayload(formData),
     { type: "project_alias", id: String(formData.get("alias_id") ?? "") },
-  );
+  ));
 }
 
 function formDataToPayload(formData: FormData) {
@@ -351,7 +355,7 @@ export async function updatePersonProjectBudget(input: {
   projectId: string | null;
   estimatedHours: number;
 }) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.update_budget",
     async () => {
       const session = await requireSession();
@@ -368,7 +372,7 @@ export async function updatePersonProjectBudget(input: {
         },
         { onConflict: "person_id,raw_client_label,raw_project_label" },
       );
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(describeError(error));
       revalidatePath("/horas");
     },
     {
@@ -377,7 +381,7 @@ export async function updatePersonProjectBudget(input: {
       hours: input.estimatedHours,
     },
     { type: "person_project_budget", id: input.personId },
-  );
+  ));
 }
 
 export async function updatePersonMonthHours(input: {
@@ -388,7 +392,7 @@ export async function updatePersonMonthHours(input: {
   monthStart: string;
   hours: number;
 }) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.update_month",
     async () => {
       const session = await requireSession();
@@ -416,7 +420,7 @@ export async function updatePersonMonthHours(input: {
           source: "manual",
           source_ref: "ui",
         });
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(describeError(error));
       }
 
       revalidatePath("/horas");
@@ -428,7 +432,7 @@ export async function updatePersonMonthHours(input: {
       hours: input.hours,
     },
     { type: "time_entry", id: input.personId },
-  );
+  ));
 }
 
 export async function addPersonToHoursProject(input: {
@@ -437,7 +441,7 @@ export async function addPersonToHoursProject(input: {
   rawProjectLabel: string;
   projectId: string | null;
 }) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.add_person",
     async () => {
       const session = await requireSession();
@@ -453,14 +457,14 @@ export async function addPersonToHoursProject(input: {
         .eq("raw_client_label", input.rawClientLabel)
         .eq("raw_project_label", input.rawProjectLabel)
         .maybeSingle();
-      if (readError) throw new Error(readError.message);
+      if (readError) throw new Error(describeError(readError));
 
       if (existing) {
         const { error } = await supabase
           .from("person_project_budgets")
           .update({ added_manually: true })
           .eq("id", existing.id);
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(describeError(error));
       } else {
         const { error } = await supabase.from("person_project_budgets").insert({
           person_id: input.personId,
@@ -470,7 +474,7 @@ export async function addPersonToHoursProject(input: {
           estimated_hours: 0,
           added_manually: true,
         });
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(describeError(error));
       }
 
       revalidatePath("/horas");
@@ -481,7 +485,7 @@ export async function addPersonToHoursProject(input: {
       project: input.rawProjectLabel,
     },
     { type: "person_project_budget", id: input.personId },
-  );
+  ));
 }
 
 export async function mergeHoursProjects(input: {
@@ -490,7 +494,7 @@ export async function mergeHoursProjects(input: {
   targetClient: string;
   targetProject: string;
 }) {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "hours.merge_projects",
     async () => {
       const session = await requireSession();
@@ -511,7 +515,7 @@ export async function mergeHoursProjects(input: {
         p_target_client: input.targetClient,
         p_target_project: input.targetProject,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(describeError(error));
       revalidatePath("/horas");
       revalidatePath("/horas/sync");
       revalidatePath("/proyectos", "layout");
@@ -523,5 +527,5 @@ export async function mergeHoursProjects(input: {
       targetProject: input.targetProject,
     },
     { type: "hours_project", id: input.targetProject },
-  );
+  ));
 }

@@ -32,6 +32,7 @@ export default async function ProtectedLayout({
       displayName={displayName}
       canWrite={session.canWrite}
       isAdmin={session.isAdmin}
+      isStaff={session.appRole === "staff"}
       homeHref={homePathForRole(session.appRole)}
     >
       <Suspense fallback={null}>

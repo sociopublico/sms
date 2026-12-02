@@ -15,6 +15,7 @@ import { fieldControlClass } from "@/components/ui/Field";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
+import { callAction } from "@/lib/action-error";
 import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
 import { parseDurationToHours } from "@/lib/hours-sheet";
 import { formatHoursClock } from "@/lib/toggl-import";
@@ -469,12 +470,12 @@ export function HoursMatrixEditor({
                   setError(null);
                   startTransition(async () => {
                     try {
-                      await mergeHoursProjects({
+                      await callAction(mergeHoursProjects({
                         sourceClient: source.client,
                         sourceProject: source.project,
                         targetClient: target.client,
                         targetProject: target.project,
-                      });
+                      }));
                       setMergeFrom(null);
                       setMergeTo("");
                       setHourEdits({});
@@ -747,12 +748,12 @@ function AddPersonRow({
                 onError(null);
                 startTransition(async () => {
                   try {
-                    await addPersonToHoursProject({
+                    await callAction(addPersonToHoursProject({
                       personId,
                       rawClientLabel: project.client,
                       rawProjectLabel: project.project,
                       projectId: project.projectId,
-                    });
+                    }));
                     setPersonId("");
                     setOpen(false);
                     router.refresh();
@@ -820,13 +821,13 @@ function PersonRow({
     onError(null);
     onProy(person.id, hours);
     startTransition(() => {
-      void updatePersonProjectBudget({
+      void callAction(updatePersonProjectBudget({
         personId: person.id,
         rawClientLabel: project.client,
         rawProjectLabel: project.project,
         projectId: project.projectId,
         estimatedHours: hours,
-      }).catch((err) => {
+      })).catch((err) => {
         onError(err instanceof Error ? err.message : "No se pudo guardar PROY");
         onProy(person.id, person.estimatedHours);
       });
@@ -837,14 +838,14 @@ function PersonRow({
     onError(null);
     onMonth(person.id, month, hours);
     startTransition(() => {
-      void updatePersonMonthHours({
+      void callAction(updatePersonMonthHours({
         personId: person.id,
         rawClientLabel: project.client,
         rawProjectLabel: project.project,
         projectId: project.projectId,
         monthStart: month,
         hours,
-      }).catch((err) => {
+      })).catch((err) => {
         onError(err instanceof Error ? err.message : "No se pudo guardar horas");
         onMonth(person.id, month, person.hoursByMonth[month] ?? 0);
       });

@@ -8,6 +8,7 @@ import {
   registerDriveHoursFiles,
 } from "@/app/(app)/drive-actions";
 import { loadDriveHoursFile, markDriveHoursFileSkipped } from "@/app/(app)/hours-actions";
+import { callAction } from "@/lib/action-error";
 import { ConnectDriveButton } from "@/components/ConnectDriveButton";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
@@ -38,7 +39,6 @@ type SyncGroup = {
 };
 
 export function HoursSyncPanel({
-  isAdmin,
   driveConnected,
   connectedEmail,
   connectedAt,
@@ -46,7 +46,6 @@ export function HoursSyncPanel({
   banner,
   groups,
 }: {
-  isAdmin: boolean;
   driveConnected: boolean;
   connectedEmail: string | null;
   connectedAt: string | null;
@@ -105,16 +104,16 @@ export function HoursSyncPanel({
       {settingsOpen ? (
         <div className="space-y-5 rounded-xl border border-line bg-paper p-5">
           <section className="space-y-3">
-            <h2 className="text-sm font-medium text-ink">Google Drive</h2>
-            {isAdmin ? <ConnectDriveButton /> : null}
+            <h2 className="text-sm font-medium text-ink">Tu cuenta de Google</h2>
+            <ConnectDriveButton />
             {driveConnected ? (
               <div className="space-y-1 text-sm text-muted">
                 <p>
-                  Conectado
+                  Conectada
                   {connectedEmail ? (
                     <>
                       {" "}
-                      por <span className="font-medium text-ink">{connectedEmail}</span>
+                      como <span className="font-medium text-ink">{connectedEmail}</span>
                     </>
                   ) : null}
                   {connectedAt ? (
@@ -127,26 +126,22 @@ export function HoursSyncPanel({
                 <p className="break-all">
                   Carpeta: {rootFolderId || DRIVE_ROOT_FOLDER_ID}
                 </p>
-                {isAdmin ? (
-                  <ConfirmDelete
-                    label="la conexión de Drive"
-                    title="¿Desconectar Google Drive?"
-                    description="Se corta el sync de CSVs para todo el equipo hasta que un admin vuelva a conectar."
-                    confirmLabel="Desconectar"
-                    triggerLabel="Desconectar"
-                    triggerClassName="inline-flex items-center justify-center rounded-full border border-line bg-paper px-3 py-1.5 text-xs font-medium text-navy hover:bg-canvas hover:text-navy disabled:cursor-not-allowed disabled:opacity-50"
-                    action={async () => {
-                      await disconnectDrive();
-                      finishWithNotice("Drive desconectado.");
-                    }}
-                  />
-                ) : null}
+                <ConfirmDelete
+                  label="tu conexión de Google"
+                  title="¿Desconectar tu cuenta de Google?"
+                  description="Se corta solo tu conexión. Las de las demás personas siguen igual."
+                  confirmLabel="Desconectar"
+                  triggerLabel="Desconectar"
+                  triggerClassName="inline-flex items-center justify-center rounded-full border border-line bg-paper px-3 py-1.5 text-xs font-medium text-navy hover:bg-canvas hover:text-navy disabled:cursor-not-allowed disabled:opacity-50"
+                  action={async () => {
+                    await callAction(disconnectDrive());
+                    finishWithNotice("Tu cuenta de Google quedó desconectada.");
+                  }}
+                />
               </div>
             ) : (
               <p className="text-sm text-danger">
-                {isAdmin
-                  ? "Todavía no hay una conexión de Drive guardada."
-                  : "Drive todavía no está conectado. Pedile a un admin que lo conecte."}
+                Tu cuenta de Google no está conectada. Conectala para leer los CSV de horas.
               </p>
             )}
           </section>
@@ -158,7 +153,7 @@ export function HoursSyncPanel({
               disabled={pending || !driveConnected}
               onClick={() =>
                 run(async () => {
-                  const result = await registerDriveHoursFiles();
+                  const result = await callAction(registerDriveHoursFiles());
                   return `Estado actualizado: ${result.upserted} archivos · ${result.syncedHistorical} históricos · ${result.pending} pendientes.`;
                 })
               }
@@ -178,7 +173,7 @@ export function HoursSyncPanel({
               disabled={pending}
               onClick={() =>
                 run(async () => {
-                  const result = await importHoursSheet();
+                  const result = await callAction(importHoursSheet());
                   return (
                     `Tabla pisada: ${result.budgetsUpserted} PROY · ${result.entriesUpserted} entries` +
                     (result.skippedPersonRows ? ` · salteadas ${result.skippedPersonRows}` : "")
@@ -200,7 +195,7 @@ export function HoursSyncPanel({
 
       {!driveConnected ? (
         <p className="text-sm text-muted">
-          Abrí la configuración (engranaje) y conectá Google Drive para actualizar CSVs.
+          Abrí la configuración (engranaje) y conectá tu cuenta de Google para actualizar CSVs.
         </p>
       ) : null}
 
@@ -270,7 +265,7 @@ export function HoursSyncPanel({
                               disabled={pending || !file.personId}
                               onClick={() =>
                                 run(async () => {
-                                  const result = await loadDriveHoursFile(file.id);
+                                  const result = await callAction(loadDriveHoursFile(file.id));
                                   return formatHoursLoadNotice(result.knownProjects, result.unknownProjects);
                                 })
                               }
@@ -284,7 +279,7 @@ export function HoursSyncPanel({
                               disabled={pending}
                               onClick={() =>
                                 run(async () => {
-                                  await markDriveHoursFileSkipped(file.id);
+                                  await callAction(markDriveHoursFileSkipped(file.id));
                                   return `Omitido: ${file.fileName}`;
                                 })
                               }

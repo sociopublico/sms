@@ -1,17 +1,9 @@
 import { headers } from "next/headers";
+import { describeError, isNextRedirect } from "@/lib/action-error";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuditPayload = Record<string, unknown>;
-
-function isNextRedirect(error: unknown) {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "digest" in error &&
-    String((error as { digest?: string }).digest).startsWith("NEXT_REDIRECT")
-  );
-}
 
 export function formPayload(formData: FormData): AuditPayload {
   const out: AuditPayload = {};
@@ -88,7 +80,7 @@ export async function withAudit<T>(
       });
       throw error;
     }
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = describeError(error);
     await logAuditEvent({
       action,
       path,

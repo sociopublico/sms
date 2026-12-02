@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requireWriter } from "@/lib/auth";
+import { describeError, exposeAction } from "@/lib/action-error";
+import { requireWriter } from "@/lib/auth";
 import {
   DRIVE_OAUTH_SCOPES,
   DRIVE_ROOT_FOLDER_ID,
@@ -84,7 +85,7 @@ async function chunkedUpsert(
   for (let i = 0; i < rows.length; i += size) {
     const slice = rows.slice(i, i + size);
     const { error } = await supabase.from(table).upsert(slice as never, { onConflict });
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) throw new Error(`${table}: ${describeError(error)}`);
   }
 }
 
@@ -113,13 +114,13 @@ function matchPerson(folderName: string, peopleNames: string[]) {
 }
 
 export async function saveDriveConnectionFromSession() {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "drive.connect",
     async () => {
-      const session = await requireAdmin();
+      const session = await requireWriter();
       const supabase = await createClient();
       const { data, error } = await supabase.auth.getSession();
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(describeError(error));
       const refreshToken = data.session?.provider_refresh_token;
       const accessToken = data.session?.provider_token ?? null;
       if (!refreshToken) {
@@ -139,43 +140,48 @@ export async function saveDriveConnectionFromSession() {
           root_folder_id: DRIVE_ROOT_FOLDER_ID,
           connected_at: new Date().toISOString(),
         },
-        { onConflict: "provider" },
+        { onConflict: "connected_by,provider" },
       );
-      if (upsertError) throw new Error(upsertError.message);
+      if (upsertError) throw new Error(describeError(upsertError));
       revalidatePath("/horas/sync");
       revalidatePath("/integraciones/drive");
     },
     {},
     { type: "drive", id: "google" },
-  );
+  ));
 }
 
 export async function disconnectDrive() {
-  return withAudit(
+  return exposeAction(() => withAudit(
     "drive.disconnect",
     async () => {
-      await requireAdmin();
+      const session = await requireWriter();
       const supabase = await createClient();
-      const { error } = await supabase.from("drive_connections").delete().eq("provider", "google");
-      if (error) throw new Error(error.message);
+      const { error } = await supabase
+        .from("drive_connections")
+        .delete()
+        .eq("provider", "google")
+        .eq("connected_by", session.id);
+      if (error) throw new Error(describeError(error));
       revalidatePath("/horas/sync");
       revalidatePath("/integraciones/drive");
     },
     {},
     { type: "drive", id: "google" },
-  );
+  ));
 }
 
 async function getUsableAccessToken() {
-  await requireWriter();
+  const session = await requireWriter();
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from("drive_connections")
     .select("id, refresh_token, access_token, access_token_expires_at, root_folder_id")
     .eq("provider", "google")
+    .eq("connected_by", session.id)
     .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!connection) throw new Error("Drive no está conectado.");
+  if (error) throw new Error(describeError(error));
+  if (!connection) throw new Error("Tu cuenta de Google no está conectada.");
 
   const stillValid =
     connection.access_token &&
@@ -198,7 +204,7 @@ async function getUsableAccessToken() {
       access_token_expires_at: refreshed.expiresAt.toISOString(),
     })
     .eq("id", connection.id);
-  if (updateError) throw new Error(updateError.message);
+  if (updateError) throw new Error(describeError(updateError));
 
   return {
     accessToken: refreshed.accessToken,
@@ -315,8 +321,8 @@ export type HoursSheetImportResult = {
   skippedPersonNames: string[];
 };
 
-export async function importHoursSheet(): Promise<HoursSheetImportResult> {
-  return withAudit(
+export async function importHoursSheet() {
+  return exposeAction(() => withAudit(
     "hours.import_sheet",
     async () => {
       await requireWriter();
@@ -347,7 +353,7 @@ export async function importHoursSheet(): Promise<HoursSheetImportResult> {
           .from("hours_label_redirects")
           .select("source_normalized, target_client_label, target_project_label"),
       ]);
-      if (redirectError) throw new Error(redirectError.message);
+      if (redirectError) throw new Error(describeError(redirectError));
       const redirects = redirectMapFromRows(redirectRows ?? []);
       const projectByAlias = new Map<string, string>();
       for (const row of projectAliases ?? []) {
@@ -440,7 +446,7 @@ export async function importHoursSheet(): Promise<HoursSheetImportResult> {
     },
     {},
     { type: "hours", id: "sheet" },
-  );
+  ));
 }
 
 export type DriveHoursFilesRegisterResult = {
@@ -452,8 +458,8 @@ export type DriveHoursFilesRegisterResult = {
   withoutMonth: number;
 };
 
-export async function registerDriveHoursFiles(): Promise<DriveHoursFilesRegisterResult> {
-  return withAudit(
+export async function registerDriveHoursFiles() {
+  return exposeAction(() => withAudit(
     "hours.register_drive_files",
     async () => {
       const { accessToken, folderId, supabase } = await getUsableAccessToken();
@@ -556,5 +562,5 @@ export async function registerDriveHoursFiles(): Promise<DriveHoursFilesRegister
     },
     {},
     { type: "hours", id: "drive_files" },
-  );
+  ));
 }

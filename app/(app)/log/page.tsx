@@ -246,6 +246,7 @@ export default async function LogPage({
 
   if (kind === "pages") query = query.eq("action", "page.view");
   else if (kind === "db") query = query.like("action", "db.%");
+  else if (kind === "errors") query = query.eq("ok", false);
   else if (kind === "writes") query = query.not("action", "like", "db.%").neq("action", "page.view");
   if (user?.trim()) query = query.eq("actor_email", user.trim().toLowerCase());
   if (from) query = query.gte("at", `${from}T00:00:00`);
@@ -280,6 +281,7 @@ export default async function LogPage({
             type: "single",
             options: [
               { value: "writes", label: "Acciones" },
+              { value: "errors", label: "Errores" },
               { value: "pages", label: "Páginas" },
               { value: "db", label: "Base de datos" },
             ],

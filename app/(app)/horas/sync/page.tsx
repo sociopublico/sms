@@ -45,19 +45,10 @@ export default async function HorasSyncPage({
       .from("drive_connections")
       .select("connected_by, connected_at, root_folder_id")
       .eq("provider", "google")
+      .eq("connected_by", session.id)
       .maybeSingle(),
     fetchPersonMonths(supabase),
   ]);
-
-  let connectedEmail: string | null = null;
-  if (connection?.connected_by) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("email")
-      .eq("id", connection.connected_by)
-      .maybeSingle();
-    connectedEmail = profile?.email ?? null;
-  }
 
   type FileRow = {
     id: string;
@@ -131,7 +122,7 @@ export default async function HorasSyncPage({
   } else if (connected === "1" && !connection) {
     banner = {
       kind: "error",
-      text: "Volviste del consent de Google pero no se guardó el refresh token. Revisá scopes y volvé a conectar.",
+      text: "Volviste de Google pero no se guardó tu conexión. Revisá el permiso y volvé a conectar.",
     };
   }
 
@@ -150,9 +141,8 @@ export default async function HorasSyncPage({
         <PageNotice kind={actionNotice.kind} text={actionNotice.text} clearHref="/horas/sync" />
       ) : null}
       <HoursSyncPanel
-        isAdmin={session.isAdmin}
         driveConnected={Boolean(connection)}
-        connectedEmail={connectedEmail}
+        connectedEmail={connection ? session.email : null}
         connectedAt={connection?.connected_at ?? null}
         rootFolderId={connection?.root_folder_id || DRIVE_ROOT_FOLDER_ID}
         banner={banner}
