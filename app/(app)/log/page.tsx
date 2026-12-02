@@ -1,8 +1,9 @@
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
+  canRevertAudit,
   collectAuditIds,
-  formatAuditPayload,
+  describeAuditEvent,
   formatLogWhen,
   type AuditLookups,
 } from "@/lib/audit-format";
@@ -37,8 +38,21 @@ const ACTION_LABEL: Record<string, string> = {
   "deliverables.archive": "Archivó entregable",
   "deliverables.set_invoiced": "Marcó facturación de entregable",
   "timeline.set_week_tasks": "Editó timeline",
+  "projects.file_retention_resolve": "Cerró retención de archivos",
+  "users.set_person": "Vinculó usuario con persona",
+  "hours.load_drive_file": "Importó archivo de horas",
+  "hours.skip_drive_file": "Omitió archivo de horas",
+  "hours.link_project_alias": "Vinculó alias de proyecto",
+  "hours.unlink_project_alias": "Quitó alias de proyecto",
+  "hours.update_budget": "Editó presupuesto de horas",
+  "hours.update_month": "Cargó horas del mes",
+  "hours.add_person": "Sumó persona en horas",
+  "hours.merge_projects": "Unió proyectos de horas",
+  "hours.import_sheet": "Importó planilla de horas",
+  "hours.register_drive_files": "Registró archivos de Drive",
   "drive.connect": "Conectó Google Drive",
   "drive.disconnect": "Desconectó Google Drive",
+  "audit.revert": "Revirtió un cambio",
   "auth.login_failed": "Falló el login",
 };
 
@@ -142,6 +156,77 @@ async function loadLookups(
   return empty;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function loadResourceNames(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  events: { resource_type: string | null; resource_id: string | null }[],
+) {
+  const names: Record<string, string> = {};
+  const projects = new Set<string>();
+  const workstreams = new Set<string>();
+  const people = new Set<string>();
+  const roles = new Set<string>();
+  const tasks = new Set<string>();
+  const deliverables = new Set<string>();
+  const files = new Set<string>();
+  const aliases = new Set<string>();
+
+  for (const event of events) {
+    const id = event.resource_id;
+    if (!id) continue;
+    if (!UUID.test(id)) {
+      names[id] = id;
+      continue;
+    }
+    const type = event.resource_type;
+    if (type === "project" || type === "projects") projects.add(id);
+    else if (type === "workstream" || type === "workstreams") workstreams.add(id);
+    else if (type === "person" || type === "people" || type === "time_entry" || type === "person_project_budget")
+      people.add(id);
+    else if (type === "role" || type === "roles") roles.add(id);
+    else if (type === "task" || type === "tasks") tasks.add(id);
+    else if (type === "deliverable" || type === "deliverables") deliverables.add(id);
+    else if (type === "drive_hours_file") files.add(id);
+    else if (type === "project_alias") aliases.add(id);
+    else if (type === "user") names[id] = id;
+  }
+
+  const [projectRows, workstreamRows, peopleRows, roleRows, taskRows, deliverableRows, fileRows, aliasRows] =
+    await Promise.all([
+      projects.size
+        ? supabase.from("projects").select("id, name, code").in("id", [...projects])
+        : Promise.resolve({ data: [] }),
+      workstreams.size
+        ? supabase.from("workstreams").select("id, name").in("id", [...workstreams])
+        : Promise.resolve({ data: [] }),
+      people.size
+        ? supabase.from("people").select("id, display_name").in("id", [...people])
+        : Promise.resolve({ data: [] }),
+      roles.size ? supabase.from("roles").select("id, name").in("id", [...roles]) : Promise.resolve({ data: [] }),
+      tasks.size ? supabase.from("tasks").select("id, name").in("id", [...tasks]) : Promise.resolve({ data: [] }),
+      deliverables.size
+        ? supabase.from("deliverables").select("id, description").in("id", [...deliverables])
+        : Promise.resolve({ data: [] }),
+      files.size
+        ? supabase.from("drive_hours_files").select("id, file_name").in("id", [...files])
+        : Promise.resolve({ data: [] }),
+      aliases.size
+        ? supabase.from("project_aliases").select("id, alias").in("id", [...aliases])
+        : Promise.resolve({ data: [] }),
+    ]);
+
+  for (const row of projectRows.data ?? []) names[row.id] = row.name ? `${row.name} (${row.code})` : row.code;
+  for (const row of workstreamRows.data ?? []) names[row.id] = row.name;
+  for (const row of peopleRows.data ?? []) names[row.id] = row.display_name;
+  for (const row of roleRows.data ?? []) names[row.id] = row.name;
+  for (const row of taskRows.data ?? []) names[row.id] = row.name;
+  for (const row of deliverableRows.data ?? []) names[row.id] = row.description;
+  for (const row of fileRows.data ?? []) names[row.id] = row.file_name;
+  for (const row of aliasRows.data ?? []) names[row.id] = row.alias;
+  return names;
+}
+
 export default async function LogPage({
   searchParams,
 }: {
@@ -153,7 +238,9 @@ export default async function LogPage({
 
   let query = supabase
     .from("audit_events")
-    .select("id, at, actor_email, actor_role, action, path, resource_type, resource_id, payload, ok, error")
+    .select(
+      "id, at, actor_email, actor_role, action, path, resource_type, resource_id, payload, ok, error, reverted_at",
+    )
     .order("at", { ascending: false })
     .limit(400);
 
@@ -166,13 +253,17 @@ export default async function LogPage({
 
   const { data: events, error } = await query;
   if (error) throw new Error(error.message);
-  const lookups = await loadLookups(supabase, (events ?? []).map((event) => event.payload));
+  const rows = events ?? [];
+  const [lookups, resourceNames] = await Promise.all([
+    loadLookups(supabase, rows.map((event) => event.payload)),
+    loadResourceNames(supabase, rows),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-[1080px] space-y-6">
       <PageHeader
         title="Log"
-        description="Cada visita y cada cambio queda acá. Solo lo ven los admin."
+        description="Cada visita y cada cambio queda acá, con una frase de lo que hizo la persona. En los cambios se puede revertir. Solo lo ven los admin."
       />
       <UrlFilterBar
         basePath="/log"
@@ -210,14 +301,14 @@ export default async function LogPage({
             </tr>
           </thead>
           <tbody>
-            {(events ?? []).length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-muted">
                   No hay eventos con esos filtros.
                 </td>
               </tr>
             ) : (
-              (events ?? []).map((event) => (
+              rows.map((event) => (
                 <tr key={event.id} className="border-b border-line last:border-0">
                   <td className="whitespace-nowrap px-4 py-3 text-navy">{formatLogWhen(event.at)}</td>
                   <td className="px-4 py-3">
@@ -232,7 +323,22 @@ export default async function LogPage({
                     {TABLE_LABEL[event.resource_type ?? ""] ?? event.resource_type ?? "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <AuditDetail fields={formatAuditPayload(event.payload, lookups)} error={event.error} />
+                    <AuditDetail
+                      summary={describeAuditEvent(
+                        {
+                          action: event.action,
+                          path: event.path,
+                          payload: event.payload,
+                          ok: event.ok,
+                          resourceName: event.resource_id ? resourceNames[event.resource_id] : null,
+                        },
+                        lookups,
+                      )}
+                      error={event.error}
+                      eventId={event.id}
+                      canRevert={canRevertAudit(event.action, event.ok, event.reverted_at, event.payload)}
+                      reverted={Boolean(event.reverted_at)}
+                    />
                   </td>
                 </tr>
               ))

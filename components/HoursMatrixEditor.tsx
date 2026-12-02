@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
+import { FilterBar } from "@/components/ui/FilterBar";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
@@ -36,6 +37,7 @@ export type HoursEditorProject = {
   project: string;
   projectId: string | null;
   linked: boolean;
+  sheetStatus: string;
   people: HoursEditorPerson[];
 };
 
@@ -244,6 +246,23 @@ export function HoursMatrixEditor({
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <FilterBar
+          fields={[
+            { key: "client", label: "Cliente", options: uniqueOptions(projects.map((project) => project.client)) },
+            { key: "project", label: "Proyecto", options: uniqueOptions(projects.map((project) => project.project)) },
+            {
+              key: "person",
+              label: "Equipo",
+              options: uniqueOptions(projects.flatMap((project) => project.people.map((person) => person.name))),
+            },
+          ]}
+          values={{ client: clientFilter, project: projectFilter, person: personFilter }}
+          onChange={(key, next) => {
+            if (key === "client") setClientFilter(next);
+            else if (key === "project") setProjectFilter(next);
+            else if (key === "person") setPersonFilter(next);
+          }}
+        />
         <span className="text-muted">Proyectos</span>
         <button type="button" className="text-cyan hover:underline" onClick={() => persistCollapsed(new Set())}>
           Abrir todos
@@ -261,7 +280,11 @@ export function HoursMatrixEditor({
       <div className="overflow-x-auto overflow-y-clip rounded-xl border border-line bg-paper">
         <table
           className="w-full min-w-[64rem] border-collapse text-sm"
-          style={{ ["--hrs-client" as string]: "8rem", ["--hrs-project" as string]: "9rem" }}
+          style={{
+            ["--hrs-client" as string]: "8rem",
+            ["--hrs-status" as string]: "7rem",
+            ["--hrs-project" as string]: "9rem",
+          }}
         >
           <thead>
             <tr>
@@ -274,23 +297,27 @@ export function HoursMatrixEditor({
                   sortKey="client"
                   currentSort={sort}
                   onSort={setSortKey}
-                  options={uniqueOptions(projects.map((project) => project.client))}
-                  selected={clientFilter}
-                  onFilter={setClientFilter}
                 />
               </th>
               <th
                 className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
-                style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+                style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
+              >
+                <span className="font-medium text-muted">Estado</span>
+              </th>
+              <th
+                className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
+                style={{
+                  left: "calc(var(--hrs-client) + var(--hrs-status))",
+                  width: "var(--hrs-project)",
+                  maxWidth: "var(--hrs-project)",
+                }}
               >
                 <TimelineColumnHeader
                   label="Proyecto"
                   sortKey="project"
                   currentSort={sort}
                   onSort={setSortKey}
-                  options={uniqueOptions(projects.map((project) => project.project))}
-                  selected={projectFilter}
-                  onFilter={setProjectFilter}
                 />
               </th>
               <th className="sticky top-16 z-40 border-b border-line bg-paper px-3 py-2.5 text-left">
@@ -299,9 +326,6 @@ export function HoursMatrixEditor({
                   sortKey="person"
                   currentSort={sort}
                   onSort={setSortKey}
-                  options={uniqueOptions(projects.flatMap((project) => project.people.map((person) => person.name)))}
-                  selected={personFilter}
-                  onFilter={setPersonFilter}
                 />
               </th>
               <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
@@ -357,7 +381,7 @@ export function HoursMatrixEditor({
           <tbody>
             {view.length === 0 ? (
               <tr>
-                <td colSpan={7 + visibleMonths.length} className="px-4 py-8 text-muted">
+                <td colSpan={8 + visibleMonths.length} className="px-4 py-8 text-muted">
                   No hay proyectos con esos filtros.
                 </td>
               </tr>
@@ -566,7 +590,19 @@ function ProjectRows({
         </td>
         <td
           className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-          style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+          style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
+        >
+          <span className="block truncate text-navy" title={project.sheetStatus || undefined}>
+            {project.sheetStatus || "—"}
+          </span>
+        </td>
+        <td
+          className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+          style={{
+            left: "calc(var(--hrs-client) + var(--hrs-status))",
+            width: "var(--hrs-project)",
+            maxWidth: "var(--hrs-project)",
+          }}
         >
           <div className="min-w-0">
             {project.projectId ? (
@@ -675,7 +711,15 @@ function AddPersonRow({
       />
       <td
         className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
-        style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+        style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
+      />
+      <td
+        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        style={{
+          left: "calc(var(--hrs-client) + var(--hrs-status))",
+          width: "var(--hrs-project)",
+          maxWidth: "var(--hrs-project)",
+        }}
       />
       <td className="px-3 py-1.5" colSpan={5 + visibleMonths.length}>
         {open ? (
@@ -815,7 +859,15 @@ function PersonRow({
       />
       <td
         className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
-        style={{ left: "var(--hrs-client)", width: "var(--hrs-project)", maxWidth: "var(--hrs-project)" }}
+        style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
+      />
+      <td
+        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        style={{
+          left: "calc(var(--hrs-client) + var(--hrs-status))",
+          width: "var(--hrs-project)",
+          maxWidth: "var(--hrs-project)",
+        }}
       />
       <td className="px-3 py-1.5 text-navy">{person.name}</td>
       <td className="px-3 py-1.5 tabular-nums text-ink">

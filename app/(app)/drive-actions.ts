@@ -76,7 +76,7 @@ function collapseSheetEntries<
 
 async function chunkedUpsert(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  table: "person_project_budgets" | "time_entries" | "drive_hours_files",
+  table: "person_project_budgets" | "time_entries" | "drive_hours_files" | "hours_project_statuses",
   rows: Record<string, unknown>[],
   onConflict: string,
 ) {
@@ -403,7 +403,23 @@ export async function importHoursSheet(): Promise<HoursSheetImportResult> {
         }),
       );
 
+      const statusByLabel = new Map<string, { raw_client_label: string; raw_project_label: string; status: string }>();
+      for (const row of parsed.statuses) {
+        const target = resolveHoursLabel(row.rawClientLabel, row.rawProjectLabel, redirects);
+        statusByLabel.set(`${target.client}\0${target.project}`, {
+          raw_client_label: target.client,
+          raw_project_label: target.project,
+          status: row.status,
+        });
+      }
+
       await chunkedUpsert(supabase, "person_project_budgets", budgetRows, "person_id,raw_client_label,raw_project_label");
+      await chunkedUpsert(
+        supabase,
+        "hours_project_statuses",
+        [...statusByLabel.values()],
+        "raw_client_label,raw_project_label",
+      );
       await chunkedUpsert(
         supabase,
         "time_entries",

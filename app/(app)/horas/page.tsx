@@ -75,7 +75,7 @@ export default async function HorasPage() {
   const session = await requireWriter();
   const supabase = await createClient();
 
-  const [entries, budgets, { data: people }] = await Promise.all([
+  const [entries, budgets, statuses, { data: people }] = await Promise.all([
     fetchPages<EntryRow>((from, to) =>
       supabase
         .from("time_entries")
@@ -95,8 +95,19 @@ export default async function HorasPage() {
         .order("person_id", { ascending: true })
         .range(from, to),
     ),
+    fetchPages<{ raw_client_label: string; raw_project_label: string; status: string }>((from, to) =>
+      supabase
+        .from("hours_project_statuses")
+        .select("raw_client_label, raw_project_label, status")
+        .order("raw_project_label", { ascending: true })
+        .range(from, to),
+    ),
     supabase.from("people").select("id, display_name").eq("hidden", false).order("display_name"),
   ]);
+
+  const statusByProject = new Map(
+    statuses.map((row) => [`${row.raw_client_label}\0${row.raw_project_label}`, row.status]),
+  );
 
   type PersonCell = {
     personId: string;
@@ -179,6 +190,7 @@ export default async function HorasPage() {
         client: group.client,
         project: group.project,
         projectId: group.projectId,
+        sheetStatus: statusByProject.get(group.key) ?? "",
         people: peopleRows,
       };
     })
@@ -219,6 +231,7 @@ export default async function HorasPage() {
           project: project.project,
           projectId: project.projectId,
           linked: Boolean(project.projectId),
+          sheetStatus: project.sheetStatus,
           people: project.people.map((person) => ({
             id: person.personId,
             name: person.personName,

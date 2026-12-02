@@ -174,9 +174,16 @@ export type ParsedHoursEntry = {
   hours: number;
 };
 
+export type ParsedHoursProjectStatus = {
+  rawClientLabel: string;
+  rawProjectLabel: string;
+  status: string;
+};
+
 export type HoursSheetParseResult = {
   budgets: ParsedHoursBudget[];
   entries: ParsedHoursEntry[];
+  statuses: ParsedHoursProjectStatus[];
   skippedPersonNames: string[];
   skippedPersonRows: number;
   projectCount: number;
@@ -237,6 +244,7 @@ export function parseHoursSheetCsv(
     return {
       budgets: [],
       entries: [],
+      statuses: [],
       skippedPersonNames: [],
       skippedPersonRows: 0,
       projectCount: 0,
@@ -244,6 +252,11 @@ export function parseHoursSheetCsv(
   }
 
   const header = rows[0].map((h) => h.trim());
+  const clientIndex = 0;
+  const statusIndex = columnIndex(header, ["status", "estado"], 1);
+  const nameIndex = columnIndex(header, ["nombre"], 2);
+  const teamIndex = columnIndex(header, ["equipo"], 3);
+  const proyIndex = columnIndex(header, ["proy"], 4);
   const monthColumns: { index: number; monthStart: string }[] = [];
   for (let i = 0; i < header.length; i++) {
     const monthStart = monthStartFromLabel(header[i]);
@@ -252,21 +265,27 @@ export function parseHoursSheetCsv(
 
   const budgets: ParsedHoursBudget[] = [];
   const entries: ParsedHoursEntry[] = [];
+  const statuses: ParsedHoursProjectStatus[] = [];
   const skipped = new Map<string, number>();
   let currentClient = "";
   let currentProject = "";
   let projectCount = 0;
 
   for (const raw of rows.slice(1)) {
-    const client = (raw[0] ?? "").trim();
-    const projectName = (raw[2] ?? "").trim();
-    const team = (raw[3] ?? "").trim();
-    const proy = (raw[4] ?? "").trim();
+    const client = (raw[clientIndex] ?? "").trim();
+    const projectName = (raw[nameIndex] ?? "").trim();
+    const team = (raw[teamIndex] ?? "").trim();
+    const proy = (raw[proyIndex] ?? "").trim();
 
     if (projectName && !team) {
       currentClient = client || currentClient;
       currentProject = projectName;
       projectCount += 1;
+      statuses.push({
+        rawClientLabel: currentClient,
+        rawProjectLabel: currentProject,
+        status: (raw[statusIndex] ?? "").trim(),
+      });
       continue;
     }
     if (!team || !currentProject) continue;
@@ -305,10 +324,28 @@ export function parseHoursSheetCsv(
   return {
     budgets: dedupeBudgets(budgets),
     entries: dedupeEntries(entries),
+    statuses: dedupeStatuses(statuses),
     skippedPersonNames: [...skipped.keys()].sort((a, b) => a.localeCompare(b, "es")),
     skippedPersonRows: [...skipped.values()].reduce((a, b) => a + b, 0),
     projectCount,
   };
+}
+
+function columnIndex(header: string[], names: string[], fallback: number) {
+  const normalized = header.map((cell) => cell.trim().toLowerCase());
+  for (const name of names) {
+    const index = normalized.indexOf(name);
+    if (index >= 0) return index;
+  }
+  return fallback;
+}
+
+function dedupeStatuses(statuses: ParsedHoursProjectStatus[]) {
+  const map = new Map<string, ParsedHoursProjectStatus>();
+  for (const status of statuses) {
+    map.set(`${status.rawClientLabel}\0${status.rawProjectLabel}`, status);
+  }
+  return [...map.values()];
 }
 
 function dedupeBudgets(budgets: ParsedHoursBudget[]) {
