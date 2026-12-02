@@ -27,22 +27,30 @@ export default async function CargaPage({
   const weekQuery = [...new Set([...weeks, thisWeek, nextWeek])];
 
   const supabase = await createClient();
-  const [{ data: people }, { data: cells }, { data: details }, { data: roles }] = await Promise.all([
-    supabase
-      .from("people")
-      .select("id, display_name, person_roles(role_id)")
-      .is("deleted_at", null)
-      .eq("hidden", false)
-      .order("display_name"),
-    supabase.from("person_week_load").select("person_id, week_start, load_count").in("week_start", weekQuery),
-    supabase
-      .from("person_week_load_detail")
-      .select(
-        "person_id, week_start, project_id, project_code, client_name, workstream_id, workstream_name, task_name, role_name, always_on_duty",
-      )
-      .in("week_start", weeks),
-    supabase.from("roles").select("id, name").is("deleted_at", null).order("name"),
-  ]);
+  const [{ data: people }, { data: cells }, { data: details }, { data: roles }, { data: projectRows }] =
+    await Promise.all([
+      supabase
+        .from("people")
+        .select("id, display_name, person_roles(role_id)")
+        .is("deleted_at", null)
+        .eq("hidden", false)
+        .order("display_name"),
+      supabase.from("person_week_load").select("person_id, week_start, load_count").in("week_start", weekQuery),
+      supabase
+        .from("person_week_load_detail")
+        .select(
+          "person_id, week_start, project_id, project_code, client_name, workstream_id, workstream_name, task_name, role_name, always_on_duty",
+        )
+        .in("week_start", weeks),
+      supabase.from("roles").select("id, name").is("deleted_at", null).order("name"),
+      supabase.from("projects").select("id, name"),
+    ]);
+
+  const projectName = new Map((projectRows ?? []).map((row) => [row.id, row.name?.trim() || ""]));
+  const loadDetails = (details ?? []).map((row) => ({
+    ...row,
+    project_name: projectName.get(row.project_id) || row.project_code,
+  }));
 
   const filtered = (people ?? []).filter((p) => {
     if (!roleIds) return true;
@@ -80,7 +88,7 @@ export default async function CargaPage({
           people={filtered}
           weeks={weeks}
           cells={cells ?? []}
-          details={details ?? []}
+          details={loadDetails}
           cyanDotIds={cyanDotIds}
           orangeDotIds={orangeDotIds}
           thisWeek={thisWeek}

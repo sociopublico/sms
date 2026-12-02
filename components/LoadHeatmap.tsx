@@ -15,20 +15,21 @@ export type LoadDetail = {
   client_name: string;
   workstream_id: string;
   workstream_name: string;
+  project_name: string;
   task_name: string;
   role_name: string;
   always_on_duty: boolean;
 };
 
-type TipEntry = {
+type TipWorkstream = { id: string; name: string };
+type TipProject = {
   key: string;
   client_name: string;
   project_id: string;
-  project_code: string;
-  workstream_id: string;
-  workstream_name: string;
-  typeLabel: string;
+  project_label: string;
+  workstreams: TipWorkstream[];
 };
+type TipRole = { role: string; projects: TipProject[] };
 
 const COMPACT_WEEKS = 6;
 const SCROLL_Y_KEY = "workload-scroll-y";
@@ -51,29 +52,45 @@ function sliceWeeks(weeks: string[], thisWeek: string, count: number) {
   return weeks.slice(start, start + count);
 }
 
-function buildTipEntries(rows: LoadDetail[]): TipEntry[] {
-  const byWs = new Map<string, LoadDetail[]>();
+function buildTipGroups(rows: LoadDetail[]): TipRole[] {
+  const byRole = new Map<string, Map<string, TipProject & { ws: Map<string, TipWorkstream> }>>();
   for (const row of rows) {
-    const key = `${row.workstream_id}|${row.role_name}`;
-    const list = byWs.get(key);
-    if (list) list.push(row);
-    else byWs.set(key, [row]);
+    const role = row.role_name || "—";
+    let projects = byRole.get(role);
+    if (!projects) {
+      projects = new Map();
+      byRole.set(role, projects);
+    }
+    let project = projects.get(row.project_id);
+    if (!project) {
+      project = {
+        key: row.project_id,
+        client_name: row.client_name || "—",
+        project_id: row.project_id,
+        project_label: row.project_name?.trim() || row.project_code,
+        workstreams: [],
+        ws: new Map(),
+      };
+      projects.set(row.project_id, project);
+    }
+    if (!project.ws.has(row.workstream_id)) {
+      project.ws.set(row.workstream_id, { id: row.workstream_id, name: row.workstream_name });
+    }
   }
-  return [...byWs.values()].map((group) => {
-    const first = group[0];
-    const typeLabel = first.always_on_duty
-      ? first.role_name
-      : [...new Set(group.map((g) => g.task_name))].join(", ");
-    return {
-      key: `${first.workstream_id}|${first.role_name}`,
-      client_name: first.client_name || "—",
-      project_id: first.project_id,
-      project_code: first.project_code,
-      workstream_id: first.workstream_id,
-      workstream_name: first.workstream_name,
-      typeLabel,
-    };
-  });
+
+  return [...byRole.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "es"))
+    .map(([role, projects]) => ({
+      role,
+      projects: [...projects.values()]
+        .map(({ ws, ...project }) => ({
+          ...project,
+          workstreams: [...ws.values()].sort((a, b) => a.name.localeCompare(b.name, "es")),
+        }))
+        .sort((a, b) =>
+          `${a.client_name} ${a.project_label}`.localeCompare(`${b.client_name} ${b.project_label}`, "es"),
+        ),
+    }));
 }
 
 export function LoadHeatmap({
@@ -172,9 +189,9 @@ export function LoadHeatmap({
     params.set("start", toISODate(addWeeks(new Date(`${weeks[0]}T00:00:00Z`), step)));
   });
 
-  const tipEntries = useMemo(() => {
+  const tipGroups = useMemo(() => {
     if (tip?.kind !== "cell" || !tip.person || !tip.week) return [];
-    return buildTipEntries(
+    return buildTipGroups(
       details.filter((d) => d.person_id === tip.person && d.week_start === tip.week),
     );
   }, [details, tip]);
@@ -182,8 +199,8 @@ export function LoadHeatmap({
   function positionTip(el: HTMLElement) {
     const r = el.getBoundingClientRect();
     const gap = 8;
-    const place: "left" | "right" = window.innerWidth - r.right > 240 ? "right" : "left";
-    const tipH = 200;
+    const place: "left" | "right" = window.innerWidth - r.right > 220 ? "right" : "left";
+    const tipH = Math.min(window.innerHeight * 0.7, 420);
     const midY = r.top + r.height / 2;
     let vPlace: "center" | "above" | "below" = "center";
     let top = midY;
@@ -329,8 +346,8 @@ export function LoadHeatmap({
 
       {tip ? (
         <div
-          className={`fixed z-[110] max-w-sm rounded-2xl border border-line bg-paper px-3 py-2 text-sm ${
-            tip.kind === "cell" && tipEntries.length ? "pointer-events-auto" : "pointer-events-none"
+          className={`fixed z-[110] max-h-[70vh] max-w-sm overflow-y-auto rounded-2xl border border-line bg-paper px-2.5 py-1.5 text-xs leading-tight ${
+            tip.kind === "cell" && tipGroups.length ? "pointer-events-auto" : "pointer-events-none"
           }`}
           style={{
             top: tip.top,
@@ -347,24 +364,35 @@ export function LoadHeatmap({
             <p className="font-medium text-ink">La semana que viene queda en 0</p>
           ) : tip.kind === "orange" ? (
             <p className="font-medium text-ink">Esta semana y la que viene quedan en 0</p>
-          ) : tipEntries.length === 0 ? (
+          ) : tipGroups.length === 0 ? (
             <p className="text-muted">No tiene tareas cargadas esta semana.</p>
           ) : (
-            <ul className="space-y-3 text-ink">
-              {tipEntries.map((entry) => (
-                <li key={entry.key} className="space-y-0.5">
-                  <div className="font-medium text-navy">{entry.client_name}</div>
-                  <div>
-                    <Link href={`/proyectos/${entry.project_id}`} className="text-cyan hover:underline">
-                      {entry.project_code}
-                    </Link>
-                  </div>
-                  <div>
-                    <Link href={`/workstreams/${entry.workstream_id}`} className="hover:text-cyan hover:underline">
-                      {entry.workstream_name}
-                    </Link>
-                  </div>
-                  <div className="text-muted">{entry.typeLabel}</div>
+            <ul className="space-y-2 text-ink">
+              {tipGroups.map((group) => (
+                <li key={group.role}>
+                  <div className="font-medium text-navy">{group.role}:</div>
+                  <ul className="mt-0.5 space-y-1">
+                    {group.projects.map((project) => (
+                      <li key={project.key}>
+                        <div>
+                          {project.client_name}
+                          {" - "}
+                          <Link href={`/proyectos/${project.project_id}`} className="text-cyan hover:underline">
+                            {project.project_label}
+                          </Link>
+                        </div>
+                        <ul>
+                          {project.workstreams.map((ws) => (
+                            <li key={ws.id}>
+                              <Link href={`/workstreams/${ws.id}`} className="hover:text-cyan hover:underline">
+                                - {ws.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>
