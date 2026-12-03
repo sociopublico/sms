@@ -80,6 +80,11 @@ export default function LoginPage() {
         <Button type="button" variant="primary" onClick={signIn} className="mt-8 w-full">
           Continuar con Google
         </Button>
+        <p className="mt-6 text-center text-sm text-muted">
+          <a href="/reportar-horas" className="font-medium text-cyan hover:underline">
+            Cómo reportar las horas en Toggl
+          </a>
+        </p>
       </div>
     </div>
   );

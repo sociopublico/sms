@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t2">
+  <title id="t2">Columnas que tiene que traer el CSV</title>
+  <rect width="720" height="300" fill="#f4f0f6"/>
+  <rect x="16" y="16" width="300" height="268" rx="12" fill="#ffffff"/>
+  <text x="36" y="48" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">Columns</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+    <rect x="36" y="66" width="16" height="16" rx="3" fill="#208fff"/>
+    <path d="M40 74 l3 3 6-7" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="62" y="80" fill="#202020" font-weight="700">Project</text>
+    <rect x="36" y="98" width="16" height="16" rx="3" fill="#208fff"/>
+    <path d="M40 106 l3 3 6-7" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="62" y="112" fill="#202020" font-weight="700">Duration</text>
+    <rect x="36" y="130" width="16" height="16" rx="3" fill="#208fff"/>
+    <path d="M40 138 l3 3 6-7" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="62" y="144" fill="#202020" font-weight="700">Client</text>
+    <rect x="36" y="162" width="16" height="16" rx="3" fill="#208fff"/>
+    <path d="M40 170 l3 3 6-7" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="62" y="176" fill="#202020" font-weight="700">Start date</text>
+    <rect x="36" y="198" width="16" height="16" rx="3" fill="#ffffff" stroke="#c8c8c8"/>
+    <text x="62" y="212" fill="#6a6a6a">Description, User, Tags&</text>
+    <text x="36" y="252" fill="#6a6a6a" font-size="12">Las otras pueden quedar. No molestan.</text>
+  </g>
+  <rect x="336" y="16" width="368" height="268" rx="12" fill="#ffffff"/>
+  <text x="356" y="48" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">Así se lee el archivo</text>
+  <g font-family="ui-monospace, ui-sans-serif, monospace" font-size="12">
+    <text x="356" y="84" fill="#6a6a6a">Project,Client,Start date,Duration</text>
+    <text x="356" y="112" fill="#202020">Sitio web,Cliente Norte,2026-12-03,1:30:00</text>
+    <text x="356" y="136" fill="#202020">Interna,Socio Público,2026-12-04,0:45:00</text>
+  </g>
+  <text x="356" y="180" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Duration puede venir como 1:30:00 o como 1.5.</text>
+  <text x="356" y="206" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Cada fila tiene que tener Project.</text>
+  <text x="356" y="232" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Sin proyecto, esa hora no entra al SMS.</text>
+  <text x="356" y="258" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">No abras el CSV en Excel para acomodarlo.</text>
+</svg>

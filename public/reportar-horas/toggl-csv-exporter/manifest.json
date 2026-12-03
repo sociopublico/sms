@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Toggl CSV Exporter",
+  "version": "1.1",
+  "description": "Botón flotante para bajar las horas de Sociopúblico como CSV Detailed.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://track.toggl.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://track.toggl.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-labelledby="t3">
+  <title id="t3">Download CSV, no PDF ni Excel</title>
+  <rect width="720" height="220" fill="#f4f0f6"/>
+  <rect x="16" y="16" width="688" height="188" rx="12" fill="#ffffff"/>
+  <text x="36" y="52" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Arriba a la derecha del reporte Detailed</text>
+  <rect x="480" y="28" width="196" height="36" rx="8" fill="#2c2140"/>
+  <text x="528" y="51" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">Download</text>
+  <rect x="480" y="72" width="196" height="112" rx="8" fill="#ffffff" stroke="#e6e6e6"/>
+  <text x="496" y="100" fill="#b0b0b0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">PDF</text>
+  <rect x="488" y="112" width="180" height="28" rx="6" fill="#e8f3ff"/>
+  <text x="496" y="131" fill="#208fff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">CSV</text>
+  <text x="496" y="164" fill="#b0b0b0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">Excel</text>
+  <text x="36" y="100" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">El archivo es un .csv</text>
+  <text x="36" y="128" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">El nombre trae el rango, por ejemplo</text>
+  <text x="36" y="152" fill="#202020" font-family="ui-monospace, monospace" font-size="11">TogglTrack_Report_Detailed_report_</text>
+  <text x="36" y="170" fill="#202020" font-family="ui-monospace, monospace" font-size="11">from_12_01_2026_to_12_31_2026.csv</text>
+  <text x="36" y="196" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">No lo renombres. No lo pases a Excel.</text>
+</svg>

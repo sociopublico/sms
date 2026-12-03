@@ -11,6 +11,7 @@ const groups = [
       { href: "/ayuda/proyecto-nuevo", label: "Proyecto nuevo" },
       { href: "/ayuda/horas-proyecto-nuevo", label: "Horas de un proyecto nuevo" },
       { href: "/ayuda/sync-csv", label: "Sync de un CSV" },
+      { href: "/reportar-horas", label: "Reportar horas en Toggl" },
     ],
   },
   {

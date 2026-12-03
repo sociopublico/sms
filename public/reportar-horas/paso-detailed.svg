@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" role="img" aria-labelledby="t1">
+  <title id="t1">Reports, pestaña Detailed y el mes elegido</title>
+  <rect width="720" height="280" fill="#f4f0f6"/>
+  <rect width="168" height="280" fill="#2c2140"/>
+  <text x="16" y="36" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Sociopúblico</text>
+  <text x="16" y="78" fill="#b9a8c9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">TRACK</text>
+  <text x="16" y="100" fill="#d9cce4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Timer</text>
+  <text x="16" y="132" fill="#b9a8c9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">ANALYZE</text>
+  <rect x="8" y="144" width="152" height="28" rx="6" fill="#5b3d86"/>
+  <text x="16" y="163" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">Reports</text>
+  <rect x="184" y="16" width="520" height="248" rx="12" fill="#ffffff"/>
+  <text x="204" y="48" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Arriba, las pestañas del reporte</text>
+  <rect x="204" y="62" width="92" height="32" rx="8" fill="#f0f0f0"/>
+  <text x="222" y="83" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Summary</text>
+  <rect x="304" y="62" width="92" height="32" rx="8" fill="#e57cd8"/>
+  <text x="322" y="83" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">Detailed</text>
+  <rect x="404" y="62" width="80" height="32" rx="8" fill="#f0f0f0"/>
+  <text x="422" y="83" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Weekly</text>
+  <text x="204" y="128" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">El rango de fechas es un solo mes</text>
+  <rect x="204" y="142" width="280" height="36" rx="8" fill="#f7f7f7" stroke="#e6e6e6"/>
+  <text x="220" y="165" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">1 dic 2026    31 dic 2026</text>
+  <text x="204" y="210" fill="#202020" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">No uses Summary ni Weekly.</text>
+  <text x="204" y="232" fill="#6a6a6a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Un archivo por mes. El de diciembre no mezcla noviembre.</text>
+</svg>

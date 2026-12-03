@@ -32,6 +32,8 @@ export default function AyudaHomePage() {
           <HelpLink href="/ayuda/horas-proyecto-nuevo">Horas de un proyecto nuevo</HelpLink>
           {" · "}
           <HelpLink href="/ayuda/sync-csv">Sync de un CSV</HelpLink>
+          {" · "}
+          <HelpLink href="/reportar-horas">Cómo reportar las horas en Toggl</HelpLink>
         </p>
       </HelpSection>
 
