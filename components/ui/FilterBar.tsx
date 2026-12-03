@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AngleIcon } from "@/components/ui/AngleIcon";
@@ -43,10 +43,12 @@ export function FilterBar({
   fields,
   values,
   onChange,
+  aside,
 }: {
   fields: FilterField[];
   values: Record<string, string[] | null>;
   onChange: (key: string, values: string[] | null) => void;
+  aside?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -140,6 +142,7 @@ export function FilterBar({
       >
         <FunnelIcon />
       </button>
+      {aside}
       {pills.map((pill) => (
         <span
           key={pill.field.key}

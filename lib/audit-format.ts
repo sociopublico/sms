@@ -729,6 +729,8 @@ function describeApp(
       return `Dejó el presupuesto de ${q(persona) ?? "alguien"} en ${q(payloadText(payload, "project")) ?? "un proyecto"} en ${payloadText(payload, "hours") ?? "0"} h.`;
     case "hours.add_person":
       return `Sumó a ${q(persona) ?? "alguien"} en las horas de ${q(payloadText(payload, "project")) ?? "un proyecto"}.`;
+    case "hours.update_status":
+      return `Pasó ${q(payloadText(payload, "project")) ?? "un proyecto"} a ${payloadText(payload, "status") ?? "sin estado"}.`;
     case "hours.merge_projects": {
       const from = [payloadText(payload, "sourceClient"), payloadText(payload, "sourceProject")].filter(Boolean).join(" · ");
       const to = [payloadText(payload, "targetClient"), payloadText(payload, "targetProject")].filter(Boolean).join(" · ");
@@ -802,6 +804,7 @@ const BUTTON_LABEL: Record<string, string> = {
   "hours.update_budget": "Guardar presupuesto",
   "hours.update_month": "Guardar horas",
   "hours.add_person": "Guardar",
+  "hours.update_status": "Estado",
   "hours.merge_projects": "Confirmar",
   "hours.import_sheet": "Pisar tabla de horas",
   "hours.register_drive_files": "Actualizar estado CSVs",

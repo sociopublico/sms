@@ -34,7 +34,7 @@ export default function HorasProyectoNuevoPage() {
           },
           {
             title: "Si no coincide, aparece la i roja",
-            body: "El texto es: “Proyecto - cliente no reconocido, es necesario unificar con un proyecto existente”.",
+            body: "Pasá el mouse por la i. El tooltip dice: “Proyecto - cliente no reconocido, es necesario unificar con un proyecto existente”.",
           },
           {
             title: "Unificar",
@@ -55,7 +55,7 @@ export default function HorasProyectoNuevoPage() {
           },
           {
             title: "La i es celeste",
-            body: "Dice: “Es necesario vincular este proyecto desde la lista de proyectos”. Vinculalo en Ver aliases, o unificalo desde la tabla.",
+            body: "El tooltip dice: “Es necesario vincular este proyecto desde la lista de proyectos”. Vinculalo en Ver aliases, o unificalo desde la tabla.",
           },
           {
             title: "Soy PM y no veo la tabla",

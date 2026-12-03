@@ -15,6 +15,7 @@ import {
   tallyLoadedProjects,
 } from "@/lib/hours-redirects";
 import { normalizeAlias } from "@/lib/hours-sheet";
+import { hoursStatusStored, preferHoursStatus } from "@/lib/hours-status";
 import { createClient } from "@/lib/supabase/server";
 import { parseTogglDetailedToMonthly, projectAliasKey } from "@/lib/toggl-import";
 
@@ -483,6 +484,42 @@ export async function addPersonToHoursProject(input: {
   ));
 }
 
+export async function updateHoursProjectStatus(input: {
+  rawClientLabel: string;
+  rawProjectLabel: string;
+  status: string;
+}) {
+  return exposeAction(() => withAudit(
+    "hours.update_status",
+    async () => {
+      await requirePeopleEditor();
+      if (!input.rawProjectLabel.trim()) throw new Error("Falta el proyecto.");
+      const raw = input.status.trim().toLowerCase();
+      if (raw && !["activo", "terminado", "sin", "sin estado", "estado", "status", "----"].includes(raw)) {
+        throw new Error("Estado inválido.");
+      }
+      const status = hoursStatusStored(input.status);
+      const supabase = await createClient();
+      const { error } = await supabase.from("hours_project_statuses").upsert(
+        {
+          raw_client_label: input.rawClientLabel,
+          raw_project_label: input.rawProjectLabel,
+          status,
+        },
+        { onConflict: "raw_client_label,raw_project_label" },
+      );
+      if (error) throw new Error(describeError(error));
+      revalidatePath("/horas");
+    },
+    {
+      client: input.rawClientLabel,
+      project: input.rawProjectLabel,
+      status: status || "Sin estado",
+    },
+    { type: "hours_project", id: input.rawProjectLabel },
+  ));
+}
+
 export async function mergeHoursProjects(input: {
   sourceClient: string;
   sourceProject: string;
@@ -503,6 +540,23 @@ export async function mergeHoursProjects(input: {
         throw new Error("Elegí otro proyecto.");
       }
       const supabase = await createClient();
+      const [sourceStatus, targetStatus] = await Promise.all([
+        supabase
+          .from("hours_project_statuses")
+          .select("status")
+          .eq("raw_client_label", input.sourceClient)
+          .eq("raw_project_label", input.sourceProject)
+          .maybeSingle(),
+        supabase
+          .from("hours_project_statuses")
+          .select("status")
+          .eq("raw_client_label", input.targetClient)
+          .eq("raw_project_label", input.targetProject)
+          .maybeSingle(),
+      ]);
+      if (sourceStatus.error) throw new Error(describeError(sourceStatus.error));
+      if (targetStatus.error) throw new Error(describeError(targetStatus.error));
+      const status = preferHoursStatus(targetStatus.data?.status ?? "", sourceStatus.data?.status ?? "");
       const { error } = await supabase.rpc("merge_hours_projects", {
         p_source_client: input.sourceClient,
         p_source_project: input.sourceProject,
@@ -510,6 +564,15 @@ export async function mergeHoursProjects(input: {
         p_target_project: input.targetProject,
       });
       if (error) throw new Error(describeError(error));
+      const { error: statusError } = await supabase.from("hours_project_statuses").upsert(
+        {
+          raw_client_label: input.targetClient,
+          raw_project_label: input.targetProject,
+          status,
+        },
+        { onConflict: "raw_client_label,raw_project_label" },
+      );
+      if (statusError) throw new Error(describeError(statusError));
       revalidatePath("/horas");
       revalidatePath("/horas/sync");
       revalidatePath("/proyectos", "layout");

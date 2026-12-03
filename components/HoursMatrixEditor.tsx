@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   addPersonToHoursProject,
   mergeHoursProjects,
+  updateHoursProjectStatus,
   updatePersonMonthHours,
   updatePersonProjectBudget,
 } from "@/app/(app)/hours-actions";
@@ -14,10 +15,17 @@ import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { MarqueeText } from "@/components/ui/MarqueeText";
+import { Tip } from "@/components/ui/Tip";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { callAction } from "@/lib/action-error";
 import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
 import { parseDurationToHours } from "@/lib/hours-sheet";
+import {
+  hoursStatusBucket,
+  hoursStatusLabel,
+  hoursStatusRank,
+  type HoursStatusBucket,
+} from "@/lib/hours-status";
 import { formatHoursClock } from "@/lib/toggl-import";
 
 export type HoursEditorPerson = {
@@ -116,6 +124,12 @@ export function HoursMatrixEditor({
   const [hourEdits, setHourEdits] = useState<Record<string, number>>({});
   const [mergeFrom, setMergeFrom] = useState<HoursEditorProject | null>(null);
   const [mergeTo, setMergeTo] = useState("");
+  const [statusOn, setStatusOn] = useState<Record<HoursStatusBucket, boolean>>({
+    activo: true,
+    terminado: true,
+    sin: true,
+  });
+  const [statusEdits, setStatusEdits] = useState<Record<string, string>>({});
   const router = useRouter();
 
   useEffect(() => {
@@ -138,6 +152,8 @@ export function HoursMatrixEditor({
   const view = useMemo(() => {
     const selected = (filter: string[] | null, value: string) => filter === null || filter.includes(value);
     const rows = projects.flatMap((project) => {
+      const sheetStatus = statusEdits[project.key] ?? project.sheetStatus;
+      if (!statusOn[hoursStatusBucket(sheetStatus)]) return [];
       if (!selected(clientFilter, project.client) || !selected(projectFilter, project.project)) return [];
       const people = project.people
         .filter((person) => selected(personFilter, person.name))
@@ -157,7 +173,7 @@ export function HoursMatrixEditor({
           };
         });
       if (!people.length) return [];
-      return [{ ...project, people }];
+      return [{ ...project, sheetStatus, people }];
     });
 
     const dir = sort?.dir === "desc" ? -1 : 1;
@@ -167,6 +183,8 @@ export function HoursMatrixEditor({
       }
     }
     rows.sort((a, b) => {
+      const byStatus = hoursStatusRank(a.sheetStatus) - hoursStatusRank(b.sheetStatus);
+      if (byStatus !== 0) return byStatus;
       if (sort?.key === "project") return a.project.localeCompare(b.project, "es") * dir;
       if (sort?.key === "person") {
         const an = a.people[0]?.name ?? "";
@@ -178,7 +196,7 @@ export function HoursMatrixEditor({
       return client || a.project.localeCompare(b.project, "es");
     });
     return rows;
-  }, [projects, clientFilter, projectFilter, personFilter, sort, proyEdits, hourEdits]);
+  }, [projects, clientFilter, projectFilter, personFilter, sort, proyEdits, hourEdits, statusOn, statusEdits]);
 
   if (!projects.length) {
     return (
@@ -215,12 +233,29 @@ export function HoursMatrixEditor({
     if (key === "client" || key === "project" || key === "person") setSort({ key, dir });
   }
 
+  function saveStatus(project: HoursEditorProject, bucket: HoursStatusBucket) {
+    const stored = bucket === "activo" ? "Activo" : bucket === "terminado" ? "Terminado" : "";
+    const previous = statusEdits[project.key] ?? project.sheetStatus;
+    setStatusEdits((prev) => ({ ...prev, [project.key]: stored }));
+    setError(null);
+    startTransition(() => {
+      void callAction(updateHoursProjectStatus({
+        rawClientLabel: project.client,
+        rawProjectLabel: project.project,
+        status: stored,
+      })).catch((err) => {
+        setStatusEdits((prev) => ({ ...prev, [project.key]: previous }));
+        setError(err instanceof Error ? err.message : "No se pudo guardar el estado");
+      });
+    });
+  }
+
   return (
     <div className="space-y-4">
       {canEdit ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
           <div>
-            <p className="text-sm font-medium text-ink">Modificar horas de personas</p>
+            <p className="text-sm font-medium text-ink">Modificar manualmente horas</p>
             <p className="text-sm text-muted">
               PROY siempre se puede editar. Las horas por mes idealmente vienen del sync; activá esto solo
               para correcciones manuales.
@@ -259,6 +294,32 @@ export function HoursMatrixEditor({
               options: uniqueOptions(projects.flatMap((project) => project.people.map((person) => person.name))),
             },
           ]}
+          aside={
+            <span role="group" aria-label="Estado" className="inline-flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ["activo", "Activo"],
+                  ["terminado", "Terminado"],
+                  ["sin", "Sin estado"],
+                ] as const
+              ).map(([bucket, label]) => {
+                const on = statusOn[bucket];
+                return (
+                  <button
+                    key={bucket}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setStatusOn((prev) => ({ ...prev, [bucket]: !prev[bucket] }))}
+                    className={`rounded-full border px-2.5 py-0.5 text-sm ${
+                      on ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </span>
+          }
           values={{ client: clientFilter, project: projectFilter, person: personFilter }}
           onChange={(key, next) => {
             if (key === "client") setClientFilter(next);
@@ -285,7 +346,7 @@ export function HoursMatrixEditor({
           className="w-full min-w-[64rem] border-collapse text-sm"
           style={{
             ["--hrs-client" as string]: "8rem",
-            ["--hrs-status" as string]: "7rem",
+            ["--hrs-status" as string]: "9.25rem",
             ["--hrs-project" as string]: "9rem",
           }}
         >
@@ -334,11 +395,12 @@ export function HoursMatrixEditor({
               <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
                 PROY
               </th>
-              <th
-                className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted"
-                title="Suma de todos los meses cargados, incluido 2025. No depende de la ventana visible."
-              >
-                REAL
+              <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
+                <Tip label="Suma de todos los meses cargados, incluido 2025. No depende de la ventana visible.">
+                  <span tabIndex={0} className="cursor-help outline-none">
+                    REAL
+                  </span>
+                </Tip>
               </th>
               <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
                 DIF
@@ -418,6 +480,7 @@ export function HoursMatrixEditor({
                     onMonth={(personId, month, hours) => {
                       setHourEdits((prev) => ({ ...prev, [`${project.key}\0${personId}\0${month}`]: hours }));
                     }}
+                    onStatus={(bucket) => saveStatus(project, bucket)}
                     startTransition={startTransition}
                   />
                 );
@@ -549,6 +612,7 @@ function ProjectRows({
   onError,
   onProy,
   onMonth,
+  onStatus,
   startTransition,
 }: {
   project: HoursEditorProject;
@@ -566,6 +630,7 @@ function ProjectRows({
   onError: (value: string | null) => void;
   onProy: (personId: string, hours: number) => void;
   onMonth: (personId: string, month: string, hours: number) => void;
+  onStatus: (bucket: HoursStatusBucket) => void;
   startTransition: (fn: () => void | Promise<void>) => void;
 }) {
   const dif = estimated - real;
@@ -595,9 +660,21 @@ function ProjectRows({
           className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
           style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
         >
-          <span className="block truncate text-navy" title={project.sheetStatus || undefined}>
-            {project.sheetStatus || "—"}
-          </span>
+          {canEditProy ? (
+            <select
+              value={hoursStatusBucket(project.sheetStatus)}
+              aria-label={`Estado de ${project.project}`}
+              disabled={pending}
+              onChange={(event) => onStatus(event.target.value as HoursStatusBucket)}
+              className="w-full truncate rounded-md border border-line bg-paper px-1 py-0.5 text-sm text-navy outline-none focus:border-cyan"
+            >
+              <option value="activo">Activo</option>
+              <option value="terminado">Terminado</option>
+              <option value="sin">Sin estado</option>
+            </select>
+          ) : (
+            <span className="block truncate text-navy">{hoursStatusLabel(project.sheetStatus)}</span>
+          )}
         </td>
         <td
           className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
@@ -692,13 +769,15 @@ function HoursLinkMark({ issue }: { issue: HoursLinkIssue }) {
       : "Es necesario vincular este proyecto desde la lista de proyectos";
   const tone = issue === "unknown" ? "border-danger text-danger" : "border-cyan text-cyan";
   return (
-    <span
-      title={label}
-      aria-label={label}
-      className={`inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border text-[11px] font-serif italic leading-none ${tone}`}
-    >
-      i
-    </span>
+    <Tip label={label}>
+      <span
+        tabIndex={0}
+        aria-label={label}
+        className={`inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border text-[11px] font-serif italic leading-none outline-none focus:border-cyan ${tone}`}
+      >
+        i
+      </span>
+    </Tip>
   );
 }
 
