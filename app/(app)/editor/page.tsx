@@ -7,6 +7,7 @@ import { fetchPendingFileRetentionProjects } from "@/lib/file-retention-query";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { projectPath } from "@/lib/project-path";
 
 type EditorProject = {
   id: string;
@@ -242,7 +243,7 @@ export default async function EditorHomePage() {
                     <Card className="px-4 py-3">
                       <div>
                         <Link
-                          href={`/proyectos/${project.id}`}
+                          href={projectPath(project)}
                           className="text-base font-medium text-ink hover:text-cyan"
                         >
                           {project.code}

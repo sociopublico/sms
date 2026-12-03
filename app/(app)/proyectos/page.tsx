@@ -140,11 +140,11 @@ export default async function ProjectsPage({
           },
           {
             key: "horas",
-            label: "Label de horas",
+            label: "Vínculo de horas",
             type: "single",
             options: [
-              { value: "con", label: "Con label" },
-              { value: "sin", label: "Sin label" },
+              { value: "con", label: "Con vínculo" },
+              { value: "sin", label: "Sin vínculo" },
             ],
           },
         ]}

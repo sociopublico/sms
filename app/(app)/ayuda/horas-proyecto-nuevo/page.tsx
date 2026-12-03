@@ -38,11 +38,11 @@ export default function HorasProyectoNuevoPage() {
           },
           {
             title: "Unificar",
-            body: "Tocá Unificar, elegí el proyecto del SMS y confirmá. Las horas de las personas en común se suman. Quien solo estaba en el nombre de Toggl pasa al proyecto elegido. Ese nombre queda como alias para la próxima carga.",
+            body: "Tocá Unificar, elegí el proyecto del SMS y confirmá. Las horas de las personas en común se suman. Quien solo estaba en el nombre de Toggl pasa al proyecto elegido. Ese nombre queda como vínculo para la próxima carga.",
           },
           {
             title: "O vincularlo desde la ficha",
-            body: "En el proyecto, Ver aliases, y elegí el nombre que trae Toggl. Pueden hacerlo quienes editan la ficha: PMom, Staff, PM y Admin. Unificar desde la tabla es de quien ve Personas.",
+            body: "En el proyecto, Ver vínculos, y elegí el nombre que trae Toggl. Pueden hacerlo quienes editan la ficha: PMom, Staff, PM y Admin. Unificar desde la tabla es de quien ve Personas.",
           },
         ]}
       />
@@ -55,7 +55,7 @@ export default function HorasProyectoNuevoPage() {
           },
           {
             title: "La i es celeste",
-            body: "El tooltip dice: “Es necesario vincular este proyecto desde la lista de proyectos”. Vinculalo en Ver aliases, o unificalo desde la tabla.",
+            body: "El tooltip dice: “Es necesario vincular este proyecto desde la lista de proyectos”. Vinculalo en Ver vínculos, o unificalo desde la tabla.",
           },
           {
             title: "Soy PM y no veo la tabla",

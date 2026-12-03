@@ -6,6 +6,7 @@ import { WorkstreamDeliverables } from "@/components/WorkstreamDeliverables";
 import { WorkstreamEditor } from "@/components/WorkstreamEditor";
 import { WorkstreamTeam } from "@/components/WorkstreamTeam";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { projectPath } from "@/lib/project-path";
 
 function formatDay(iso: string | null | undefined) {
   if (!iso) return null;
@@ -81,7 +82,7 @@ export default async function WorkstreamPage({
     <div className="mx-auto max-w-xl space-y-6">
       {proj?.id ? (
         <p className="text-sm">
-          <Link href={`/proyectos/${proj.id}`} className="text-cyan hover:underline">
+          <Link href={projectPath(proj)} className="text-cyan hover:underline">
             ← Volver al proyecto
           </Link>
         </p>
@@ -95,7 +96,7 @@ export default async function WorkstreamPage({
             </Link>
             <span aria-hidden>/</span>
             {proj?.id ? (
-              <Link href={`/proyectos/${proj.id}`} className="hover:text-cyan">
+              <Link href={projectPath(proj)} className="hover:text-cyan">
                 {projectLabel}
               </Link>
             ) : (

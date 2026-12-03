@@ -11,6 +11,7 @@ import {
   isCurrentMonth,
   mondaysOfMonth,
   STATUS_LABEL,
+  STATUS_OPTIONS,
   TIMELINE_VISIBLE_WEEKS,
   TIMELINE_WEEK_BUFFER,
   toISODate,
@@ -18,11 +19,13 @@ import {
 } from "@/lib/dates";
 import { fetchTasksByWeek, mergeWeekMaps } from "@/lib/timeline-weeks";
 import { setWeekTasks } from "@/app/(app)/project-actions";
+import { Button } from "@/components/ui/Button";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { StatusGlyph } from "@/components/ui/StatusGlyph";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
+import { projectPath } from "@/lib/project-path";
 
 export type TimelineTask = { id: string; name: string; color: string };
 export type TimelineRow = {
@@ -54,6 +57,21 @@ const COMPACT_MONTHS = 4;
 const SCROLL_Y_KEY = "timeline-scroll-y";
 const KEEP_SCROLL_KEY = "timeline-keep-scroll";
 const COLLAPSED_KEY = "timeline-collapsed-projects";
+const FILTERS_KEY = "timeline-filters";
+const NESTED_BG = "bg-[#f6f6f6]";
+const HOT_BG = "bg-[#f7f7f7]";
+const FILTER_KEYS = ["st", "cl", "ws", "pm", "sort", "dir"] as const;
+
+type TimelineSelection = { ws: string; anchor: string; focus: string };
+type StoredFilters = {
+  st: string[] | null;
+  cl: string[] | null;
+  ws: string[] | null;
+  pm: string[] | null;
+  sort: string | null;
+  dir: "asc" | "desc" | null;
+};
+type MoveConflict = { week: string; names: string[] };
 
 type TimelineMode = "week" | "month";
 type TimelineCol = {
@@ -161,8 +179,8 @@ function uniqueSorted(values: string[]) {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b, "es"));
 }
 
-function projectAlphaLabel(row: { projectName: string; projectCode: string; clientName: string }) {
-  return row.projectName || row.projectCode || row.clientName || EMPTY;
+function projectAlphaLabel(row: { projectName: string; projectCode: string; name?: string }) {
+  return row.projectName || row.projectCode || row.name || EMPTY;
 }
 
 const NONE = "__none__";
@@ -172,6 +190,77 @@ function paramsList(search: URLSearchParams, key: string) {
   if (all.length === 0) return null;
   if (all.length === 1 && all[0] === NONE) return [];
   return all.filter((value) => value !== NONE);
+}
+
+function weeksBetween(anchor: string, focus: string, ordered: string[]) {
+  const start = ordered.indexOf(anchor);
+  const end = ordered.indexOf(focus);
+  if (start < 0 || end < 0) return [focus];
+  const [from, to] = start <= end ? [start, end] : [end, start];
+  return ordered.slice(from, to + 1);
+}
+
+function shiftWeek(iso: string, delta: number) {
+  return toISODate(addWeeks(new Date(`${iso}T00:00:00Z`), delta));
+}
+
+function listOrNull(value: unknown) {
+  if (value === null) return null;
+  if (!Array.isArray(value)) return null;
+  return value.filter((item) => typeof item === "string");
+}
+
+function readStoredFilters(): StoredFilters | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(FILTERS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredFilters>;
+    return {
+      st: listOrNull(parsed.st),
+      cl: listOrNull(parsed.cl),
+      ws: listOrNull(parsed.ws),
+      pm: listOrNull(parsed.pm),
+      sort: typeof parsed.sort === "string" ? parsed.sort : null,
+      dir: parsed.dir === "desc" ? "desc" : parsed.dir === "asc" ? "asc" : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function filtersActive(filters: StoredFilters) {
+  return Boolean(filters.st || filters.cl || filters.ws || filters.pm || filters.sort);
+}
+
+function applyStoredFilters(params: URLSearchParams, filters: StoredFilters) {
+  for (const key of ["st", "cl", "ws", "pm"] as const) {
+    params.delete(key);
+    const values = filters[key];
+    if (!values) continue;
+    if (values.length === 0) params.append(key, NONE);
+    else for (const value of values) params.append(key, value);
+  }
+  if (filters.sort) {
+    params.set("sort", filters.sort);
+    params.set("dir", filters.dir === "desc" ? "desc" : "asc");
+  } else {
+    params.delete("sort");
+    params.delete("dir");
+  }
+}
+
+function rowBg(nested: boolean, hot: boolean) {
+  if (hot) return HOT_BG;
+  if (nested) return NESTED_BG;
+  return "bg-paper";
+}
+
+function weekBg(nested: boolean, hot: boolean, current: boolean) {
+  if (hot) return HOT_BG;
+  if (current) return "bg-cyan/5";
+  if (nested) return NESTED_BG;
+  return "bg-paper";
 }
 
 function indexTasks(rows: TimelineRow[]) {
@@ -239,7 +328,8 @@ export function TimelineGrid({
     bottom?: number;
     maxHeight: number;
   } | null>(null);
-  const [selected, setSelected] = useState<{ ws: string; week: string } | null>(null);
+  const [selected, setSelected] = useState<TimelineSelection | null>(null);
+  const [moveAsk, setMoveAsk] = useState<{ delta: number; conflicts: MoveConflict[] } | null>(null);
   const [copied, setCopied] = useState<{ ws: string; week: string } | null>(null);
   const [overrides, setOverrides] = useState<Record<string, TimelineTask[]>>({});
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
@@ -294,15 +384,48 @@ export function TimelineGrid({
   const fxRef = useRef(modeFx);
   const visibleCountRef = useRef(TIMELINE_VISIBLE_WEEKS);
   const modeTimer = useRef<number | null>(null);
+  const filtersReady = useRef(false);
+  const requestMoveRef = useRef<(delta: -1 | 1) => void>(() => undefined);
 
   const sortKey = searchParams.get("sort");
   const sortDir = (searchParams.get("dir") === "desc" ? "desc" : "asc") as SortDir;
-  const effectiveSort = sortKey ?? "name";
+  const effectiveSort = sortKey ?? "client";
   const currentSort = { key: effectiveSort, dir: sortKey ? sortDir : "asc" };
   const statusFilter = paramsList(searchParams, "st");
   const clientFilter = paramsList(searchParams, "cl");
   const pmFilter = paramsList(searchParams, "pm");
   const nameFilter = paramsList(searchParams, "ws");
+
+  useEffect(() => {
+    if (!filtersReady.current) {
+      filtersReady.current = true;
+      const urlHas = FILTER_KEYS.some((key) => searchParams.has(key));
+      if (!urlHas) {
+        const stored = readStoredFilters();
+        if (stored && filtersActive(stored)) {
+          sessionStorage.setItem(KEEP_SCROLL_KEY, "1");
+          sessionStorage.setItem(SCROLL_Y_KEY, String(window.scrollY));
+          const params = new URLSearchParams(searchParams.toString());
+          params.set("start", cursorRef.current);
+          if (viewRef.current === "month") params.set("view", "month");
+          else params.delete("view");
+          applyStoredFilters(params, stored);
+          const query = params.toString();
+          router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+          return;
+        }
+      }
+    }
+    const stored: StoredFilters = {
+      st: paramsList(searchParams, "st"),
+      cl: paramsList(searchParams, "cl"),
+      ws: paramsList(searchParams, "ws"),
+      pm: paramsList(searchParams, "pm"),
+      sort: searchParams.get("sort"),
+      dir: searchParams.get("dir") === "desc" ? "desc" : searchParams.get("sort") ? "asc" : null,
+    };
+    localStorage.setItem(FILTERS_KEY, JSON.stringify(stored));
+  }, [pathname, router, searchParams]);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -330,7 +453,6 @@ export function TimelineGrid({
     if (cursorIndex < 0) cursorIndex = Math.max(columns.length - 1, 0);
   }
   const visibleCols = columns.slice(cursorIndex, cursorIndex + visibleCount);
-  const visibleWeeks = visibleCols.flatMap((col) => col.weeks);
   const sliceStart = Math.max(0, cursorIndex - 1);
   const sliceEnd = Math.min(columns.length, cursorIndex + visibleCount + 1);
   const trackCols = columns.slice(sliceStart, sliceEnd);
@@ -549,16 +671,8 @@ export function TimelineGrid({
     setCollapsed(next);
   }
 
-  const statusOptions = useMemo(
-    () =>
-      uniqueSorted(rows.map((row) => row.status)).map((value) => ({
-        value,
-        label: STATUS_LABEL[value] ?? value,
-      })),
-    [rows],
-  );
   const nameOptions = useMemo(
-    () => uniqueSorted(rows.map((row) => row.name)).map((value) => ({ value, label: value })),
+    () => uniqueSorted(rows.map((row) => projectAlphaLabel(row))).map((value) => ({ value, label: value })),
     [rows],
   );
   const clientOptions = useMemo(
@@ -577,8 +691,8 @@ export function TimelineGrid({
 
   const viewRows = useMemo(() => {
     const filtered = rows.filter((row) => {
-      if (statusFilter && !statusFilter.includes(row.status)) return false;
-      if (nameFilter && !nameFilter.includes(row.name)) return false;
+      if (statusFilter && !statusFilter.includes(row.projectStatus)) return false;
+      if (nameFilter && !nameFilter.includes(projectAlphaLabel(row))) return false;
       if (clientFilter && !clientFilter.includes(row.clientName || EMPTY)) return false;
       if (pmFilter) {
         const names = row.pms.length ? row.pms : [EMPTY];
@@ -702,6 +816,18 @@ export function TimelineGrid({
     });
   }
 
+  function toggleStatus(status: string) {
+    const current = new Set(statusFilter ?? STATUS_OPTIONS);
+    if (current.has(status)) current.delete(status);
+    else current.add(status);
+    if (current.size === STATUS_OPTIONS.length) {
+      setFilter("st", null);
+      return;
+    }
+    const next = STATUS_OPTIONS.filter((value) => current.has(value));
+    setFilter("st", next.length ? [...next] : [NONE]);
+  }
+
   function setSort(key: string, dir: SortDir) {
     replaceParams((params) => {
       params.set("sort", key);
@@ -735,17 +861,6 @@ export function TimelineGrid({
     return overridesRef.current[cellKey(wsId, week)] ?? weekMapRef.current[wsId]?.[week] ?? [];
   }
 
-  function rowStages(row: TimelineRow) {
-    const seen = new Map<string, TimelineTask>();
-    const byWeek = weekMap[row.id] ?? {};
-    const weekSet = new Set([...Object.keys(byWeek), ...visibleWeeks]);
-    for (const week of weekSet) {
-      const list = overrides[cellKey(row.id, week)] ?? byWeek[week] ?? [];
-      for (const task of list) seen.set(task.id, task);
-    }
-    return [...seen.values()];
-  }
-
   function saveCell(wsId: string, week: string, ids: string[]) {
     const nextTasks = ids
       .map((id) => tasks.find((task) => task.id === id))
@@ -765,11 +880,11 @@ export function TimelineGrid({
   function copySelected() {
     const cell = selectedRef.current;
     if (!cell) return;
-    const [spanYear, spanMonth] = cell.week.split("-").map(Number);
-    const span = cell.week.length === 7 ? mondaysOfMonth(spanYear, spanMonth) : [cell.week];
+    const [spanYear, spanMonth] = cell.focus.split("-").map(Number);
+    const span = cell.focus.length === 7 ? mondaysOfMonth(spanYear, spanMonth) : [cell.focus];
     const ids = [...new Set(span.flatMap((week) => cellTasks(cell.ws, week).map((task) => task.id)))];
     clipRef.current = ids;
-    setCopied(cell);
+    setCopied({ ws: cell.ws, week: cell.focus });
     const names = ids
       .map((id) => tasks.find((task) => task.id === id)?.name)
       .filter(Boolean)
@@ -786,7 +901,7 @@ export function TimelineGrid({
       .then((raw) => {
         const text = raw.trim();
         if (!text) {
-          saveCell(cell.ws, cell.week, ids);
+          saveCell(cell.ws, cell.focus, ids);
           return;
         }
         const fromNames = text
@@ -795,15 +910,15 @@ export function TimelineGrid({
           .filter(Boolean)
           .map((name) => tasks.find((task) => task.name.toLowerCase() === name.toLowerCase())?.id)
           .filter(Boolean) as string[];
-        saveCell(cell.ws, cell.week, fromNames.length ? fromNames : ids);
+        saveCell(cell.ws, cell.focus, fromNames.length ? fromNames : ids);
       })
       .catch(() => {
-        saveCell(cell.ws, cell.week, ids);
+        saveCell(cell.ws, cell.focus, ids);
       });
   }
 
   function focusCell(ws: string, week: string) {
-    const next = { ws, week };
+    const next = { ws, anchor: week, focus: week };
     selectedRef.current = next;
     setSelected(next);
     setOpen(null);
@@ -814,24 +929,99 @@ export function TimelineGrid({
     });
   }
 
-  function moveSelected(dRow: number, dCol: number) {
+  function moveSelected(dRow: number, dCol: number, extend = false) {
     const cell = selectedRef.current;
     const rowList = rowsRef.current;
     const weekList = weeksRef.current;
     if (!cell || !rowList.length || !weekList.length) return;
     const r = rowList.findIndex((row) => row.id === cell.ws);
-    const c = weekList.indexOf(cell.week);
+    const c = weekList.indexOf(cell.focus);
     if (r < 0 || c < 0) return;
     const nextR = Math.max(0, Math.min(rowList.length - 1, r + dRow));
     const nextC = Math.max(0, Math.min(weekList.length - 1, c + dCol));
-    focusCell(rowList[nextR].id, weekList[nextC]);
+    const nextWs = rowList[nextR].id;
+    const nextWeek = weekList[nextC];
+    if (extend && dRow === 0 && nextWs === cell.ws) {
+      const next = { ...cell, focus: nextWeek };
+      selectedRef.current = next;
+      setSelected(next);
+      setOpen(null);
+      setEditorPos(null);
+      hideTip();
+      return;
+    }
+    focusCell(nextWs, nextWeek);
   }
 
   function clearSelected(moveLeft: boolean) {
     const cell = selectedRef.current;
     if (!cell || !canWrite || shownRef.current !== "week") return;
-    saveCell(cell.ws, cell.week, []);
-    if (moveLeft) moveSelected(0, -1);
+    const span = weeksBetween(cell.anchor, cell.focus, rangeRef.current);
+    for (const week of span) saveCell(cell.ws, week, []);
+    if (moveLeft && span.length === 1) moveSelected(0, -1);
+  }
+
+  function planMove(delta: number) {
+    const cell = selectedRef.current;
+    if (!cell || shownRef.current !== "week") return null;
+    const from = weeksBetween(cell.anchor, cell.focus, rangeRef.current);
+    if (from.length < 2) return null;
+    const fromSet = new Set(from);
+    const steps = from.map((week) => ({
+      from: week,
+      to: shiftWeek(week, delta),
+      tasks: cellTasks(cell.ws, week),
+    }));
+    const conflicts = steps
+      .filter((step) => !fromSet.has(step.to))
+      .map((step) => ({
+        week: step.to,
+        names: cellTasks(cell.ws, step.to).map((task) => task.name),
+      }))
+      .filter((item) => item.names.length > 0);
+    return { ws: cell.ws, steps, conflicts };
+  }
+
+  function applyMove(delta: number) {
+    const plan = planMove(delta);
+    const cell = selectedRef.current;
+    if (!plan || !cell) return;
+    const finalTasks = new Map<string, TimelineTask[]>();
+    for (const step of plan.steps) finalTasks.set(step.to, step.tasks);
+    for (const step of plan.steps) if (!finalTasks.has(step.from)) finalTasks.set(step.from, []);
+    setOverrides((prev) => {
+      const next = { ...prev };
+      for (const [week, list] of finalTasks) next[cellKey(plan.ws, week)] = list;
+      overridesRef.current = next;
+      return next;
+    });
+    startTransition(() => {
+      for (const [week, list] of finalTasks) void setWeekTasks(plan.ws, week, list.map((task) => task.id));
+    });
+    const next = {
+      ws: cell.ws,
+      anchor: shiftWeek(cell.anchor, delta),
+      focus: shiftWeek(cell.focus, delta),
+    };
+    selectedRef.current = next;
+    setSelected(next);
+    setMoveAsk(null);
+    setOpen(null);
+    setEditorPos(null);
+    const visible = new Set(weeksRef.current);
+    const moved = weeksBetween(next.anchor, next.focus, rangeRef.current);
+    if (moved.some((week) => !visible.has(week))) beginSlide(delta > 0 ? 1 : -1);
+  }
+
+  function requestMove(delta: -1 | 1) {
+    if (!canWrite) return;
+    const plan = planMove(delta);
+    if (!plan) return;
+    if (plan.conflicts.length) {
+      setMoveAsk({ delta, conflicts: plan.conflicts });
+      return;
+    }
+    applyMove(delta);
   }
 
   function hideTip() {
@@ -878,6 +1068,7 @@ export function TimelineGrid({
     function onKey(event: KeyboardEvent) {
       if (typingInField()) return;
       if (event.key === "Escape") {
+        setMoveAsk(null);
         setOpen(null);
         setEditorPos(null);
         hideTip();
@@ -899,6 +1090,18 @@ export function TimelineGrid({
         return;
       }
 
+      if (
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight")
+      ) {
+        event.preventDefault();
+        requestMoveRef.current(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
+
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (!selectedRef.current) return;
 
@@ -914,12 +1117,12 @@ export function TimelineGrid({
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        moveSelected(0, -1);
+        moveSelected(0, -1, event.shiftKey);
         return;
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        moveSelected(0, 1);
+        moveSelected(0, 1, event.shiftKey);
         return;
       }
       if (event.key === "ArrowUp") {
@@ -933,6 +1136,7 @@ export function TimelineGrid({
       }
     }
 
+    requestMoveRef.current = requestMove;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [canWrite, tasks]);
@@ -945,8 +1149,16 @@ export function TimelineGrid({
       setOpen(null);
       setEditorPos(null);
     }
+    function onScroll() {
+      setOpen(null);
+      setEditorPos(null);
+    }
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("scroll", onScroll, true);
+    };
   }, [open]);
 
   useEffect(
@@ -958,10 +1170,10 @@ export function TimelineGrid({
   );
 
   const tipRow = tip ? viewRows.find((row) => row.id === tip.rowId) : null;
-  const tipStages = tipRow ? rowStages(tipRow) : [];
   const tipCol = tip ? columns.find((col) => col.id === tip.week) : null;
   const tipItems = tipRow && tipCol ? spanTasks(tipRow.id, tipCol.weeks) : [];
   const openTasks = open ? lookupTasks(open.ws, open.week) : [];
+  const selectedWeeks = selected ? weeksBetween(selected.anchor, selected.focus, range) : [];
 
   const vars = compact
     ? {
@@ -976,18 +1188,55 @@ export function TimelineGrid({
         "--tl-client": "8.5rem",
         "--tl-pm": "7rem",
       };
+  const sticky = {
+    status: { width: "var(--tl-status)", maxWidth: "var(--tl-status)" },
+    client: {
+      left: "var(--tl-status)",
+      width: "var(--tl-client)",
+      maxWidth: "var(--tl-client)",
+    },
+    name: {
+      left: "calc(var(--tl-status) + var(--tl-client))",
+      width: "var(--tl-name)",
+      maxWidth: "var(--tl-name)",
+    },
+    pm: {
+      left: "calc(var(--tl-status) + var(--tl-client) + var(--tl-name))",
+      width: "var(--tl-pm)",
+      maxWidth: "var(--tl-pm)",
+    },
+  };
 
   return (
     <div ref={rootRef} className="w-full" style={vars as CSSProperties}>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <FilterBar
           fields={[
-            { key: "st", label: "Estado", options: statusOptions },
-            { key: "ws", label: "Nombre", options: nameOptions },
             { key: "cl", label: "Cliente", options: clientOptions },
+            { key: "ws", label: "Proyecto", options: nameOptions },
             { key: "pm", label: "PMs", options: pmOptions },
           ]}
-          values={{ st: statusFilter, ws: nameFilter, cl: clientFilter, pm: pmFilter }}
+          aside={
+            <span role="group" aria-label="Estado" className="inline-flex flex-wrap items-center gap-1.5">
+              {STATUS_OPTIONS.map((status) => {
+                const on = statusFilter === null || statusFilter.includes(status);
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleStatus(status)}
+                    className={`rounded-full border px-2.5 py-0.5 text-sm ${
+                      on ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted"
+                    }`}
+                  >
+                    {STATUS_LABEL[status]}
+                  </button>
+                );
+              })}
+            </span>
+          }
+          values={{ ws: nameFilter, cl: clientFilter, pm: pmFilter }}
           onChange={setFilter}
         />
         <span className="text-muted">Proyectos</span>
@@ -1010,6 +1259,17 @@ export function TimelineGrid({
         >
           Cerrar todos
         </button>
+        {canWrite && shown === "week" && selectedWeeks.length > 1 ? (
+          <span className="inline-flex items-center gap-2">
+            <button type="button" className="text-cyan hover:underline" onClick={() => requestMove(-1)}>
+              ← Atrás
+            </button>
+            <span className="text-muted">{selectedWeeks.length} semanas</span>
+            <button type="button" className="text-cyan hover:underline" onClick={() => requestMove(1)}>
+              Adelante →
+            </button>
+          </span>
+        ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Vista del timeline" className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
           <span
@@ -1041,8 +1301,8 @@ export function TimelineGrid({
         <thead>
           <tr>
             <th
-              className="sticky left-0 top-16 z-50 border-b border-line bg-paper px-1 py-2.5 shadow-[1px_0_0_0_var(--line)]"
-              style={{ width: "var(--tl-status)", maxWidth: "var(--tl-status)" }}
+              className="sticky left-0 top-0 z-50 border-b border-line bg-paper px-1 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              style={sticky.status}
             >
               <TimelineColumnHeader
                 label=""
@@ -1053,27 +1313,8 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
-              style={{
-                left: "var(--tl-status)",
-                width: "var(--tl-name)",
-                maxWidth: "var(--tl-name)",
-              }}
-            >
-              <TimelineColumnHeader
-                label="Nombre"
-                sortKey="name"
-                currentSort={currentSort}
-                onSort={setSort}
-              />
-            </th>
-            <th
-              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
-              style={{
-                left: "calc(var(--tl-status) + var(--tl-name))",
-                width: "var(--tl-client)",
-                maxWidth: "var(--tl-client)",
-              }}
+              className="sticky top-0 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              style={sticky.client}
             >
               <TimelineColumnHeader
                 label="Cliente"
@@ -1083,12 +1324,19 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
-              style={{
-                left: "calc(var(--tl-status) + var(--tl-name) + var(--tl-client))",
-                width: "var(--tl-pm)",
-                maxWidth: "var(--tl-pm)",
-              }}
+              className="sticky top-0 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              style={sticky.name}
+            >
+              <TimelineColumnHeader
+                label="Proyecto"
+                sortKey="name"
+                currentSort={currentSort}
+                onSort={setSort}
+              />
+            </th>
+            <th
+              className="sticky top-0 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              style={sticky.pm}
             >
               <TimelineColumnHeader
                 label="PMs"
@@ -1097,7 +1345,7 @@ export function TimelineGrid({
                 onSort={setSort}
               />
             </th>
-            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-0 z-40 w-8 border-b border-line bg-paper p-0">
               <span className="invisible">
                 <AngleIcon direction="left" />
               </span>
@@ -1105,7 +1353,7 @@ export function TimelineGrid({
                 <AngleIcon direction="left" />
               </button>
             </th>
-            <th className="sticky top-16 z-40 border-b border-line bg-paper p-0">
+            <th className="sticky top-0 z-40 border-b border-line bg-paper p-0">
               <div className="invisible flex flex-col items-center px-1 py-2.5 font-medium" aria-hidden>
                 00/00
                 <div className="text-xs font-normal">hoy</div>
@@ -1119,7 +1367,10 @@ export function TimelineGrid({
                         className={`flex h-full min-w-0 shrink-0 flex-col items-center justify-center px-1 text-center font-medium capitalize ${
                           col.current ? "bg-[#ABE2FF] text-cyan" : col.tint ? "bg-canvas text-ink" : "bg-paper text-muted"
                         }`}
-                        style={{ width: colWidth }}
+                        style={{
+                          width: colWidth,
+                          boxShadow: open?.week === col.id ? "inset 0 -3px 0 #e4e4e4" : undefined,
+                        }}
                       >
                         {col.label}
                         {col.current ? <div className="text-xs font-normal normal-case">hoy</div> : null}
@@ -1129,7 +1380,7 @@ export function TimelineGrid({
                 </div>
               </div>
             </th>
-            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-0 z-40 w-8 border-b border-line bg-paper p-0">
               <span className="invisible">
                 <AngleIcon direction="right" />
               </span>
@@ -1151,54 +1402,43 @@ export function TimelineGrid({
               const solo = group.workstreams.length === 1;
               const openGroup = solo || !collapsed.has(group.projectId);
               const header = solo ? null : (
-                <tr key={`p-${group.projectId}`} className="border-t border-line bg-canvas">
+                <tr key={`p-${group.projectId}`} className="border-t border-line bg-paper">
                   <td
-                    className="sticky left-0 z-10 overflow-hidden bg-canvas px-1 py-2 text-center shadow-[1px_0_0_0_var(--line)]"
-                    style={{ width: "var(--tl-status)", maxWidth: "var(--tl-status)" }}
+                    className="sticky left-0 z-10 overflow-hidden bg-paper px-1 py-2 text-center shadow-[1px_0_0_0_var(--line)]"
+                    style={sticky.status}
                   >
                     <StatusGlyph status={group.projectStatus} />
                   </td>
                   <td
-                    className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-                    style={{
-                      left: "var(--tl-status)",
-                      width: "var(--tl-name)",
-                      maxWidth: "var(--tl-name)",
-                    }}
+                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+                    style={sticky.client}
+                  >
+                    <MarqueeText text={group.clientName || EMPTY} className="text-navy" />
+                  </td>
+                  <td
+                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+                    style={sticky.name}
                   >
                     <div className="flex w-full min-w-0 items-start gap-1.5 text-left">
                       <button
                         type="button"
                         aria-expanded={openGroup}
-                        aria-label={`${openGroup ? "Cerrar" : "Abrir"} ${group.clientName || "proyecto"}`}
+                        aria-label={`${openGroup ? "Cerrar" : "Abrir"} ${projectAlphaLabel(group)}`}
                         onClick={() => toggleCollapsed(group.projectId)}
                         className="mt-1 shrink-0 text-muted hover:text-navy"
                       >
                         <AngleIcon direction={openGroup ? "down" : "right"} />
                       </button>
                       <span className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          onClick={() => toggleCollapsed(group.projectId)}
-                          className="block w-full min-w-0 text-left"
-                        >
-                          <MarqueeText
-                            text={group.clientName || EMPTY}
-                            className="text-base font-medium text-ink"
-                          />
-                        </button>
+                        <MarqueeText
+                          href={projectPath({ id: group.projectId, code: group.projectCode })}
+                          text={projectAlphaLabel(group)}
+                          className="text-base font-medium text-ink hover:text-cyan"
+                        />
                         <div className="truncate text-muted">
-                          {group.projectCode || group.projectName ? (
+                          {group.projectName && group.projectCode ? (
                             <>
-                              <a
-                                href={`/proyectos/${group.projectId}`}
-                                className="hover:text-cyan hover:underline"
-                              >
-                                {group.projectName || group.projectCode}
-                              </a>
-                              {group.projectName && group.projectCode ? (
-                                <span className="text-muted"> · {group.projectCode}</span>
-                              ) : null}
+                              {group.projectCode}
                               {" · "}
                             </>
                           ) : null}
@@ -1209,36 +1449,23 @@ export function TimelineGrid({
                     </div>
                   </td>
                   <td
-                    className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-                    style={{
-                      left: "calc(var(--tl-status) + var(--tl-name))",
-                      width: "var(--tl-client)",
-                      maxWidth: "var(--tl-client)",
-                    }}
-                  >
-                    <MarqueeText text={group.clientName || EMPTY} className="text-navy" />
-                  </td>
-                  <td
-                    className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-                    style={{
-                      left: "calc(var(--tl-status) + var(--tl-name) + var(--tl-client))",
-                      width: "var(--tl-pm)",
-                      maxWidth: "var(--tl-pm)",
-                    }}
+                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+                    style={sticky.pm}
                   >
                     <MarqueeText text={group.pms.join(", ") || EMPTY} className="text-navy" />
                   </td>
-                  <td className="bg-canvas" />
-                  <td className="bg-canvas p-0 align-top">
-                    <div className="overflow-hidden">
-                      <div className={fxClass}>
+                  <td className="bg-paper" />
+                  <td className="h-px bg-paper p-0">
+                    <div className="h-full overflow-hidden">
+                      <div className={`h-full ${fxClass}`}>
                         <div className={trackClass} style={trackStyle}>
                           {trackCols.map((col) => {
                             const summary = openGroup ? [] : groupSpanTasks(group, col.weeks);
+                            const colHot = open?.week === col.id;
                             return (
                               <div
                                 key={col.id}
-                                className={`flex min-w-0 shrink-0 flex-col px-0.5 py-1 ${col.current ? "bg-cyan/5" : ""}`}
+                                className={`flex h-full min-w-0 shrink-0 flex-col px-0.5 py-1 ${weekBg(false, colHot, col.current)}`}
                                 style={{ width: colWidth }}
                               >
                                 {openGroup ? (
@@ -1255,79 +1482,90 @@ export function TimelineGrid({
                       </div>
                     </div>
                   </td>
-                  <td className="bg-canvas" />
+                  <td className="bg-paper" />
                 </tr>
               );
               const body = openGroup
-                ? group.workstreams.map((row) => (
-                  <tr key={row.id} className="border-t border-line">
+                ? group.workstreams.map((row) => {
+                  const nested = !solo;
+                  const rowHot = open?.ws === row.id;
+                  const tone = rowBg(nested, rowHot);
+                  return (
+                  <tr key={row.id} className={`border-t border-line ${tone}`}>
                     <td
-                      className="sticky left-0 z-10 overflow-hidden bg-paper px-1 py-2 text-center shadow-[1px_0_0_0_var(--line)]"
-                      style={{ width: "var(--tl-status)", maxWidth: "var(--tl-status)" }}
+                      className={`sticky left-0 z-10 overflow-hidden px-1 py-2 text-center shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      style={sticky.status}
                     >
                       <StatusGlyph status={row.status} />
                     </td>
                     <td
-                      className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-                      style={{
-                        left: "var(--tl-status)",
-                        width: "var(--tl-name)",
-                        maxWidth: "var(--tl-name)",
-                      }}
-                    >
-                      <div className={solo ? "min-w-0" : "ml-3 border-l-2 border-line pl-5"}>
-                        <MarqueeText
-                          href={`/workstreams/${row.id}`}
-                          text={row.name}
-                          className="text-base font-medium text-ink hover:text-cyan"
-                        />
-                        {solo && (row.projectCode || row.projectName) ? (
-                          <div className="truncate text-muted">
-                            <a
-                              href={`/proyectos/${row.projectId}`}
-                              className="hover:text-cyan hover:underline"
-                            >
-                              {row.projectName || row.projectCode}
-                            </a>
-                            {row.projectName && row.projectCode ? (
-                              <span> · {row.projectCode}</span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td
-                      className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-                      style={{
-                        left: "calc(var(--tl-status) + var(--tl-name))",
-                        width: "var(--tl-client)",
-                        maxWidth: "var(--tl-client)",
-                      }}
+                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      style={sticky.client}
                     >
                       <MarqueeText text={row.clientName || EMPTY} className="text-navy" />
                     </td>
                     <td
-                      className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
-                      style={{
-                        left: "calc(var(--tl-status) + var(--tl-name) + var(--tl-client))",
-                        width: "var(--tl-pm)",
-                        maxWidth: "var(--tl-pm)",
-                      }}
+                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      style={sticky.name}
+                    >
+                      <div className={solo ? "flex w-full min-w-0 items-start gap-1.5" : "ml-3 border-l-2 border-line pl-5"}>
+                        {solo ? (
+                          <>
+                            <span className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <span className="min-w-0 flex-1">
+                              <MarqueeText
+                                href={projectPath({ id: row.projectId, code: row.projectCode })}
+                                text={projectAlphaLabel(row)}
+                                className="text-base font-medium text-ink hover:text-cyan"
+                              />
+                              {row.name !== projectAlphaLabel(row) || (row.projectName && row.projectCode) ? (
+                                <div className="truncate text-muted">
+                                  {row.name !== projectAlphaLabel(row) ? (
+                                    <a
+                                      href={projectPath({ id: row.projectId, code: row.projectCode })}
+                                      className="hover:text-cyan hover:underline"
+                                    >
+                                      {row.name}
+                                    </a>
+                                  ) : null}
+                                  {row.projectName && row.projectCode ? (
+                                    <span>
+                                      {row.name !== projectAlphaLabel(row) ? " · " : null}
+                                      {row.projectCode}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                            </span>
+                          </>
+                        ) : (
+                          <MarqueeText
+                            href={`/workstreams/${row.id}`}
+                            text={row.name}
+                            className="text-base font-medium text-ink hover:text-cyan"
+                          />
+                        )}
+                      </div>
+                    </td>
+                    <td
+                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      style={sticky.pm}
                     >
                       <MarqueeText text={row.pms.join(", ") || EMPTY} className="text-navy" />
                     </td>
-                    <td />
-                    <td className="p-0 align-top">
-                      <div className="overflow-hidden">
-                        <div className={fxClass}>
+                    <td className={tone} />
+                    <td className={`h-px p-0 ${tone}`}>
+                      <div className="h-full overflow-hidden">
+                        <div className={`h-full ${fxClass}`}>
                           <div className={trackClass} style={trackStyle}>
                             {trackCols.map((col) => {
                               const cellList = spanTasks(row.id, col.weeks);
                               const isOpen = shown === "week" && open?.ws === row.id && open.week === col.id;
+                              const chosen = selected?.ws === row.id && selectedWeeks.includes(col.id);
                               return (
                                 <div
                                   key={col.id}
-                                  className={`flex min-w-0 shrink-0 flex-col px-0.5 py-1 ${col.current ? "bg-cyan/5" : ""}`}
+                                  className={`flex h-full min-w-0 shrink-0 flex-col px-0.5 py-1 ${weekBg(nested, rowHot || open?.week === col.id, col.current)}`}
                                   style={{ width: colWidth }}
                                 >
                                   <button
@@ -1337,7 +1575,17 @@ export function TimelineGrid({
                                     onMouseLeave={hideTip}
                                     onClick={(event) => {
                                       hideTip();
-                                      setSelected({ ws: row.id, week: col.id });
+                                      if (event.shiftKey && selectedRef.current?.ws === row.id && shown === "week") {
+                                        const next = { ...selectedRef.current, focus: col.id };
+                                        selectedRef.current = next;
+                                        setSelected(next);
+                                        setOpen(null);
+                                        setEditorPos(null);
+                                        return;
+                                      }
+                                      const next = { ws: row.id, anchor: col.id, focus: col.id };
+                                      selectedRef.current = next;
+                                      setSelected(next);
                                       if (shown !== "week" || !canWrite) return;
                                       if (isOpen) {
                                         setOpen(null);
@@ -1365,8 +1613,8 @@ export function TimelineGrid({
                                       setOpen({ ws: row.id, week: col.id });
                                     }}
                                     className={`flex h-full min-h-10 w-full min-w-0 flex-1 flex-col gap-0.5 rounded-lg border px-1 py-1 pb-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan ${
-                                      isOpen || (selected?.ws === row.id && selected.week === col.id)
-                                        ? copied?.ws === row.id && copied.week === col.id
+                                      isOpen || chosen
+                                        ? copied?.ws === row.id && copied.week === col.id && !isOpen && selectedWeeks.length === 1
                                           ? "border-dashed border-cyan"
                                           : "border-cyan"
                                         : copied?.ws === row.id && copied.week === col.id
@@ -1383,9 +1631,10 @@ export function TimelineGrid({
                         </div>
                       </div>
                     </td>
-                    <td />
+                    <td className={tone} />
                   </tr>
-                ))
+                  );
+                })
                 : [];
               if (!header) return body;
               if (!openGroup) return [header];
@@ -1429,19 +1678,6 @@ export function TimelineGrid({
               {shown === "month" && canWrite ? (
                 <div className="mt-2 text-muted">Para editar, pasá a la vista por semana.</div>
               ) : null}
-              {shown === "week" && tipStages.length && tipStages.length !== tipItems.length ? (
-                <div className="mt-2 border-t border-line pt-2">
-                  <div className="text-muted">Activas en el proyecto</div>
-                  <ul className="mt-1 space-y-0.5">
-                    {tipStages.map((task) => (
-                      <li key={task.id} className="flex items-center gap-2">
-                        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: task.color }} />
-                        {task.name}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
             </div>,
             document.body,
           )
@@ -1473,6 +1709,42 @@ export function TimelineGrid({
                 );
               })}
               <div className="pt-2 text-muted">{openTasks.length} seleccionadas</div>
+            </div>,
+            document.body,
+          )
+        : null}
+      {moveAsk
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[130] grid place-items-center bg-navy/40 p-4"
+              onClick={() => setMoveAsk(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="tl-move-title"
+                className="w-full max-w-sm rounded-2xl border border-line bg-paper p-5 shadow-lg"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h2 id="tl-move-title" className="text-base font-medium text-ink">
+                  {moveAsk.conflicts.length === 1
+                    ? `¿Pisar el contenido de la semana del ${formatWeekLabel(moveAsk.conflicts[0].week)}?`
+                    : "¿Pisar el contenido de estas semanas?"}
+                </h2>
+                <ul className="mt-2 space-y-1 text-sm text-navy">
+                  {moveAsk.conflicts.map((conflict) => (
+                    <li key={conflict.week}>
+                      {formatWeekLabel(conflict.week)}: {conflict.names.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setMoveAsk(null)}>
+                    Cancelar
+                  </Button>
+                  <Button onClick={() => applyMove(moveAsk.delta)}>Pisar</Button>
+                </div>
+              </div>
             </div>,
             document.body,
           )

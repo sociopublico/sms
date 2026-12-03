@@ -51,12 +51,16 @@ export function HelpSteps({ steps }: { steps: { title: string; body: ReactNode }
 export function HelpProblems({ items }: { items: { title: string; body: ReactNode }[] }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium tracking-tight text-ink">Si te pasa esto</h2>
+      <h2 className="text-lg font-medium tracking-tight text-ink">Errores frecuentes</h2>
       <ul className="space-y-3">
         {items.map((item) => (
-          <li key={item.title} className="rounded-2xl border border-line bg-paper px-4 py-3">
-            <p className="text-sm font-medium text-ink">{item.title}</p>
-            <div className="mt-1 text-sm leading-relaxed text-navy">{item.body}</div>
+          <li key={item.title}>
+            <details className="rounded-2xl border border-line bg-paper px-4 py-3">
+              <summary className="cursor-pointer list-none text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+                {item.title}
+              </summary>
+              <div className="mt-2 text-sm leading-relaxed text-navy">{item.body}</div>
+            </details>
           </li>
         ))}
       </ul>

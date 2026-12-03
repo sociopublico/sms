@@ -756,9 +756,9 @@ function describeApp(
       return `Unificó las horas de ${q(from) ?? "un proyecto"} con ${q(to) ?? "otro"}.`;
     }
     case "hours.link_project_alias":
-      return `Vinculó el alias ${q(payloadText(payload, "alias") ?? payloadText(payload, "raw_project_label")) ?? "sin nombre"} al proyecto ${q(proyecto) ?? "sin nombre"}.`;
+      return `Vinculó ${q(payloadText(payload, "alias") ?? payloadText(payload, "raw_project_label")) ?? "un nombre"} a las horas del proyecto ${q(proyecto) ?? "sin nombre"}.`;
     case "hours.unlink_project_alias":
-      return `Quitó un alias del proyecto ${q(resourceName) ?? q(proyecto) ?? "sin nombre"}.`;
+      return `Quitó un vínculo de horas del proyecto ${q(resourceName) ?? q(proyecto) ?? "sin nombre"}.`;
     case "hours.load_drive_file":
       return `Apretó «Cargar» en el archivo ${q(resourceName) ?? "de horas"}.`;
     case "hours.skip_drive_file":
@@ -818,8 +818,8 @@ const BUTTON_LABEL: Record<string, string> = {
   "deliverables.set_invoiced": "Facturado",
   "hours.load_drive_file": "Cargar",
   "hours.skip_drive_file": "Skip",
-  "hours.link_project_alias": "Vincular alias",
-  "hours.unlink_project_alias": "Quitar alias",
+  "hours.link_project_alias": "Vínculo de horas",
+  "hours.unlink_project_alias": "Quitar vínculo de horas",
   "hours.update_budget": "Guardar presupuesto",
   "hours.update_month": "Guardar horas",
   "hours.add_person": "Guardar",

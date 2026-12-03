@@ -109,12 +109,12 @@ export function ProjectHoursAliases({
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeading
-          title="Aliases de horas"
+          title="Vínculos de horas"
           count={aliases.length}
           hint="Vinculá nombres del sheet/Toggl a este proyecto para que la matriz sume acá."
         />
         <Button type="button" variant="ghost" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          {open ? "Ocultar aliases" : "Ver aliases"}
+          {open ? "Ocultar vínculos" : "Ver vínculos"}
         </Button>
       </div>
 
@@ -146,14 +146,14 @@ export function ProjectHoursAliases({
           ))}
         </ul>
       ) : open ? (
-        <p className="text-sm text-muted">Todavía no hay aliases vinculados.</p>
+        <p className="text-sm text-muted">Todavía no hay vínculos.</p>
       ) : null}
 
       {open && canWrite ? (
         <form onSubmit={submitLink} className="space-y-3 rounded-xl border border-line bg-paper p-4">
           {unmatched.length ? (
             <div className="space-y-2">
-              <Field label="Buscar label">
+              <Field label="Buscar">
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -161,7 +161,7 @@ export function ProjectHoursAliases({
                   placeholder="Cliente o proyecto…"
                 />
               </Field>
-              <Field label="Label sin vincular">
+              <Field label="Sin vínculo">
                 <select
                   value={pick}
                   onChange={(e) => onPickChange(e.target.value)}
@@ -178,10 +178,10 @@ export function ProjectHoursAliases({
                 </select>
               </Field>
               {query && !filtered.length ? (
-                <p className="text-sm text-muted">No hay labels que coincidan con “{query}”.</p>
+                <p className="text-sm text-muted">No hay nombres que coincidan con “{query}”.</p>
               ) : (
                 <p className="text-sm text-muted">
-                  {filtered.length} de {sorted.length} labels · ordenados por cliente
+                  {filtered.length} de {sorted.length} nombres · ordenados por cliente
                   {unmatchedTruncated
                     ? " · mostrando hasta 2000 filas de time_entries sin proyecto"
                     : ""}
@@ -189,13 +189,12 @@ export function ProjectHoursAliases({
               )}
               {unmatchedTruncated ? (
                 <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">
-                  La lista de labels sin vincular está truncada. Vinculá aliases y volvé a cargar para
-                  ver el resto.
+                  La lista está truncada. Vinculá y volvé a cargar para ver el resto.
                 </p>
               ) : null}
             </div>
           ) : null}
-          <Field label="Alias / nombre en sheet">
+          <Field label="Nombre en la planilla">
             <input
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
@@ -214,7 +213,7 @@ export function ProjectHoursAliases({
           </Field>
           {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
           <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? "Vinculando…" : "Vincular alias"}
+            {pending ? "Vinculando…" : "Vincular"}
           </Button>
         </form>
       ) : null}

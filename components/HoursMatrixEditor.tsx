@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import {
   addPersonToHoursProject,
   mergeHoursProjects,
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
+import { FormSelect } from "@/components/ui/FormSelect";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { Tip } from "@/components/ui/Tip";
@@ -53,6 +54,62 @@ export type HoursEditorProject = {
 };
 
 const COLLAPSED_KEY = "hours-collapsed-projects";
+const FILTERS_KEY = "hours-filters";
+const FILTERS_EVENT = "hours-filters-change";
+
+type HoursFilterState = {
+  client: string[] | null;
+  project: string[] | null;
+  person: string[] | null;
+  statusOn: Record<HoursStatusBucket, boolean>;
+};
+
+const DEFAULT_HOURS_FILTERS: HoursFilterState = {
+  client: null,
+  project: null,
+  person: null,
+  statusOn: { activo: true, terminado: true, sin: true },
+};
+
+function subscribeHoursFilters(onChange: () => void) {
+  window.addEventListener(FILTERS_EVENT, onChange);
+  return () => window.removeEventListener(FILTERS_EVENT, onChange);
+}
+
+function hoursFiltersSnapshot() {
+  return localStorage.getItem(FILTERS_KEY) ?? "";
+}
+
+function parseHoursFilters(raw: string): HoursFilterState {
+  if (!raw) return DEFAULT_HOURS_FILTERS;
+  try {
+    const parsed = JSON.parse(raw) as {
+      client?: unknown;
+      project?: unknown;
+      person?: unknown;
+      statusOn?: Partial<Record<HoursStatusBucket, boolean>>;
+    };
+    const list = (value: unknown) =>
+      value === null ? null : Array.isArray(value) ? value.filter((item) => typeof item === "string") : null;
+    return {
+      client: list(parsed.client),
+      project: list(parsed.project),
+      person: list(parsed.person),
+      statusOn: {
+        activo: parsed.statusOn?.activo !== false,
+        terminado: parsed.statusOn?.terminado !== false,
+        sin: parsed.statusOn?.sin !== false,
+      },
+    };
+  } catch {
+    return DEFAULT_HOURS_FILTERS;
+  }
+}
+
+function writeHoursFilters(next: HoursFilterState) {
+  localStorage.setItem(FILTERS_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(FILTERS_EVENT));
+}
 const DESKTOP_MONTHS = 6;
 const COMPACT_MONTHS = 4;
 
@@ -116,19 +173,14 @@ export function HoursMatrixEditor({
     return Math.min(months.length - 1, start + DESKTOP_MONTHS - 1);
   });
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
-  const [clientFilter, setClientFilter] = useState<string[] | null>(null);
-  const [projectFilter, setProjectFilter] = useState<string[] | null>(null);
-  const [personFilter, setPersonFilter] = useState<string[] | null>(null);
+  const filterRaw = useSyncExternalStore(subscribeHoursFilters, hoursFiltersSnapshot, () => "");
+  const filters = useMemo(() => parseHoursFilters(filterRaw), [filterRaw]);
+  const { client: clientFilter, project: projectFilter, person: personFilter, statusOn } = filters;
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>({ key: "client", dir: "asc" });
   const [proyEdits, setProyEdits] = useState<Record<string, number>>({});
   const [hourEdits, setHourEdits] = useState<Record<string, number>>({});
   const [mergeFrom, setMergeFrom] = useState<HoursEditorProject | null>(null);
   const [mergeTo, setMergeTo] = useState("");
-  const [statusOn, setStatusOn] = useState<Record<HoursStatusBucket, boolean>>({
-    activo: true,
-    terminado: true,
-    sin: true,
-  });
   const [statusEdits, setStatusEdits] = useState<Record<string, string>>({});
   const router = useRouter();
 
@@ -137,6 +189,18 @@ export function HoursMatrixEditor({
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
   }, []);
+
+  useEffect(() => {
+    if (!mergeFrom && !confirmOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || pending) return;
+      event.preventDefault();
+      if (confirmOpen) setConfirmOpen(false);
+      else setMergeFrom(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mergeFrom, confirmOpen, pending]);
 
   const memberIds = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -309,7 +373,9 @@ export function HoursMatrixEditor({
                     key={bucket}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setStatusOn((prev) => ({ ...prev, [bucket]: !prev[bucket] }))}
+                    onClick={() =>
+                      writeHoursFilters({ ...filters, statusOn: { ...statusOn, [bucket]: !statusOn[bucket] } })
+                    }
                     className={`rounded-full border px-2.5 py-0.5 text-sm ${
                       on ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted"
                     }`}
@@ -322,9 +388,9 @@ export function HoursMatrixEditor({
           }
           values={{ client: clientFilter, project: projectFilter, person: personFilter }}
           onChange={(key, next) => {
-            if (key === "client") setClientFilter(next);
-            else if (key === "project") setProjectFilter(next);
-            else if (key === "person") setPersonFilter(next);
+            if (key === "client") writeHoursFilters({ ...filters, client: next });
+            else if (key === "project") writeHoursFilters({ ...filters, project: next });
+            else if (key === "person") writeHoursFilters({ ...filters, person: next });
           }}
         />
         <span className="text-muted">Proyectos</span>
@@ -491,35 +557,38 @@ export function HoursMatrixEditor({
       </div>
 
       {mergeFrom ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4">
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => {
+            if (!pending) setMergeFrom(null);
+          }}
+        >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="hours-merge-title"
             className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-merge-title" className="text-lg font-medium text-ink">
               Unificar {mergeFrom.project}
             </h2>
             <p className="text-sm text-muted">
               Las horas de las personas en común se suman al proyecto elegido. Quienes solo están en{" "}
-              {mergeFrom.project} pasan ahí, y ese nombre queda como alias para la próxima carga.
+              {mergeFrom.project} pasan ahí, y ese nombre queda como vínculo para la próxima carga.
             </p>
-            <select
-              value={mergeTo}
-              aria-label="Proyecto destino"
-              onChange={(event) => setMergeTo(event.target.value)}
-              className={`${fieldControlClass} w-full`}
-            >
-              <option value="">Elegí un proyecto</option>
-              {projects
+            <FormSelect
+              key={mergeFrom.key}
+              defaultValue=""
+              placeholder="Elegí un proyecto"
+              onChange={setMergeTo}
+              options={projects
                 .filter((project) => project.key !== mergeFrom.key)
-                .map((project) => (
-                  <option key={project.key} value={project.key}>
-                    {project.client ? `${project.client} · ${project.project}` : project.project}
-                  </option>
-                ))}
-            </select>
+                .map((project) => ({
+                  value: project.key,
+                  label: project.client ? `${project.client} · ${project.project}` : project.project,
+                }))}
+            />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" disabled={pending} onClick={() => setMergeFrom(null)}>
                 Cancelar
@@ -560,12 +629,16 @@ export function HoursMatrixEditor({
       ) : null}
 
       {confirmOpen ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4">
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => setConfirmOpen(false)}
+        >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="hours-edit-title"
             className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-edit-title" className="text-lg font-medium text-ink">
               ¿Editar horas de personas a mano?

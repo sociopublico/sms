@@ -60,10 +60,12 @@ export function ConfirmProjectField() {
 export function ConfirmProjectSwitch({
   projectId,
   confirmed,
+  linked = false,
   canWrite,
 }: {
   projectId: string;
   confirmed: boolean;
+  linked?: boolean;
   canWrite: boolean;
 }) {
   const router = useRouter();
@@ -76,7 +78,9 @@ export function ConfirmProjectSwitch({
     if (confirmed || pending || !canWrite) return;
     if (
       !window.confirm(
-        "Al confirmar se crean las filas del proyecto y de su equipo en la planilla de horas. No se puede deshacer.",
+        linked
+          ? "Este proyecto ya tiene vínculo de horas. Confirmarlo no crea filas nuevas. No se puede deshacer."
+          : "Al confirmar se crean las filas del proyecto y de su equipo en la planilla de horas. No se puede deshacer.",
       )
     ) {
       return;
@@ -98,7 +102,13 @@ export function ConfirmProjectSwitch({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-ink">Confirmado</p>
           <p className="text-sm text-muted">
-            {pending ? "Confirmando…" : confirmed ? "Quedó en la planilla de horas." : HINT}
+            {pending
+              ? "Confirmando…"
+              : confirmed
+                ? "Quedó en la planilla de horas."
+                : linked
+                  ? "Ya tiene vínculo de horas. Confirmar no agrega filas en la planilla."
+                  : HINT}
           </p>
         </div>
         <label className="inline-flex items-center gap-2 text-sm text-navy">

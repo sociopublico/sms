@@ -137,7 +137,7 @@ export default function ReportarHorasPage() {
           </a>
           {" · "}
           <a className="font-medium text-cyan hover:underline" href="#problemas">
-            Si algo falla
+            Errores frecuentes
           </a>
         </nav>
 
@@ -396,12 +396,16 @@ export default function ReportarHorasPage() {
         </section>
 
         <section id="problemas" className="space-y-3">
-          <h2 className="text-lg font-medium tracking-tight text-ink">Si algo falla</h2>
+          <h2 className="text-lg font-medium tracking-tight text-ink">Errores frecuentes</h2>
           <ul className="space-y-3">
             {problems.map((item) => (
-              <li key={item.title} className="rounded-2xl border border-line bg-paper px-4 py-3">
-                <p className="text-sm font-medium text-ink">{item.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-navy">{item.body}</p>
+              <li key={item.title}>
+                <details className="rounded-2xl border border-line bg-paper px-4 py-3">
+                  <summary className="cursor-pointer list-none text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+                    {item.title}
+                  </summary>
+                  <p className="mt-2 text-sm leading-relaxed text-navy">{item.body}</p>
+                </details>
               </li>
             ))}
           </ul>

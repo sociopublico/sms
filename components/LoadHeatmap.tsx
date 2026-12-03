@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { addWeeks, formatWeekLabel, isCurrentMonth, toISODate } from "@/lib/dates";
 import { AngleIcon } from "@/components/ui/AngleIcon";
+import { projectPath } from "@/lib/project-path";
 
 export type LoadCell = { person_id: string; week_start: string; load_count: number };
 export type LoadDetail = {
@@ -26,6 +27,7 @@ type TipProject = {
   key: string;
   client_name: string;
   project_id: string;
+  project_code: string;
   project_label: string;
   workstreams: TipWorkstream[];
 };
@@ -67,6 +69,7 @@ function buildTipGroups(rows: LoadDetail[]): TipRole[] {
         key: row.project_id,
         client_name: row.client_name || "—",
         project_id: row.project_id,
+        project_code: row.project_code,
         project_label: row.project_name?.trim() || row.project_code,
         workstreams: [],
         ws: new Map(),
@@ -377,7 +380,10 @@ export function LoadHeatmap({
                         <div>
                           {project.client_name}
                           {" - "}
-                          <Link href={`/proyectos/${project.project_id}`} className="text-cyan hover:underline">
+                          <Link
+                            href={projectPath({ id: project.project_id, code: project.project_code })}
+                            className="text-cyan hover:underline"
+                          >
                             {project.project_label}
                           </Link>
                         </div>

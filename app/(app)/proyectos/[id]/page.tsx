@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
+import { projectPath, projectSlug } from "@/lib/project-path";
 import { createClient } from "@/lib/supabase/server";
 import { updateProjectStatus, updateWorkstreamStatus } from "../../project-actions";
 import { AddWorkstreamSection } from "@/components/AddWorkstreamSection";
@@ -89,17 +90,30 @@ export default async function ProjectDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireSession();
-  const { id } = await params;
+  const { id: rawKey } = await params;
+  let key = rawKey;
+  try {
+    key = decodeURIComponent(rawKey);
+  } catch {
+    key = rawKey;
+  }
   const supabase = await createClient();
-  const [{ data: project }, { data: clients }, { data: aliases }, { data: unmatchedRows }, { data: contacts }] =
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
+  const projectLookup = supabase
+    .from("projects")
+    .select(
+      "id, code, name, ficha_url, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, actual_end_on, payment_schedule, billing_point, comments, confirmed_at, file_retention_resolution, clients(name), workstreams(id, name, status, start_on, end_on)",
+    );
+  const { data: project } = isUuid
+    ? await projectLookup.eq("id", key).maybeSingle()
+    : await projectLookup.eq("code", key).maybeSingle();
+  if (!project) notFound();
+  if (key !== projectSlug(project)) redirect(projectPath(project));
+  const id = project.id;
+
+  const [{ data: clients }, { data: aliases }, { data: unmatchedRows }, { data: contacts }] =
     await Promise.all([
-      supabase
-        .from("projects")
-        .select(
-          "id, code, name, ficha_url, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, actual_end_on, payment_schedule, billing_point, comments, confirmed_at, file_retention_resolution, clients(name), workstreams(id, name, status, start_on, end_on)",
-        )
-        .eq("id", id)
-        .maybeSingle(),
       supabase.from("clients").select("id, name").order("name"),
       supabase
         .from("project_aliases")
@@ -118,7 +132,6 @@ export default async function ProjectDetailPage({
         .order("sort_order")
         .order("name"),
     ]);
-  if (!project) notFound();
   const client = project.clients as { name: string } | { name: string }[] | null;
   const clientName = Array.isArray(client) ? client[0]?.name : client?.name;
   const unmatchedTruncated = (unmatchedRows ?? []).length >= 2000;
@@ -238,6 +251,7 @@ export default async function ProjectDetailPage({
       <ConfirmProjectSwitch
         projectId={project.id}
         confirmed={Boolean(project.confirmed_at)}
+        linked={(aliases ?? []).length > 0}
         canWrite={session.canEditProjects}
       />
 

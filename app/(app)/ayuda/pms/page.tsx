@@ -62,7 +62,7 @@ export default function PmsPage() {
             body: (
               <>
                 Se lo decís a Kike para que unifique. También podés vincular el nombre en la ficha, en Ver
-                aliases. El detalle está en{" "}
+                vínculos. El detalle está en{" "}
                 <HelpLink href="/ayuda/horas-proyecto-nuevo">Horas de un proyecto nuevo</HelpLink>.
               </>
             ),

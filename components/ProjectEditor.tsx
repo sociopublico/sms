@@ -10,6 +10,7 @@ import { ProjectFields } from "@/components/ProjectFields";
 import { Button } from "@/components/ui/Button";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Card } from "@/components/ui/Card";
+import { RequiredMark } from "@/components/ui/Field";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 function dash(value: string | null | undefined) {
@@ -51,10 +52,21 @@ function UrlOrDash({ href }: { href: string | null | undefined }) {
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: ReactNode }) {
+function DetailRow({
+  label,
+  value,
+  required = false,
+}: {
+  label: string;
+  value: ReactNode;
+  required?: boolean;
+}) {
   return (
     <div>
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="text-xs text-muted">
+        {label}
+        {required ? <RequiredMark /> : null}
+      </dt>
       <dd className="mt-0.5 whitespace-pre-wrap text-sm text-ink">{value}</dd>
     </div>
   );
@@ -133,24 +145,25 @@ export function ProjectEditor({
         ) : (
           <Card className="p-6">
             <dl className="space-y-3">
-              <DetailRow label="Nombre del proyecto" value={dash(values.name)} />
+              <DetailRow label="Nombre del proyecto" value={dash(values.name)} required />
               <DetailRow label="Tipo" value={kindLabel(values.kind)} />
               <DetailRow
                 label="Cliente"
                 value={values.kind === "internal" ? "Interno" : dash(values.client_name)}
+                required={values.kind !== "internal"}
               />
-              <DetailRow label="Fecha de firma" value={formatDay(values.contract_signed_on)} />
-              <DetailRow label="ID de contrato" value={dash(values.code)} />
+              <DetailRow label="Fecha de firma" value={formatDay(values.contract_signed_on)} required />
+              <DetailRow label="ID de contrato" value={dash(values.code)} required />
               <DetailRow label="Spreadsheet" value={<UrlOrDash href={values.ficha_url} />} />
               <DetailRow label="Partner" value={dash(values.partner)} />
-              <DetailRow label="Propuesta" value={<UrlOrDash href={values.proposal_url} />} />
-              <DetailRow label="Carpeta general" value={<UrlOrDash href={values.drive_folder_url} />} />
-              <DetailRow label="Duración prevista" value={dash(values.planned_duration)} />
+              <DetailRow label="Propuesta" value={<UrlOrDash href={values.proposal_url} />} required />
+              <DetailRow label="Carpeta general" value={<UrlOrDash href={values.drive_folder_url} />} required />
+              <DetailRow label="Duración prevista" value={dash(values.planned_duration)} required />
               <DetailRow label="Kickoff" value={formatDay(values.kickoff_on)} />
-              <DetailRow label="Finalización (contrato)" value={formatDay(values.end_on)} />
+              <DetailRow label="Finalización (contrato)" value={formatDay(values.end_on)} required />
               <DetailRow label="Finalización real" value={formatDay(values.actual_end_on)} />
-              <DetailRow label="Agenda de pagos" value={dash(values.payment_schedule)} />
-              <DetailRow label="Punto de cobro" value={billingLabel(values.billing_point)} />
+              <DetailRow label="Agenda de pagos" value={dash(values.payment_schedule)} required />
+              <DetailRow label="Punto de cobro" value={billingLabel(values.billing_point)} required />
               <DetailRow label="Comentarios" value={dash(values.comments)} />
             </dl>
           </Card>

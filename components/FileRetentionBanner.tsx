@@ -7,6 +7,7 @@ import {
   type FileRetentionProject,
 } from "@/lib/file-retention";
 import { Button } from "@/components/ui/Button";
+import { projectPath } from "@/lib/project-path";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 export function FileRetentionBanner({
@@ -25,7 +26,7 @@ export function FileRetentionBanner({
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-orange">Retención pendiente</p>
           <p className="mt-1 text-base font-medium text-ink">
-            <Link href={`/proyectos/${project.id}`} className="hover:text-cyan">
+            <Link href={projectPath(project)} className="hover:text-cyan">
               {project.code}
             </Link>
           </p>

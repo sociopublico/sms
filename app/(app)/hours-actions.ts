@@ -287,6 +287,13 @@ export async function linkProjectAlias(formData: FormData) {
         );
       }
 
+      const { error: confirmError } = await supabase
+        .from("projects")
+        .update({ confirmed_at: new Date().toISOString() })
+        .eq("id", projectId)
+        .is("confirmed_at", null);
+      if (confirmError) throw new Error(describeError(confirmError));
+
       if (rawProjectLabel) {
         await supabase
           .from("time_entries")
@@ -315,6 +322,8 @@ export async function linkProjectAlias(formData: FormData) {
       }
 
       revalidatePath(`/proyectos/${projectId}`);
+      revalidatePath("/proyectos/[id]", "page");
+      revalidatePath("/proyectos");
       revalidatePath("/horas");
     },
     formDataToPayload(formData),
@@ -334,6 +343,7 @@ export async function unlinkProjectAlias(formData: FormData) {
       const { error } = await supabase.from("project_aliases").delete().eq("id", aliasId);
       if (error) throw new Error(describeError(error));
       revalidatePath(`/proyectos/${projectId}`);
+      revalidatePath("/proyectos/[id]", "page");
       revalidatePath("/horas");
     },
     formDataToPayload(formData),

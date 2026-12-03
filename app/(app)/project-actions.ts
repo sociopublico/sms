@@ -10,7 +10,8 @@ import { exposeAction } from "@/lib/action-error";
 import { downloadSpreadsheetXlsx, parseFichaWorkbook, spreadsheetIdFromUrl } from "@/lib/ficha-sheet";
 import { currentGoogleAccessToken } from "@/lib/google-token";
 import { applyFichaImport } from "@/lib/import-project-ficha";
-import { syncConfirmedProjectHours } from "@/lib/project-hours-rows";
+import { projectHasHoursLink, syncConfirmedProjectHours } from "@/lib/project-hours-rows";
+import { projectPath } from "@/lib/project-path";
 import { parseOptionalHttpUrl } from "@/lib/urls";
 import { syncFileRetentionTimelineMarker } from "@/lib/file-retention-sync";
 import type { FileRetentionResolution } from "@/lib/file-retention";
@@ -126,7 +127,7 @@ export async function createProject(formData: FormData) {
       revalidatePath("/editor");
       revalidatePath("/staff");
       revalidatePath("/horas");
-      redirect(`/proyectos/${project.id}`);
+      redirect(projectPath({ id: project.id, code }));
     },
     formPayload(formData),
   );
@@ -171,6 +172,7 @@ export async function createWorkstream(formData: FormData) {
 
       revalidatePath("/proyectos");
       revalidatePath(`/proyectos/${projectId}`);
+      revalidatePath("/proyectos/[id]", "page");
       revalidatePath("/timeline");
       redirect(`/workstreams/${ws.id}`);
     },
@@ -233,9 +235,11 @@ export async function updateProject(formData: FormData) {
       );
       revalidatePath("/proyectos");
       revalidatePath(`/proyectos/${id}`);
+      revalidatePath("/proyectos/[id]", "page");
       revalidatePath("/timeline");
       revalidatePath("/editor");
       revalidatePath("/staff");
+      redirect(projectPath({ id, code }));
     },
     formPayload(formData),
     { type: "project", id: String(formData.get("id") ?? "") },
@@ -251,6 +255,7 @@ export async function updateProjectStatus(id: string, status: string) {
       if (error) throw new Error(error.message);
       revalidatePath("/proyectos");
       revalidatePath(`/proyectos/${id}`);
+      revalidatePath("/proyectos/[id]", "page");
     },
     { id, status },
     { type: "project", id },
@@ -399,8 +404,10 @@ export async function confirmProject(projectId: string) {
             .is("confirmed_at", null);
           if (error) throw new Error(error.message);
         }
-        await syncConfirmedProjectHours(supabase, projectId);
+        const alreadyLinked = await projectHasHoursLink(supabase, projectId);
+        if (!alreadyLinked) await syncConfirmedProjectHours(supabase, projectId);
         revalidatePath(`/proyectos/${projectId}`);
+        revalidatePath("/proyectos/[id]", "page");
         revalidatePath("/proyectos");
         revalidatePath("/horas");
       },
@@ -428,6 +435,7 @@ export async function importProjectFicha(projectId: string, fichaUrl: string) {
         const bytes = await downloadSpreadsheetXlsx(fileId, token);
         const summary = await applyFichaImport(supabase, projectId, url, parseFichaWorkbook(bytes));
         revalidatePath(`/proyectos/${projectId}`);
+        revalidatePath("/proyectos/[id]", "page");
         revalidatePath("/proyectos");
         revalidatePath("/timeline");
         revalidatePath("/horas");
@@ -459,6 +467,7 @@ export async function addProjectContact(formData: FormData) {
       });
       if (error) throw new Error(error.message);
       revalidatePath(`/proyectos/${projectId}`);
+      revalidatePath("/proyectos/[id]", "page");
     },
     formPayload(formData),
     { type: "project", id: String(formData.get("project_id") ?? "") },
@@ -476,6 +485,7 @@ export async function removeProjectContact(formData: FormData) {
       const { error } = await supabase.from("project_contacts").delete().eq("id", contactId);
       if (error) throw new Error(error.message);
       revalidatePath(`/proyectos/${projectId}`);
+      revalidatePath("/proyectos/[id]", "page");
     },
     formPayload(formData),
     { type: "project", id: String(formData.get("project_id") ?? "") },

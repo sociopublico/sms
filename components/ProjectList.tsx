@@ -6,6 +6,7 @@ import { updateProjectStatus, updateWorkstreamStatus } from "@/app/(app)/project
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { Card } from "@/components/ui/Card";
 import { fichaIncomplete, type FichaCompletenessInput } from "@/lib/ficha-completeness";
+import { projectPath } from "@/lib/project-path";
 import { StatusSelect } from "@/components/ui/StatusSelect";
 
 export type ProjectListItem = FichaCompletenessInput & {
@@ -91,14 +92,14 @@ export function ProjectList({
                 </button>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/proyectos/${project.id}`} className="font-medium text-ink hover:text-cyan">
+                    <Link href={projectPath(project)} className="font-medium text-ink hover:text-cyan">
                       {project.name || project.code}
                     </Link>
                     <MetaPill ok={hasFicha} okLabel="Ficha completa" missingLabel="Ficha incompleta" />
                     <MetaPill
                       ok={project.hasHoursAlias}
-                      okLabel="Con label horas"
-                      missingLabel="Sin label horas"
+                      okLabel="Con vínculo"
+                      missingLabel="Sin vínculo"
                     />
                   </div>
                   <button type="button" onClick={() => toggle(project.id)} className="mt-1 block text-left">

@@ -13,17 +13,21 @@ export function Field({
     <label className={`block text-sm text-navy ${className}`.trim()}>
       <span className="mb-1 block font-medium">
         {label}
-        {required ? (
-          <span className="text-danger" title="Requerido para la ficha completa">
-            {" "}
-            *
-          </span>
-        ) : null}
+        {required ? <RequiredMark /> : null}
       </span>
       <span className="block w-full [&_input]:w-full [&_select]:w-full [&_textarea]:w-full">
         {children}
       </span>
     </label>
+  );
+}
+
+export function RequiredMark() {
+  return (
+    <span className="text-[#e10600]" title="Requerido para la ficha completa">
+      {" "}
+      *
+    </span>
   );
 }
 

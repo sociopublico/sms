@@ -56,6 +56,7 @@ export async function resolveFileRetention(
       revalidatePath("/staff");
       revalidatePath("/timeline");
       revalidatePath(`/proyectos/${projectId}`);
+      revalidatePath("/proyectos/[id]", "page");
     },
     { projectId, resolution },
     { type: "project", id: projectId },
