@@ -405,6 +405,26 @@ function q(value: string | null | undefined) {
   return `«${value}»`;
 }
 
+function hoursMergeEnds(payload: Record<string, unknown>) {
+  const from = [payloadText(payload, "sourceClient"), payloadText(payload, "sourceProject")].filter(Boolean).join(" · ");
+  const to = [payloadText(payload, "targetClient"), payloadText(payload, "targetProject")].filter(Boolean).join(" · ");
+  return { from, to };
+}
+
+/** Saca el SQLSTATE (p. ej. «código P0001») y aclara el fallo viejo de unificar. */
+export function readableAuditError(error: string | null | undefined) {
+  if (!error) return null;
+  const clean = error
+    .replace(/\s*—\s*código [0-9A-Z]{5}\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return null;
+  if (clean === "Elegí otro proyecto." || clean === "Elegí otro proyecto") {
+    return "El proyecto elegido ya es el mismo: coincide el nombre o un alias lo lleva al de origen.";
+  }
+  return clean.endsWith(".") ? clean : `${clean}.`;
+}
+
 function payloadText(payload: Record<string, unknown>, key: string) {
   const text = asText(payload[key]);
   if (!text || UUID.test(text)) return null;
@@ -732,9 +752,8 @@ function describeApp(
     case "hours.update_status":
       return `Pasó ${q(payloadText(payload, "project")) ?? "un proyecto"} a ${payloadText(payload, "status") ?? "sin estado"}.`;
     case "hours.merge_projects": {
-      const from = [payloadText(payload, "sourceClient"), payloadText(payload, "sourceProject")].filter(Boolean).join(" · ");
-      const to = [payloadText(payload, "targetClient"), payloadText(payload, "targetProject")].filter(Boolean).join(" · ");
-      return `Unió las horas de ${q(from) ?? "un proyecto"} con ${q(to) ?? "otro"}.`;
+      const { from, to } = hoursMergeEnds(payload);
+      return `Unificó las horas de ${q(from) ?? "un proyecto"} con ${q(to) ?? "otro"}.`;
     }
     case "hours.link_project_alias":
       return `Vinculó el alias ${q(payloadText(payload, "alias") ?? payloadText(payload, "raw_project_label")) ?? "sin nombre"} al proyecto ${q(proyecto) ?? "sin nombre"}.`;
@@ -805,7 +824,7 @@ const BUTTON_LABEL: Record<string, string> = {
   "hours.update_month": "Guardar horas",
   "hours.add_person": "Guardar",
   "hours.update_status": "Estado",
-  "hours.merge_projects": "Confirmar",
+  "hours.merge_projects": "Unificar horas",
   "hours.import_sheet": "Pisar tabla de horas",
   "hours.register_drive_files": "Actualizar estado CSVs",
   "drive.connect": "Conectar mi cuenta de Google",
@@ -887,6 +906,11 @@ export function auditActionTitle(
   if (action === "catalog.set_person_hidden") {
     return prettyValue("hidden", asText(record.hidden) ?? "") === "sí" ? "Ocultar" : "Mostrar";
   }
+  if (action === "hours.merge_projects") {
+    const { from, to } = hoursMergeEnds(record);
+    if (from && to) return `Unificar ${from} con ${to}`;
+    return "Unificar horas";
+  }
   if (BUTTON_LABEL[action]) return BUTTON_LABEL[action];
   const db = action.match(/^db\.(insert|update|delete)\.(.+)$/);
   if (db) {
@@ -903,6 +927,7 @@ export function describeVisibleAudit(
     path?: string | null;
     payload: unknown;
     ok?: boolean;
+    error?: string | null;
     resourceName?: string | null;
   },
   lookups: AuditLookups,
@@ -914,9 +939,7 @@ export function describeVisibleAudit(
       const verb = db[1] === "insert" ? "Sumó" : db[1] === "delete" ? "Borró" : "Actualizó";
       const noun = DB_NOUN[db[2]]?.[1] ?? db[2].replaceAll("_", " ");
       const sentence = `${verb} ${count} ${noun} en una sola acción.`;
-      if (input.ok === false) {
-        return `No se pudo: ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;
-      }
+      if (input.ok === false) return failedAuditSentence(sentence, input.error);
       return sentence;
     }
   }
@@ -938,12 +961,20 @@ export function canRevertAudit(
   return true;
 }
 
+function failedAuditSentence(sentence: string, error: string | null | undefined) {
+  const reason = readableAuditError(error);
+  const attempt = sentence.replace(/\.$/, "");
+  const lead = `No se pudo: ${attempt.charAt(0).toLowerCase()}${attempt.slice(1)}`;
+  return reason ? `${lead}. Motivo: ${reason}` : `${lead}.`;
+}
+
 export function describeAuditEvent(
   input: {
     action: string;
     path?: string | null;
     payload: unknown;
     ok?: boolean;
+    error?: string | null;
     resourceName?: string | null;
   },
   lookups: AuditLookups,
@@ -955,6 +986,12 @@ export function describeAuditEvent(
       : describeDb(input.action, payload, lookups) ??
         describeApp(input.action, payload, lookups, input.resourceName ?? null);
   if (!sentence) sentence = "Hizo un cambio.";
-  if (input.ok === false) return `No se pudo: ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;
+  if (input.ok === false && input.action === "hours.merge_projects") {
+    const { from, to } = hoursMergeEnds(payload);
+    const what = `unificar las horas de ${q(from) ?? "un proyecto"} con ${q(to) ?? "otro"}`;
+    const reason = readableAuditError(input.error);
+    return reason ? `No se pudo ${what}. Motivo: ${reason}` : `No se pudo ${what}.`;
+  }
+  if (input.ok === false) return failedAuditSentence(sentence, input.error);
   return sentence;
 }

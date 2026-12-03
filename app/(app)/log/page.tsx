@@ -7,6 +7,7 @@ import {
   collectAuditIds,
   describeVisibleAudit,
   formatLogWhen,
+  readableAuditError,
   type AuditLookups,
 } from "@/lib/audit-format";
 import { AuditDetail } from "./AuditDetail";
@@ -271,6 +272,13 @@ export default async function LogPage({
                         {auditKindLabel(kindOf)}
                       </div>
                       <div>{auditActionTitle(event.action, event.path, event.payload)}</div>
+                      {event.ok === false ? (
+                        <p className="mt-1 text-sm text-ink">
+                          {readableAuditError(event.error)
+                            ? `Falló: ${readableAuditError(event.error)}`
+                            : "Falló, sin detalle del error."}
+                        </p>
+                      ) : null}
                       {event.path && kindOf === "vista" ? <div className="text-muted">{event.path}</div> : null}
                     </td>
                     <td className="px-4 py-3">
@@ -281,12 +289,13 @@ export default async function LogPage({
                             path: event.path,
                             payload: event.payload,
                             ok: event.ok,
+                            error: event.error,
                             resourceName: event.resource_id ? resourceNames[event.resource_id] : null,
                           },
                           lookups,
                           event.group_count,
                         )}
-                        error={event.error}
+                        error={readableAuditError(event.error)}
                         eventIds={ids}
                         canRevert={false}
                         reverted={false}

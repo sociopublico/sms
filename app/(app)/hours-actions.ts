@@ -533,13 +533,21 @@ export async function mergeHoursProjects(input: {
       if (!input.sourceProject.trim() || !input.targetProject.trim()) {
         throw new Error("Falta el proyecto.");
       }
+      const sameProject =
+        "El proyecto elegido ya es el mismo: coincide el nombre o un alias lo lleva al de origen.";
       if (
         input.sourceClient === input.targetClient &&
         input.sourceProject === input.targetProject
       ) {
-        throw new Error("Elegí otro proyecto.");
+        throw new Error(sameProject);
       }
       const supabase = await createClient();
+      const redirects = await loadRedirectMap(supabase);
+      const source = resolveHoursLabel(input.sourceClient, input.sourceProject, redirects);
+      const target = resolveHoursLabel(input.targetClient, input.targetProject, redirects);
+      if (source.client === target.client && source.project === target.project) {
+        throw new Error(sameProject);
+      }
       const [sourceStatus, targetStatus] = await Promise.all([
         supabase
           .from("hours_project_statuses")
@@ -563,7 +571,11 @@ export async function mergeHoursProjects(input: {
         p_target_client: input.targetClient,
         p_target_project: input.targetProject,
       });
-      if (error) throw new Error(describeError(error));
+      if (error) {
+        const message = describeError(error);
+        if (message.startsWith("Elegí otro proyecto")) throw new Error(sameProject);
+        throw new Error(message);
+      }
       const { error: statusError } = await supabase.from("hours_project_statuses").upsert(
         {
           raw_client_label: input.targetClient,

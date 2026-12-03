@@ -33,7 +33,13 @@ export function describeError(error: unknown): string {
       ? record.message.trim()
       : "Error desconocido";
   const parts = [message];
-  if (typeof record.code === "string" && record.code && !message.includes(record.code)) {
+  // P0001 y el resto de SQLSTATE no le dicen nada a quien usa la app.
+  if (
+    typeof record.code === "string" &&
+    record.code &&
+    !/^[0-9A-Z]{5}$/.test(record.code) &&
+    !message.includes(record.code)
+  ) {
     parts.push(`código ${record.code}`);
   }
   if (typeof record.details === "string" && record.details.trim()) parts.push(record.details.trim());
