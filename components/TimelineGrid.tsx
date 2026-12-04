@@ -27,7 +27,8 @@ import { FilterBar } from "@/components/ui/FilterBar";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { projectPath } from "@/lib/project-path";
 
-export type TimelineTask = { id: string; name: string; color: string };
+export type TimelineTask = { id: string; name: string; color: string; roleIds: string[] };
+export type TimelineStaff = { personId: string; name: string; roleId: string };
 export type TimelineRow = {
   id: string;
   name: string;
@@ -40,6 +41,7 @@ export type TimelineRow = {
   projectName: string;
   projectStatus: string;
   pms: string[];
+  staff: TimelineStaff[];
   tasksByWeek: Record<string, TimelineTask[]>;
 };
 
@@ -74,6 +76,7 @@ type StoredFilters = {
 type MoveConflict = { week: string; names: string[] };
 
 type TimelineMode = "week" | "month";
+type TimelineLayer = "tasks" | "people";
 type TimelineCol = {
   id: string;
   weeks: string[];
@@ -150,29 +153,193 @@ function contrastText(color: string) {
   return contrastRatio(ink, bg) >= contrastRatio(white, bg) ? "#202020" : "#ffffff";
 }
 
-function TaskPills({ items }: { items: { task: TimelineTask; count: number }[] }) {
-  if (items.length === 0) return <span className="text-line">·</span>;
-  return items.map(({ task, count }) => {
-    const textColor = contrastText(task.color);
-    return (
-      <span
-        key={task.id}
-        title={count > 1 ? `${task.name} · ${count} semanas` : task.name}
-        className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-xs"
-        style={{ background: task.color, color: textColor }}
-      >
-        <span className="min-w-0 truncate">{task.name}</span>
-        {count > 1 ? (
-          <span
-            className="shrink-0 rounded px-1 font-medium tabular-nums"
-            style={{ background: textColor === "#ffffff" ? "rgba(0,0,0,0.2)" : "rgba(22,34,47,0.12)" }}
-          >
-            +{count - 1}
-          </span>
-        ) : null}
-      </span>
-    );
+const PERSON_COLOR = "#202020";
+const LANE_H = 22;
+
+type Pill = { key: string; label: string; title: string; color: string; badge?: string };
+type Bar = Pill & { start: number; span: number; lane: number };
+type PersonHit = { personId: string; name: string; count: number };
+
+function taskPills(weeks: string[], lists: TimelineTask[][]): Pill[] {
+  return countSpan(weeks, lists)
+    .sort((a, b) => a.task.name.localeCompare(b.task.name, "es"))
+    .map(({ task, count }) => ({
+      key: task.id,
+      label: task.name,
+      title: count > 1 ? `${task.name} · ${count} semanas` : task.name,
+      color: task.color || "#64748b",
+      badge: count > 1 ? `+${count - 1}` : undefined,
+    }));
+}
+
+function personActivity(tasks: TimelineTask[], staff: TimelineStaff[]): PersonHit[] {
+  const acc = new Map<string, { name: string; tasks: Set<string>; roles: Set<string> }>();
+  for (const task of tasks) {
+    const roles = task.roleIds ?? [];
+    if (!roles.length) continue;
+    for (const member of staff) {
+      if (!roles.includes(member.roleId)) continue;
+      const hit = acc.get(member.personId) ?? {
+        name: member.name,
+        tasks: new Set<string>(),
+        roles: new Set<string>(),
+      };
+      hit.tasks.add(task.id);
+      hit.roles.add(member.roleId);
+      acc.set(member.personId, hit);
+    }
+  }
+  return [...acc.entries()].map(([personId, hit]) => ({
+    personId,
+    name: hit.name,
+    count: Math.max(hit.tasks.size, hit.roles.size),
+  }));
+}
+
+function sumPeople(lists: PersonHit[][]) {
+  const acc = new Map<string, PersonHit>();
+  for (const list of lists) {
+    for (const item of list) {
+      const prev = acc.get(item.personId);
+      if (!prev) acc.set(item.personId, { ...item });
+      else prev.count += item.count;
+    }
+  }
+  return [...acc.values()];
+}
+
+function maxPeople(lists: PersonHit[][]) {
+  const acc = new Map<string, PersonHit>();
+  for (const list of lists) {
+    for (const item of list) {
+      const prev = acc.get(item.personId);
+      if (!prev || item.count > prev.count) acc.set(item.personId, { ...item });
+    }
+  }
+  return [...acc.values()];
+}
+
+function peoplePills(items: PersonHit[]): Pill[] {
+  return items
+    .filter((item) => item.count > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, "es") || a.personId.localeCompare(b.personId))
+    .map((item) => {
+      const label = item.count > 1 ? `${item.name} x ${item.count}` : item.name;
+      return { key: item.personId, label, title: label, color: PERSON_COLOR };
+    });
+}
+
+function peopleColumn(
+  weeks: string[],
+  sources: { tasks: (week: string) => TimelineTask[]; staff: TimelineStaff[] }[],
+) {
+  const weekly = weeks.map((week) =>
+    sumPeople(sources.map((source) => personActivity(source.tasks(week), source.staff))),
+  );
+  return peoplePills(weeks.length > 1 ? maxPeople(weekly) : (weekly[0] ?? []));
+}
+
+function barsFromColumns(columns: Pill[][]): Bar[] {
+  const open = new Map<string, { pill: Pill; start: number; end: number }>();
+  const closed: { pill: Pill; start: number; end: number }[] = [];
+  const idOf = (pill: Pill) => `${pill.key}\0${pill.label}\0${pill.color}`;
+  columns.forEach((pills, index) => {
+    const present = new Set<string>();
+    for (const pill of pills) {
+      const id = idOf(pill);
+      present.add(id);
+      const current = open.get(id);
+      if (current && current.end === index - 1) current.end = index;
+      else {
+        if (current) closed.push(current);
+        open.set(id, { pill, start: index, end: index });
+      }
+    }
+    for (const [id, current] of open) {
+      if (!present.has(id)) {
+        closed.push(current);
+        open.delete(id);
+      }
+    }
   });
+  for (const current of open.values()) closed.push(current);
+  const laneEnds: number[] = [];
+  return closed
+    .sort((a, b) => a.start - b.start || b.end - a.end || a.pill.label.localeCompare(b.pill.label, "es"))
+    .map((run) => {
+      let lane = laneEnds.findIndex((end) => end < run.start);
+      if (lane < 0) {
+        lane = laneEnds.length;
+        laneEnds.push(run.end);
+      } else laneEnds[lane] = run.end;
+      return { ...run.pill, start: run.start, span: run.end - run.start + 1, lane };
+    });
+}
+
+function trackMin(bars: Bar[]) {
+  const lanes = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0);
+  return Math.max(40, lanes * LANE_H + 20);
+}
+
+function WeekBars({
+  bars,
+  count,
+  pinFrom,
+  pinCount,
+}: {
+  bars: Bar[];
+  count: number;
+  pinFrom: number;
+  pinCount: number;
+}) {
+  if (!bars.length || count <= 0) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-1">
+      {bars.map((bar) => {
+        const textColor = contrastText(bar.color);
+        const visStart = Math.max(bar.start, pinFrom);
+        const visEnd = Math.min(bar.start + bar.span, pinFrom + pinCount);
+        const vis = visEnd - visStart;
+        return (
+          <span
+            key={`${bar.key}-${bar.start}`}
+            title={bar.title}
+            className="absolute overflow-hidden rounded-md text-xs"
+            style={{
+              left: `calc(${(bar.start * 100) / count}% + 4px)`,
+              width: `calc(${(bar.span * 100) / count}% - 8px)`,
+              top: bar.lane * LANE_H,
+              height: LANE_H - 2,
+              background: bar.color,
+              color: textColor,
+            }}
+          >
+            {vis > 0 ? (
+              <span
+                className="absolute inset-y-0 flex min-w-0 items-center gap-1 overflow-hidden px-1"
+                style={{
+                  left: `${((visStart - bar.start) / bar.span) * 100}%`,
+                  width: `${(vis / bar.span) * 100}%`,
+                }}
+              >
+                <span className="min-w-0 truncate">{bar.label}</span>
+                {bar.span === 1 && bar.badge ? (
+                  <span
+                    className="shrink-0 rounded px-1 font-medium tabular-nums"
+                    style={{
+                      background: textColor === "#ffffff" ? "rgba(0,0,0,0.2)" : "rgba(22,34,47,0.12)",
+                    }}
+                  >
+                    {bar.badge}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 function uniqueSorted(values: string[]) {
@@ -306,6 +473,7 @@ export function TimelineGrid({
   tasks,
   canWrite,
   thisWeek,
+  embedded = false,
 }: {
   weeks: string[];
   windowStart: string;
@@ -313,6 +481,7 @@ export function TimelineGrid({
   tasks: TimelineTask[];
   canWrite: boolean;
   thisWeek: string;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -330,12 +499,16 @@ export function TimelineGrid({
   } | null>(null);
   const [selected, setSelected] = useState<TimelineSelection | null>(null);
   const [moveAsk, setMoveAsk] = useState<{ delta: number; conflicts: MoveConflict[] } | null>(null);
+  const [painting, setPainting] = useState(false);
+  const [dragPx, setDragPx] = useState(0);
+  const [dragCols, setDragCols] = useState(0);
   const [copied, setCopied] = useState<{ ws: string; week: string } | null>(null);
   const [overrides, setOverrides] = useState<Record<string, TimelineTask[]>>({});
-  const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => (embedded ? new Set() : loadCollapsed()));
   const [range, setRange] = useState(weeks);
   const [cursor, setCursor] = useState(windowStart);
   const [mode, setMode] = useState<TimelineMode>(searchParams.get("view") === "month" ? "month" : "week");
+  const [layer, setLayer] = useState<TimelineLayer>(searchParams.get("layer") === "people" ? "people" : "tasks");
   const [shown, setShown] = useState<TimelineMode>(mode);
   const [monthCursor, setMonthCursor] = useState(windowStart.slice(0, 7));
   const [modeFx, setModeFx] = useState<"idle" | "out" | "in">("idle");
@@ -385,7 +558,11 @@ export function TimelineGrid({
   const visibleCountRef = useRef(TIMELINE_VISIBLE_WEEKS);
   const modeTimer = useRef<number | null>(null);
   const filtersReady = useRef(false);
-  const requestMoveRef = useRef<(delta: -1 | 1) => void>(() => undefined);
+  const requestMoveRef = useRef<(delta: number) => void>(() => undefined);
+  const layerRef = useRef(layer);
+  const paintRef = useRef<{ ws: string; anchor: string; dragged: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const moveDragRef = useRef<{ x: number; width: number; delta: number } | null>(null);
 
   const sortKey = searchParams.get("sort");
   const sortDir = (searchParams.get("dir") === "desc" ? "desc" : "asc") as SortDir;
@@ -397,6 +574,7 @@ export function TimelineGrid({
   const nameFilter = paramsList(searchParams, "ws");
 
   useEffect(() => {
+    if (embedded) return;
     if (!filtersReady.current) {
       filtersReady.current = true;
       const urlHas = FILTER_KEYS.some((key) => searchParams.has(key));
@@ -425,7 +603,7 @@ export function TimelineGrid({
       dir: searchParams.get("dir") === "desc" ? "desc" : searchParams.get("sort") ? "asc" : null,
     };
     localStorage.setItem(FILTERS_KEY, JSON.stringify(stored));
-  }, [pathname, router, searchParams]);
+  }, [embedded, pathname, router, searchParams]);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -618,6 +796,17 @@ export function TimelineGrid({
     if (pick) applyCursor(pick);
   }
 
+  function switchLayer(next: TimelineLayer) {
+    if (next === layerRef.current) return;
+    layerRef.current = next;
+    setLayer(next);
+    hideTip();
+    replaceUrl((params) => {
+      if (next === "people") params.set("layer", "people");
+      else params.delete("layer");
+    });
+  }
+
   function switchMode(next: TimelineMode) {
     if (next === mode && fxRef.current === "idle") return;
     if (modeTimer.current) window.clearTimeout(modeTimer.current);
@@ -661,13 +850,13 @@ export function TimelineGrid({
       const next = new Set(prev);
       if (next.has(projectId)) next.delete(projectId);
       else next.add(projectId);
-      sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      if (!embedded) sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
       return next;
     });
   }
 
   function persistCollapsed(next: Set<string>) {
-    sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+    if (!embedded) sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
     setCollapsed(next);
   }
 
@@ -690,16 +879,18 @@ export function TimelineGrid({
   );
 
   const viewRows = useMemo(() => {
-    const filtered = rows.filter((row) => {
-      if (statusFilter && !statusFilter.includes(row.projectStatus)) return false;
-      if (nameFilter && !nameFilter.includes(projectAlphaLabel(row))) return false;
-      if (clientFilter && !clientFilter.includes(row.clientName || EMPTY)) return false;
-      if (pmFilter) {
-        const names = row.pms.length ? row.pms : [EMPTY];
-        if (!names.some((name) => pmFilter.includes(name))) return false;
-      }
-      return true;
-    });
+    const filtered = embedded
+      ? rows
+      : rows.filter((row) => {
+          if (statusFilter && !statusFilter.includes(row.projectStatus)) return false;
+          if (nameFilter && !nameFilter.includes(projectAlphaLabel(row))) return false;
+          if (clientFilter && !clientFilter.includes(row.clientName || EMPTY)) return false;
+          if (pmFilter) {
+            const names = row.pms.length ? row.pms : [EMPTY];
+            if (!names.some((name) => pmFilter.includes(name))) return false;
+          }
+          return true;
+        });
     const copy = [...filtered];
     const dir = (sortKey ? sortDir : "asc") === "desc" ? -1 : 1;
     const byProject = (a: TimelineRow, b: TimelineRow) =>
@@ -717,7 +908,7 @@ export function TimelineGrid({
       return dir * byProject(a, b);
     });
     return copy;
-  }, [rows, statusFilter, nameFilter, clientFilter, pmFilter, effectiveSort, sortKey, sortDir]);
+  }, [embedded, rows, statusFilter, nameFilter, clientFilter, pmFilter, effectiveSort, sortKey, sortDir]);
 
   const groups = useMemo(() => {
     const byProject = new Map<string, ProjectGroup>();
@@ -780,6 +971,7 @@ export function TimelineGrid({
     monthCursorRef.current = monthCursor;
     fxRef.current = modeFx;
     visibleCountRef.current = visibleCount;
+    layerRef.current = layer;
     if (shown === "month" && columns.length > 0 && !columns.some((col) => col.id === monthCursor)) {
       const next = columns.find((col) => col.id >= monthCursor)?.id ?? columns[columns.length - 1].id;
       monthCursorRef.current = next;
@@ -798,6 +990,8 @@ export function TimelineGrid({
     params.set("start", cursorRef.current);
     if (viewRef.current === "month") params.set("view", "month");
     else params.delete("view");
+    if (layerRef.current === "people") params.set("layer", "people");
+    else params.delete("layer");
     mutate(params);
     const q = params.toString();
     return q ? `${pathname}?${q}` : pathname;
@@ -841,20 +1035,6 @@ export function TimelineGrid({
 
   function lookupTasks(wsId: string, week: string) {
     return overrides[cellKey(wsId, week)] ?? weekMap[wsId]?.[week] ?? [];
-  }
-
-  function spanTasks(wsId: string, span: string[]) {
-    return countSpan(
-      span,
-      span.map((week) => lookupTasks(wsId, week)),
-    );
-  }
-
-  function groupSpanTasks(group: ProjectGroup, span: string[]) {
-    return countSpan(
-      span,
-      span.map((week) => unionTasks(group.workstreams.map((row) => lookupTasks(row.id, week)))),
-    );
   }
 
   function cellTasks(wsId: string, week: string) {
@@ -1010,10 +1190,23 @@ export function TimelineGrid({
     setEditorPos(null);
     const visible = new Set(weeksRef.current);
     const moved = weeksBetween(next.anchor, next.focus, rangeRef.current);
-    if (moved.some((week) => !visible.has(week))) beginSlide(delta > 0 ? 1 : -1);
+    if (moved.some((week) => !visible.has(week))) {
+      if (Math.abs(delta) <= 1) beginSlide(delta > 0 ? 1 : -1);
+      else {
+        const list = columnIds(rangeRef.current, "week");
+        const count = visibleCountRef.current;
+        const edge = delta > 0 ? moved[moved.length - 1] : moved[0];
+        const index = list.indexOf(edge);
+        if (index >= 0) {
+          const start = delta > 0 ? Math.max(0, index - count + 1) : index;
+          const id = list[start];
+          if (id) applyColumn(id);
+        }
+      }
+    }
   }
 
-  function requestMove(delta: -1 | 1) {
+  function requestMove(delta: number) {
     if (!canWrite) return;
     const plan = planMove(delta);
     if (!plan) return;
@@ -1022,6 +1215,83 @@ export function TimelineGrid({
       return;
     }
     applyMove(delta);
+  }
+
+  function beginPaint(event: React.PointerEvent<HTMLButtonElement>, ws: string, week: string) {
+    if (event.button !== 0 || shown !== "week" || event.shiftKey) return;
+    paintRef.current = { ws, anchor: week, dragged: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function movePaint(event: React.PointerEvent<HTMLButtonElement>) {
+    const paint = paintRef.current;
+    if (!paint) return;
+    const node = document.elementFromPoint(event.clientX, event.clientY);
+    const cell = node instanceof Element ? node.closest("[data-tl-cell]") : null;
+    const raw = cell?.getAttribute("data-tl-cell");
+    if (!raw) return;
+    const split = raw.indexOf("::");
+    if (split < 0) return;
+    const ws = raw.slice(0, split);
+    const week = raw.slice(split + 2);
+    if (ws !== paint.ws) return;
+    if (!paint.dragged && week === paint.anchor) return;
+    if (!paint.dragged) {
+      paint.dragged = true;
+      setPainting(true);
+      hideTip();
+      setOpen(null);
+      setEditorPos(null);
+    }
+    const next = { ws: paint.ws, anchor: paint.anchor, focus: week };
+    if (selectedRef.current?.ws === next.ws && selectedRef.current.anchor === next.anchor && selectedRef.current.focus === next.focus) {
+      return;
+    }
+    selectedRef.current = next;
+    setSelected(next);
+  }
+
+  function endPaint() {
+    if (paintRef.current?.dragged) {
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+    }
+    paintRef.current = null;
+    setPainting(false);
+  }
+
+  function beginMoveDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    event.preventDefault();
+    const wrap = event.currentTarget.parentElement?.querySelector("[data-tl-wrap]");
+    const width = wrap instanceof HTMLElement ? wrap.getBoundingClientRect().width : 72;
+    moveDragRef.current = { x: event.clientX, width: width || 72, delta: 0 };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragPx(0);
+    setDragCols(0);
+  }
+
+  function moveMoveDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    const drag = moveDragRef.current;
+    if (!drag) return;
+    const px = event.clientX - drag.x;
+    const cols = Math.round(px / drag.width);
+    setDragPx(px);
+    if (cols !== drag.delta) {
+      drag.delta = cols;
+      setDragCols(cols);
+    }
+  }
+
+  function endMoveDrag() {
+    const drag = moveDragRef.current;
+    moveDragRef.current = null;
+    const delta = drag?.delta ?? 0;
+    setDragPx(0);
+    setDragCols(0);
+    if (delta) requestMove(delta);
   }
 
   function hideTip() {
@@ -1171,9 +1441,46 @@ export function TimelineGrid({
 
   const tipRow = tip ? viewRows.find((row) => row.id === tip.rowId) : null;
   const tipCol = tip ? columns.find((col) => col.id === tip.week) : null;
-  const tipItems = tipRow && tipCol ? spanTasks(tipRow.id, tipCol.weeks) : [];
+  const tipPeople =
+    tipRow && tipCol
+      ? peopleColumn(tipCol.weeks, [
+          { tasks: (week) => lookupTasks(tipRow.id, week), staff: tipRow.staff ?? [] },
+        ])
+      : [];
+  const tipHasTasks = Boolean(
+    tipRow && tipCol && tipCol.weeks.some((week) => lookupTasks(tipRow.id, week).length > 0),
+  );
   const openTasks = open ? lookupTasks(open.ws, open.week) : [];
   const selectedWeeks = selected ? weeksBetween(selected.anchor, selected.focus, range) : [];
+  const pinFrom = offsetCols - slide;
+  const previewIds =
+    dragCols !== 0 && selected ? new Set(selectedWeeks.map((week) => shiftWeek(week, dragCols))) : null;
+  const selectedIds = new Set(selectedWeeks);
+
+  function sourcePills(
+    sources: { tasks: (week: string) => TimelineTask[]; staff: TimelineStaff[] }[],
+    weeks: string[],
+  ) {
+    if (layer === "people") return peopleColumn(weeks, sources);
+    return taskPills(
+      weeks,
+      weeks.map((week) => unionTasks(sources.map((source) => source.tasks(week)))),
+    );
+  }
+
+  function trackBars(sources: { tasks: (week: string) => TimelineTask[]; staff: TimelineStaff[] }[]) {
+    return barsFromColumns(trackCols.map((col) => sourcePills(sources, col.weeks)));
+  }
+
+  function spanOf(ids: Set<string> | null, onlyVisible = false) {
+    if (!ids) return null;
+    const visible = new Set(visibleCols.map((col) => col.id));
+    const indexes = trackCols
+      .map((col, index) => (ids.has(col.id) && (!onlyVisible || visible.has(col.id)) ? index : -1))
+      .filter((index) => index >= 0);
+    if (!indexes.length) return null;
+    return { start: indexes[0], span: indexes[indexes.length - 1] - indexes[0] + 1 };
+  }
 
   const vars = compact
     ? {
@@ -1210,6 +1517,7 @@ export function TimelineGrid({
   return (
     <div ref={rootRef} className="w-full" style={vars as CSSProperties}>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {embedded ? null : (
         <FilterBar
           fields={[
             { key: "cl", label: "Cliente", options: clientOptions },
@@ -1239,6 +1547,7 @@ export function TimelineGrid({
           values={{ ws: nameFilter, cl: clientFilter, pm: pmFilter }}
           onChange={setFilter}
         />
+        )}
         <span className="text-muted">Proyectos</span>
         <button
           type="button"
@@ -1259,18 +1568,30 @@ export function TimelineGrid({
         >
           Cerrar todos
         </button>
-        {canWrite && shown === "week" && selectedWeeks.length > 1 ? (
-          <span className="inline-flex items-center gap-2">
-            <button type="button" className="text-cyan hover:underline" onClick={() => requestMove(-1)}>
-              ← Atrás
-            </button>
-            <span className="text-muted">{selectedWeeks.length} semanas</span>
-            <button type="button" className="text-cyan hover:underline" onClick={() => requestMove(1)}>
-              Adelante →
-            </button>
-          </span>
-        ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Contenido del timeline" className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
+            <span
+              aria-hidden
+              className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] rounded-full bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
+              style={{ transform: layer === "people" ? "translateX(100%)" : "translateX(0)" }}
+            />
+            <button
+              type="button"
+              aria-pressed={layer === "tasks"}
+              onClick={() => switchLayer("tasks")}
+              className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${layer === "tasks" ? "text-white" : "text-muted hover:text-navy"}`}
+            >
+              Tareas
+            </button>
+            <button
+              type="button"
+              aria-pressed={layer === "people"}
+              onClick={() => switchLayer("people")}
+              className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${layer === "people" ? "text-white" : "text-muted hover:text-navy"}`}
+            >
+              Personas
+            </button>
+          </div>
           <div role="group" aria-label="Vista del timeline" className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
           <span
             aria-hidden
@@ -1301,7 +1622,7 @@ export function TimelineGrid({
         <thead>
           <tr>
             <th
-              className="sticky left-0 top-0 z-50 border-b border-line bg-paper px-1 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky left-0 top-16 z-50 border-b border-line bg-paper px-1 py-2.5 shadow-[1px_0_0_0_var(--line)]"
               style={sticky.status}
             >
               <TimelineColumnHeader
@@ -1313,7 +1634,7 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-0 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
               style={sticky.client}
             >
               <TimelineColumnHeader
@@ -1324,7 +1645,7 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-0 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
               style={sticky.name}
             >
               <TimelineColumnHeader
@@ -1335,7 +1656,7 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-0 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
               style={sticky.pm}
             >
               <TimelineColumnHeader
@@ -1345,7 +1666,7 @@ export function TimelineGrid({
                 onSort={setSort}
               />
             </th>
-            <th className="sticky top-0 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
               <span className="invisible">
                 <AngleIcon direction="left" />
               </span>
@@ -1353,7 +1674,7 @@ export function TimelineGrid({
                 <AngleIcon direction="left" />
               </button>
             </th>
-            <th className="sticky top-0 z-40 border-b border-line bg-paper p-0">
+            <th className="sticky top-16 z-40 border-b border-line bg-paper p-0">
               <div className="invisible flex flex-col items-center px-1 py-2.5 font-medium" aria-hidden>
                 00/00
                 <div className="text-xs font-normal">hoy</div>
@@ -1380,7 +1701,7 @@ export function TimelineGrid({
                 </div>
               </div>
             </th>
-            <th className="sticky top-0 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
               <span className="invisible">
                 <AngleIcon direction="right" />
               </span>
@@ -1394,13 +1715,19 @@ export function TimelineGrid({
           {groups.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-4 py-8 text-muted">
-                No hay workstreams con esos filtros.
+                {embedded ? "Este proyecto no tiene workstreams en el timeline." : "No hay workstreams con esos filtros."}
               </td>
             </tr>
           ) : (
             groups.flatMap((group) => {
               const solo = group.workstreams.length === 1;
               const openGroup = solo || !collapsed.has(group.projectId);
+              const groupSources = group.workstreams.map((row) => ({
+                tasks: (week: string) => lookupTasks(row.id, week),
+                staff: row.staff ?? [],
+              }));
+              const groupBars = openGroup ? [] : trackBars(groupSources);
+              const groupHeight = trackMin(groupBars);
               const header = solo ? null : (
                 <tr key={`p-${group.projectId}`} className="border-t border-line bg-paper">
                   <td
@@ -1459,25 +1786,22 @@ export function TimelineGrid({
                     <div className="h-full overflow-hidden">
                       <div className={`h-full ${fxClass}`}>
                         <div className={trackClass} style={trackStyle}>
-                          {trackCols.map((col) => {
-                            const summary = openGroup ? [] : groupSpanTasks(group, col.weeks);
+                          {trackCols.map((col, index) => {
+                            const covered = groupBars.some((bar) => index >= bar.start && index < bar.start + bar.span);
                             const colHot = open?.week === col.id;
                             return (
                               <div
                                 key={col.id}
-                                className={`flex h-full min-w-0 shrink-0 flex-col px-0.5 py-1 ${weekBg(false, colHot, col.current)}`}
-                                style={{ width: colWidth }}
+                                className={`flex h-full min-w-0 shrink-0 flex-col justify-center px-0.5 py-1 ${weekBg(false, colHot, col.current)}`}
+                                style={{ width: colWidth, minHeight: openGroup ? undefined : groupHeight }}
                               >
-                                {openGroup ? (
-                                  <div className="min-h-8" />
-                                ) : (
-                                  <div className="flex min-h-10 min-w-0 flex-1 flex-col gap-0.5 px-1 py-1">
-                                    <TaskPills items={summary} />
-                                  </div>
-                                )}
+                                {openGroup ? <div className="min-h-8" /> : covered ? null : <span className="px-1 text-line">·</span>}
                               </div>
                             );
                           })}
+                          {openGroup ? null : (
+                            <WeekBars bars={groupBars} count={trackCols.length} pinFrom={pinFrom} pinCount={visibleCount} />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1490,6 +1814,16 @@ export function TimelineGrid({
                   const nested = !solo;
                   const rowHot = open?.ws === row.id;
                   const tone = rowBg(nested, rowHot);
+                  const rowBars = trackBars([
+                    { tasks: (week: string) => lookupTasks(row.id, week), staff: row.staff ?? [] },
+                  ]);
+                  const rowHeight = trackMin(rowBars);
+                  const selection = selected?.ws === row.id ? spanOf(selectedIds) : null;
+                  const handleBox = selected?.ws === row.id ? spanOf(selectedIds, true) : null;
+                  const preview = selected?.ws === row.id ? spanOf(previewIds) : null;
+                  const showHandle = Boolean(
+                    canWrite && shown === "week" && !painting && selected?.ws === row.id && selectedWeeks.length > 1 && handleBox,
+                  );
                   return (
                   <tr key={row.id} className={`border-t border-line ${tone}`}>
                     <td
@@ -1558,22 +1892,32 @@ export function TimelineGrid({
                       <div className="h-full overflow-hidden">
                         <div className={`h-full ${fxClass}`}>
                           <div className={trackClass} style={trackStyle}>
-                            {trackCols.map((col) => {
-                              const cellList = spanTasks(row.id, col.weeks);
+                            {trackCols.map((col, index) => {
+                              const covered = rowBars.some((bar) => index >= bar.start && index < bar.start + bar.span);
                               const isOpen = shown === "week" && open?.ws === row.id && open.week === col.id;
                               const chosen = selected?.ws === row.id && selectedWeeks.includes(col.id);
+                              const inPreview = selected?.ws === row.id && previewIds?.has(col.id);
                               return (
                                 <div
                                   key={col.id}
+                                  data-tl-wrap
                                   className={`flex h-full min-w-0 shrink-0 flex-col px-0.5 py-1 ${weekBg(nested, rowHot || open?.week === col.id, col.current)}`}
-                                  style={{ width: colWidth }}
+                                  style={{ width: colWidth, minHeight: rowHeight }}
                                 >
                                   <button
                                     type="button"
                                     data-tl-cell={`${row.id}::${col.id}`}
                                     onMouseEnter={(event) => scheduleTip(row.id, col.id, event.currentTarget)}
                                     onMouseLeave={hideTip}
+                                    onPointerDown={(event) => beginPaint(event, row.id, col.id)}
+                                    onPointerMove={movePaint}
+                                    onPointerUp={endPaint}
+                                    onPointerCancel={endPaint}
                                     onClick={(event) => {
+                                      if (suppressClick.current) {
+                                        suppressClick.current = false;
+                                        return;
+                                      }
                                       hideTip();
                                       if (event.shiftKey && selectedRef.current?.ws === row.id && shown === "week") {
                                         const next = { ...selectedRef.current, focus: col.id };
@@ -1612,21 +1956,62 @@ export function TimelineGrid({
                                       }
                                       setOpen({ ws: row.id, week: col.id });
                                     }}
-                                    className={`flex h-full min-h-10 w-full min-w-0 flex-1 flex-col gap-0.5 rounded-lg border px-1 py-1 pb-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan ${
+                                    className={`flex h-full min-h-10 w-full min-w-0 flex-1 select-none flex-col gap-0.5 rounded-lg border px-1 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan ${
                                       isOpen || chosen
                                         ? copied?.ws === row.id && copied.week === col.id && !isOpen && selectedWeeks.length === 1
                                           ? "border-dashed border-cyan"
                                           : "border-cyan"
-                                        : copied?.ws === row.id && copied.week === col.id
-                                          ? "border-dashed border-cyan/60"
-                                          : "border-transparent hover:border-line"
+                                        : inPreview
+                                          ? "border-dashed border-cyan"
+                                          : copied?.ws === row.id && copied.week === col.id
+                                            ? "border-dashed border-cyan/60"
+                                            : "border-transparent hover:border-line"
                                     }`}
                                   >
-                                    <TaskPills items={cellList} />
+                                    {covered ? null : <span className="text-line">·</span>}
                                   </button>
                                 </div>
                               );
                             })}
+                            <WeekBars bars={rowBars} count={trackCols.length} pinFrom={pinFrom} pinCount={visibleCount} />
+                            {selection && shown === "week" && selectedWeeks.length > 1 ? (
+                              <div
+                                className="pointer-events-none absolute bottom-1 top-1 z-20 rounded-lg ring-2 ring-cyan"
+                                style={{
+                                  left: `calc(${(selection.start * 100) / trackCols.length}% + 2px)`,
+                                  width: `calc(${(selection.span * 100) / trackCols.length}% - 4px)`,
+                                }}
+                              />
+                            ) : null}
+                            {preview && shown === "week" && dragCols !== 0 ? (
+                              <div
+                                className="pointer-events-none absolute bottom-1 top-1 z-20 rounded-lg border-2 border-dashed border-cyan"
+                                style={{
+                                  left: `calc(${(preview.start * 100) / trackCols.length}% + 2px)`,
+                                  width: `calc(${(preview.span * 100) / trackCols.length}% - 4px)`,
+                                }}
+                              />
+                            ) : null}
+                            {showHandle && handleBox ? (
+                              <button
+                                type="button"
+                                data-tl-handle
+                                aria-label="Mover las semanas seleccionadas"
+                                title="Arrastrá para mover"
+                                className="absolute z-30 flex h-5 w-5 cursor-ew-resize items-center justify-center"
+                                style={{
+                                  left: `calc(${((handleBox.start + handleBox.span) * 100) / trackCols.length}% - 18px)`,
+                                  bottom: 2,
+                                  transform: dragPx ? `translateX(${dragPx}px)` : undefined,
+                                }}
+                                onPointerDown={beginMoveDrag}
+                                onPointerMove={moveMoveDrag}
+                                onPointerUp={endMoveDrag}
+                                onPointerCancel={endMoveDrag}
+                              >
+                                <span className="h-2.5 w-2.5 rounded-full border-2 border-paper bg-cyan shadow" />
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                       </div>
@@ -1658,22 +2043,22 @@ export function TimelineGrid({
               }}
             >
               <div className="font-medium">{tipRow.name}</div>
-              {tipItems.length ? (
+              {tipPeople.length ? (
                 <ul className="mt-1 space-y-0.5">
-                  {tipItems.map(({ task, count }) => (
-                    <li key={task.id} className="flex items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: task.color }} />
-                      <span className="min-w-0">{task.name}</span>
-                      {shown === "month" ? (
-                        <span className="shrink-0 text-muted">
-                          {count} {count === 1 ? "semana" : "semanas"}
-                        </span>
-                      ) : null}
-                    </li>
+                  {tipPeople.map((person) => (
+                    <li key={person.key}>{person.label}</li>
                   ))}
                 </ul>
               ) : (
-                <div className="mt-1 text-muted">{shown === "month" ? "Sin etapas este mes" : "Sin etapas esta semana"}</div>
+                <div className="mt-1 text-muted">
+                  {tipHasTasks
+                    ? shown === "month"
+                      ? "Nadie asignado este mes"
+                      : "Nadie asignado esta semana"
+                    : shown === "month"
+                      ? "Sin etapas este mes"
+                      : "Sin etapas esta semana"}
+                </div>
               )}
               {shown === "month" && canWrite ? (
                 <div className="mt-2 text-muted">Para editar, pasá a la vista por semana.</div>

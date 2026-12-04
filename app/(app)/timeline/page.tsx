@@ -9,7 +9,8 @@ import {
   toISODate,
   weekRange,
 } from "@/lib/dates";
-import { TimelineGrid, type TimelineRow, type TimelineTask } from "@/components/TimelineGrid";
+import { TimelineGrid, type TimelineRow, type TimelineStaff, type TimelineTask } from "@/components/TimelineGrid";
+import { readWeekTask } from "@/lib/timeline-weeks";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export default async function TimelinePage({
@@ -29,25 +30,22 @@ export default async function TimelinePage({
     supabase
       .from("workstreams")
       .select(
-        "id, name, status, start_on, end_on, projects(id, code, name, status, kind, clients(name)), assignments(roles(name), people(display_name, hidden))",
+        "id, name, status, start_on, end_on, projects(id, code, name, status, kind, clients(name)), assignments(role_id, roles(name), people(id, display_name, hidden))",
       )
       .in("status", ["en_curso", "pausado", "mantenimiento", "finalizado"])
       .order("name"),
-    supabase.from("tasks").select("id, name, color").is("deleted_at", null).order("name"),
+    supabase.from("tasks").select("id, name, color, task_roles(role_id)").is("deleted_at", null).order("name"),
     supabase
       .from("timeline_weeks")
-      .select("id, workstream_id, week_start, timeline_week_tasks(task_id, tasks(id, name, color))")
+      .select("id, workstream_id, week_start, timeline_week_tasks(task_id, tasks(id, name, color, task_roles(role_id)))")
       .in("week_start", weeks),
   ]);
 
   const tasksByWs: Record<string, Record<string, TimelineTask[]>> = {};
   for (const row of weekRows ?? []) {
     const list = (row.timeline_week_tasks ?? [])
-      .map((twt) => {
-        const t = twt.tasks as TimelineTask | TimelineTask[] | null;
-        return Array.isArray(t) ? t[0] : t;
-      })
-      .filter(Boolean) as TimelineTask[];
+      .map((twt) => readWeekTask(twt.tasks))
+      .filter((task): task is TimelineTask => Boolean(task));
     tasksByWs[row.workstream_id] ??= {};
     tasksByWs[row.workstream_id][row.week_start] = list;
   }
@@ -74,22 +72,26 @@ export default async function TimelinePage({
     const proj = Array.isArray(project) ? project[0] : project;
     const clientRel = proj?.clients;
     const clientName = Array.isArray(clientRel) ? clientRel[0]?.name : clientRel?.name;
-    const pms = (ws.assignments ?? [])
-      .filter((a) => {
-        const role = a.roles as { name: string } | { name: string }[] | null;
-        const name = Array.isArray(role) ? role[0]?.name : role?.name;
-        const person = a.people as
-          | { display_name: string; hidden?: boolean }
-          | { display_name: string; hidden?: boolean }[]
-          | null;
-        const personRow = Array.isArray(person) ? person[0] : person;
-        return name === "PM" && !personRow?.hidden;
-      })
-      .map((a) => {
-        const person = a.people as { display_name: string } | { display_name: string }[] | null;
-        return Array.isArray(person) ? person[0]?.display_name : person?.display_name;
-      })
-      .filter(Boolean) as string[];
+    const pms: string[] = [];
+    const staff: TimelineStaff[] = [];
+    for (const assignment of ws.assignments ?? []) {
+      const role = assignment.roles as { name: string } | { name: string }[] | null;
+      const roleName = Array.isArray(role) ? role[0]?.name : role?.name;
+      const person = assignment.people as
+        | { id?: string; display_name?: string; hidden?: boolean }
+        | { id?: string; display_name?: string; hidden?: boolean }[]
+        | null;
+      const personRow = Array.isArray(person) ? person[0] : person;
+      if (!personRow?.display_name || personRow.hidden) continue;
+      if (roleName === "PM") pms.push(personRow.display_name);
+      if (personRow.id && assignment.role_id) {
+        staff.push({
+          personId: personRow.id,
+          name: personRow.display_name,
+          roleId: assignment.role_id,
+        });
+      }
+    }
     return {
       id: ws.id,
       name: ws.name,
@@ -102,6 +104,7 @@ export default async function TimelinePage({
       projectName: proj?.name?.trim() || "",
       projectStatus: proj?.status ?? ws.status,
       pms,
+      staff,
       tasksByWeek: tasksByWs[ws.id] ?? {},
     };
   });
@@ -114,7 +117,12 @@ export default async function TimelinePage({
           weeks={weeks}
           windowStart={windowStart}
           rows={rows}
-          tasks={(tasks ?? []) as TimelineTask[]}
+          tasks={(tasks ?? []).map((task) => ({
+            id: task.id,
+            name: task.name,
+            color: task.color,
+            roleIds: (task.task_roles ?? []).map((role) => role.role_id).filter(Boolean),
+          }))}
           canWrite={session.canEditProjects}
           thisWeek={thisWeek}
         />
