@@ -2,38 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const groups = [
-  {
-    label: "Guías",
-    items: [
-      { href: "/ayuda", label: "Cómo funciona" },
-      { href: "/ayuda/proyecto-nuevo", label: "Proyecto nuevo" },
-      { href: "/ayuda/horas-proyecto-nuevo", label: "Horas de un proyecto nuevo" },
-      { href: "/ayuda/sync-csv", label: "Sync de un CSV" },
-      { href: "/reportar-horas", label: "Reportar horas en Toggl" },
-    ],
-  },
-  {
-    label: "Para cada quien",
-    items: [
-      { href: "/ayuda/ale", label: "Para Ale" },
-      { href: "/ayuda/kike", label: "Para Kike" },
-      { href: "/ayuda/pms", label: "Para las PMs" },
-    ],
-  },
-];
+import { useI18n } from "@/lib/i18n/provider";
 
 function itemActive(pathname: string, href: string) {
-  if (href === "/ayuda") return pathname === "/ayuda";
+  if (href === "/help") return pathname === "/help";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function HelpNav() {
   const pathname = usePathname();
+  const { t } = useI18n();
+  const groups = [
+    {
+      label: t.helpChrome.guides,
+      items: [
+        { href: "/help", label: t.helpChrome.how },
+        { href: "/help/new-project", label: t.helpChrome.newProject },
+        { href: "/help/new-project-hours", label: t.helpChrome.newHours },
+        { href: "/help/csv-sync", label: t.helpChrome.csv },
+        { href: "/report-hours", label: t.helpChrome.toggl },
+      ],
+    },
+    {
+      label: t.helpChrome.forWhom,
+      items: [
+        { href: "/help/ale", label: t.helpChrome.ale },
+        { href: "/help/kike", label: t.helpChrome.kike },
+        { href: "/help/pms", label: t.helpChrome.pms },
+      ],
+    },
+  ];
 
   return (
-    <nav aria-label="Ayuda" className="lg:sticky lg:top-24 lg:w-56 lg:shrink-0">
+    <nav aria-label={t.helpChrome.aria} className="lg:sticky lg:top-24 lg:w-56 lg:shrink-0">
       <div className="space-y-5">
         {groups.map((group) => (
           <div key={group.label}>

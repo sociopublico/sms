@@ -1,4 +1,5 @@
 import { normalizeAlias, parseCsv, parseDurationToHours } from "@/lib/hours-sheet";
+import { err } from "@/lib/i18n";
 
 export type TogglMonthlyAggregate = {
   rawClientLabel: string;
@@ -43,13 +44,13 @@ function monthStartFromDateValue(value: string, fallbackMonth: string | null): s
 }
 
 /** Agrega filas Detailed de Toggl (project + duration + fecha) a horas mensuales. */
-export function parseTogglDetailedToMonthly(
+export async function parseTogglDetailedToMonthly(
   csvText: string,
   fallbackMonth: string | null,
-): TogglParseResult {
+): Promise<TogglParseResult> {
   const rows = parseCsv(csvText.replace(/^\uFEFF/, ""));
   if (rows.length < 2) {
-    return { aggregates: [], rowCount: 0, skippedRows: 0, warning: "CSV vacío" };
+    return { aggregates: [], rowCount: 0, skippedRows: 0, warning: await err("csvEmpty") };
   }
 
   const headers = rows[0].map((h) => h.trim());
@@ -70,7 +71,7 @@ export function parseTogglDetailedToMonthly(
       aggregates: [],
       rowCount: 0,
       skippedRows: rows.length - 1,
-      warning: "No es un Detailed usable (faltan columnas project/duration).",
+      warning: await err("csvNotDetailed"),
     };
   }
 
@@ -122,23 +123,10 @@ export function formatHoursClock(hours: number): string {
   return `${sign}${h}:${String(m).padStart(2, "0")}`;
 }
 
-export function monthLabelEs(monthStart: string): string {
+export function monthLabelEs(monthStart: string, labels?: readonly string[]): string {
   const [y, m] = monthStart.split("-").map(Number);
-  const labels = [
-    "ene",
-    "feb",
-    "mar",
-    "abr",
-    "may",
-    "jun",
-    "jul",
-    "ago",
-    "sept",
-    "oct",
-    "nov",
-    "dic",
-  ];
-  return `${labels[(m ?? 1) - 1]} ${y}`;
+  const months = labels ?? ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
+  return `${months[(m ?? 1) - 1]} ${y}`;
 }
 
 export function projectAliasKey(rawClientLabel: string, rawProjectLabel: string) {

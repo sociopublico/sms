@@ -4,6 +4,7 @@ import { ProjectList } from "@/components/ProjectList";
 import { Button } from "@/components/ui/Button";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { fichaIncomplete } from "@/lib/ficha-completeness";
+import { getI18n } from "@/lib/i18n";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 function listParam(value: string | undefined) {
@@ -25,6 +26,7 @@ export default async function ProjectsPage({
   searchParams: Promise<ProjectFilters>;
 }) {
   const session = await requireSession();
+  const { t } = await getI18n();
   const { status, client, ficha, horas } = await searchParams;
   const statusList = listParam(status);
   const clientList = listParam(client);
@@ -95,18 +97,18 @@ export default async function ProjectsPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Proyectos"
-        description="Contrato (ID) con cero o más workstreams."
+        title={t.projects.title}
+        description={t.projects.description}
         actions={
           session.canCreateProjects ? (
-            <Button href="/proyectos/nuevo" variant="primary">
-              Nuevo proyecto
+            <Button href="/projects/new" variant="primary">
+              {t.projects.new}
             </Button>
           ) : null
         }
       />
       <UrlFilterBar
-        basePath="/proyectos"
+        basePath="/projects"
         values={{
           status: statusList,
           client: clientList,
@@ -116,35 +118,35 @@ export default async function ProjectsPage({
         fields={[
           {
             key: "status",
-            label: "Estado",
+            label: t.projects.status,
             options: [
-              { value: "en_curso", label: "En curso" },
-              { value: "pausado", label: "Pausado" },
-              { value: "mantenimiento", label: "Mantenimiento" },
-              { value: "finalizado", label: "Finalizado" },
+              { value: "en_curso", label: t.status.en_curso },
+              { value: "pausado", label: t.status.pausado },
+              { value: "mantenimiento", label: t.status.mantenimiento },
+              { value: "finalizado", label: t.status.finalizado },
             ],
           },
           {
             key: "client",
-            label: "Cliente",
+            label: t.projects.client,
             options: (clients ?? []).map((item) => ({ value: item.id, label: item.name })),
           },
           {
             key: "ficha",
-            label: "Ficha",
+            label: t.projects.record,
             type: "single",
             options: [
-              { value: "completa", label: "Completa" },
-              { value: "incompleta", label: "Incompleta" },
+              { value: "completa", label: t.projects.recordComplete },
+              { value: "incompleta", label: t.projects.recordIncomplete },
             ],
           },
           {
             key: "horas",
-            label: "Vínculo de horas",
+            label: t.projects.hoursLink,
             type: "single",
             options: [
-              { value: "con", label: "Con vínculo" },
-              { value: "sin", label: "Sin vínculo" },
+              { value: "con", label: t.projects.withLink },
+              { value: "sin", label: t.projects.withoutLink },
             ],
           },
         ]}

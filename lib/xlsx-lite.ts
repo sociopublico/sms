@@ -1,7 +1,8 @@
 import { inflateRawSync } from "node:zlib";
+import { err } from "@/lib/i18n";
 
 /** Lee un xlsx (zip) sin dependencias. Alcanza para las fichas de proyecto. */
-export function unzip(data: Buffer): Map<string, Buffer> {
+export async function unzip(data: Buffer): Promise<Map<string, Buffer>> {
   const eocdSig = 0x06054b50;
   let eocd = -1;
   const min = Math.max(0, data.length - 22 - 65535);
@@ -11,17 +12,17 @@ export function unzip(data: Buffer): Map<string, Buffer> {
       break;
     }
   }
-  if (eocd < 0) throw new Error("El archivo no es un spreadsheet válido.");
+  if (eocd < 0) throw new Error(await err("xlsxInvalid"));
 
   const count = data.readUInt16LE(eocd + 10);
   const cdOffset = data.readUInt32LE(eocd + 16);
-  if (cdOffset === 0xffffffff) throw new Error("Ese spreadsheet es demasiado grande para leerlo acá.");
+  if (cdOffset === 0xffffffff) throw new Error(await err("xlsxTooBig"));
 
   const files = new Map<string, Buffer>();
   let pointer = cdOffset;
   for (let n = 0; n < count; n++) {
     if (pointer + 46 > data.length || data.readUInt32LE(pointer) !== 0x02014b50) {
-      throw new Error("El spreadsheet está dañado.");
+      throw new Error(await err("xlsxDamaged"));
     }
     const method = data.readUInt16LE(pointer + 10);
     const compSize = data.readUInt32LE(pointer + 20);
@@ -36,7 +37,7 @@ export function unzip(data: Buffer): Map<string, Buffer> {
     const compressed = data.subarray(start, start + compSize);
     const content =
       method === 0 ? Buffer.from(compressed) : method === 8 ? inflateRawSync(compressed) : null;
-    if (!content) throw new Error(`No pude leer ${name} dentro del spreadsheet.`);
+    if (!content) throw new Error(await err("xlsxPart", { name }));
     files.set(name, content);
     pointer += 46 + nameLen + extraLen + commentLen;
   }

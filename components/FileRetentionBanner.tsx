@@ -9,14 +9,17 @@ import {
 import { Button } from "@/components/ui/Button";
 import { projectPath } from "@/lib/project-path";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { fill } from "@/lib/i18n/fill";
+import { getI18n } from "@/lib/i18n";
 
-export function FileRetentionBanner({
+export async function FileRetentionBanner({
   project,
   canResolve,
 }: {
   project: FileRetentionProject;
   canResolve: boolean;
 }) {
+  const { t } = await getI18n();
   const dueOn = fileRetentionDueOn(project.actual_end_on);
   const folderUrl = project.drive_folder_url?.trim() || null;
 
@@ -24,7 +27,7 @@ export function FileRetentionBanner({
     <article className="rounded-xl border border-line bg-paper p-4 shadow-sm">
       <div className="min-w-0 space-y-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-orange">Retención pendiente</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-orange">{t.retention.pending}</p>
           <p className="mt-1 text-base font-medium text-ink">
             <Link href={projectPath(project)} className="hover:text-cyan">
               {project.code}
@@ -33,8 +36,7 @@ export function FileRetentionBanner({
           {project.clientName ? <p className="text-xs text-muted">{project.clientName}</p> : null}
         </div>
         <p className="text-sm text-ink">
-          Pasaron 90 días desde la finalización real ({formatDay(project.actual_end_on)}). El plazo de
-          retención venció el {formatDay(dueOn)}. Ordená los archivos del proyecto según la política.
+          {fill(t.retention.body, { end: formatDay(project.actual_end_on), due: formatDay(dueOn) })}
         </p>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           <a
@@ -43,7 +45,7 @@ export function FileRetentionBanner({
             rel="noreferrer"
             className="text-muted underline-offset-2 hover:text-cyan hover:underline"
           >
-            Instrucciones de retención
+            {t.retention.instructions}
           </a>
           {folderUrl ? (
             <a
@@ -52,7 +54,7 @@ export function FileRetentionBanner({
               rel="noreferrer"
               className="text-muted underline-offset-2 hover:text-cyan hover:underline"
             >
-              Carpeta Drive
+              {t.retention.folder}
             </a>
           ) : null}
         </p>
@@ -62,26 +64,26 @@ export function FileRetentionBanner({
         <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
           <form action={resolveFileRetention.bind(null, project.id, "done")}>
             <Button type="submit" variant="ink">
-              Ya ordené los archivos
+              {t.retention.done}
             </Button>
           </form>
           <form action={resolveFileRetention.bind(null, project.id, "not_applicable")}>
             <Button type="submit" variant="ghost">
-              No aplica
+              {t.retention.na}
             </Button>
           </form>
         </div>
       ) : (
         <p className="mt-3 text-xs text-muted">
-          La PM del proyecto o un admin pueden marcar este aviso como hecho o no aplica.
+          {t.retention.reader}
         </p>
       )}
     </article>
   );
 }
 
-export function FileRetentionSection({
-  title = "Retención de archivos",
+export async function FileRetentionSection({
+  title,
   projects,
   canResolve,
   empty,
@@ -91,11 +93,13 @@ export function FileRetentionSection({
   canResolve: boolean;
   empty?: string;
 }) {
+  const { t } = await getI18n();
+  const heading = title ?? t.retention.section;
   if (projects.length === 0) {
     if (!empty) return null;
     return (
       <section>
-        <SectionHeading title={title} count={0} />
+        <SectionHeading title={heading} count={0} />
         <p className="text-sm text-muted">{empty}</p>
       </section>
     );
@@ -104,9 +108,9 @@ export function FileRetentionSection({
   return (
     <section className="space-y-4">
       <SectionHeading
-        title={title}
+        title={heading}
         count={projects.length}
-        hint="Más de 90 días desde la finalización real, pendientes de revisar archivos."
+        hint={t.retention.hint}
       />
       <ul className="space-y-3">
         {projects.map((project) => (

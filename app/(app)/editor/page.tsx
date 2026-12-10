@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { projectPath } from "@/lib/project-path";
+import { getI18n } from "@/lib/i18n";
 
 type EditorProject = {
   id: string;
@@ -46,6 +47,7 @@ function formatDay(iso: string) {
 
 export default async function EditorHomePage() {
   const session = await requireSession();
+  const { t } = await getI18n();
   if (session.appRole !== "pm") {
     redirect(homePathForRole(session.appRole));
   }
@@ -180,25 +182,22 @@ export default async function EditorHomePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-10">
-      <PageHeader title="Mis proyectos" titleClassName="font-bold" />
+      <PageHeader title={t.editor.title} titleClassName="font-bold" />
 
       {!personId ? (
-        <p className="text-sm text-muted">
-          Tu cuenta no está vinculada a una persona del catálogo. Pedile a un admin que lo haga en
-          Usuarios.
-        </p>
+        <p className="text-sm text-muted">{t.editor.unlinked}</p>
       ) : (
         <>
           <FileRetentionSection projects={retentionProjects} canResolve={canResolveRetention} />
 
           <section className="space-y-4">
             <SectionHeading
-              title="Entregables próximos"
+              title={t.editor.upcoming}
               count={upcoming.length}
-              hint="Con fecha de entrega en los próximos 14 días."
+              hint={t.editor.upcomingHint}
             />
             {upcoming.length === 0 ? (
-              <p className="text-sm text-muted">No hay entregables cercanos.</p>
+              <p className="text-sm text-muted">{t.editor.upcomingEmpty}</p>
             ) : (
               <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
                 {upcoming.map((item) => (
@@ -230,12 +229,12 @@ export default async function EditorHomePage() {
 
           <section className="space-y-4">
             <SectionHeading
-              title="Proyectos en curso"
+              title={t.editor.current}
               count={projects.length}
-              hint="Proyectos donde tenés el rol de staffing PM."
+              hint={t.editor.currentHint}
             />
             {projects.length === 0 ? (
-              <p className="text-sm text-muted">No tenés proyectos en curso como PM.</p>
+              <p className="text-sm text-muted">{t.editor.currentEmpty}</p>
             ) : (
               <ul className="space-y-2">
                 {projects.map((project) => (

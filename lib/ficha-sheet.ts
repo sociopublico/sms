@@ -1,4 +1,5 @@
 import { unzip } from "@/lib/xlsx-lite";
+import { err } from "@/lib/i18n";
 
 export type FichaCell = { text: string; href?: string };
 
@@ -57,8 +58,8 @@ export function spreadsheetIdFromUrl(url: string) {
   return match?.[1] ?? null;
 }
 
-export function parseFichaWorkbook(data: Buffer): ParsedFicha {
-  const files = unzip(data);
+export async function parseFichaWorkbook(data: Buffer): Promise<ParsedFicha> {
+  const files = await unzip(data);
   const strings = readSharedStrings(text(files, "xl/sharedStrings.xml"));
   const workbook = text(files, "xl/workbook.xml");
   const rels = text(files, "xl/_rels/workbook.xml.rels");
@@ -70,7 +71,7 @@ export function parseFichaWorkbook(data: Buffer): ParsedFicha {
   }
 
   const projectSheet = sheets.get("proyecto");
-  if (!projectSheet) throw new Error("La ficha no tiene la pestaña Proyecto.");
+  if (!projectSheet) throw new Error(await err("fichaNoSheet"));
 
   return {
     project: readProject(projectSheet),
@@ -100,13 +101,13 @@ export async function downloadSpreadsheetXlsx(fileId: string, accessToken: strin
   });
   if (!pub.ok) {
     throw new Error(
-      "No pude leer esa ficha. Compartila con la cuenta de Google conectada en Sync de horas, o usá un link público.",
+      await err("fichaUnreadable"),
     );
   }
   const bytes = Buffer.from(await pub.arrayBuffer());
   if (bytes.length < 4 || bytes.subarray(0, 2).toString() !== "PK") {
     throw new Error(
-      "No pude leer esa ficha. Compartila con la cuenta de Google conectada en Sync de horas, o usá un link público.",
+      await err("fichaUnreadable"),
     );
   }
   return bytes;

@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { STATUS_LABEL, STATUS_OPTIONS } from "@/lib/dates";
+import { STATUS_OPTIONS, statusText } from "@/lib/dates";
 import { Badge } from "@/components/ui/Badge";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function StatusSelect({
   value,
@@ -16,9 +17,11 @@ export function StatusSelect({
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const box = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
+  const label = (status: string) => statusText(status, t.status);
 
   if (!canWrite) {
-    return <Badge status={value}>{STATUS_LABEL[value] ?? value}</Badge>;
+    return <Badge status={value}>{label(value)}</Badge>;
   }
 
   return (
@@ -29,7 +32,7 @@ export function StatusSelect({
         onClick={() => setOpen((v) => !v)}
         className="cursor-pointer"
       >
-        <Badge status={value}>{STATUS_LABEL[value] ?? value}</Badge>
+        <Badge status={value}>{label(value)}</Badge>
       </button>
       {open ? (
         <div className="absolute z-40 mt-1 min-w-40 rounded-2xl border border-line bg-paper p-1">
@@ -46,7 +49,7 @@ export function StatusSelect({
                 });
               }}
             >
-              <Badge status={status}>{STATUS_LABEL[status]}</Badge>
+              <Badge status={status}>{label(status)}</Badge>
             </button>
           ))}
         </div>

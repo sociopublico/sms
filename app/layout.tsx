@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { DeployRefresh } from "@/components/DeployRefresh";
+import { getI18n } from "@/lib/i18n";
+import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
 const geist = Geist({
@@ -9,19 +11,24 @@ const geist = Geist({
   weight: ["400", "500", "700"],
 });
 
-export const metadata: Metadata = {
-  title: "Socio Management System",
-  description: "Staffing, timelines y carga del equipo",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: "Socio Management System",
+    description: t.meta.description,
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#202020",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { locale, t } = await getI18n();
   return (
-    <html lang="es" className={`${geist.variable} h-full antialiased`}>
+    <html lang={locale} className={`${geist.variable} h-full antialiased`}>
       <body className="min-h-full bg-canvas font-sans text-navy">
+        <I18nProvider locale={locale} messages={t}>
         <script
           dangerouslySetInnerHTML={{
             __html:
@@ -30,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <DeployRefresh deploymentId={process.env.VERCEL_DEPLOYMENT_ID ?? ""} />
         {children}
+        </I18nProvider>
       </body>
     </html>
   );

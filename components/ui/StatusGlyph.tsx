@@ -1,4 +1,7 @@
-import { STATUS_LABEL } from "@/lib/dates";
+"use client";
+
+import { statusText } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function StatusGlyph({
   status,
@@ -9,7 +12,8 @@ export function StatusGlyph({
   className?: string;
   title?: boolean;
 }) {
-  const label = STATUS_LABEL[status] ?? status;
+  const { t } = useI18n();
+  const label = statusText(status, t.status);
   const tone =
     status === "en_curso" ? "text-green" : status === "mantenimiento" ? "text-cyan" : "text-muted";
 

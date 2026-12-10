@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { updateWorkstream } from "@/app/(app)/project-actions";
-import { STATUS_LABEL, STATUS_OPTIONS } from "@/lib/dates";
+import { STATUS_OPTIONS, statusText } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n/provider";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -20,14 +21,15 @@ export function WorkstreamEditor({
   canWrite: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const { t } = useI18n();
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Badge status={status}>{STATUS_LABEL[status] ?? status}</Badge>
+        <Badge status={status}>{statusText(status, t.status)}</Badge>
         {canWrite ? (
           <Button type="button" variant="ghost" onClick={() => setEditing((value) => !value)}>
-            {editing ? "Cerrar" : "Editar workstream"}
+            {editing ? t.common.close : t.common.edit}
           </Button>
         ) : null}
       </div>
@@ -42,21 +44,21 @@ export function WorkstreamEditor({
             className="space-y-4"
           >
             <input type="hidden" name="id" value={workstreamId} />
-            <Field label="Nombre">
+            <Field label={t.workstream.name}>
               <input name="name" required defaultValue={name} className={fieldControlClass} />
             </Field>
-            <Field label="Estado">
+            <Field label={t.workstream.status}>
               <select name="status" defaultValue={status} className={fieldControlClass}>
                 {STATUS_OPTIONS.map((option) => (
                   <option key={option} value={option}>
-                    {STATUS_LABEL[option]}
+                    {statusText(option, t.status)}
                   </option>
                 ))}
               </select>
             </Field>
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" variant="primary">
-                Guardar
+                {t.common.save}
               </Button>
               <button
                 type="button"

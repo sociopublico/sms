@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { err } from "@/lib/i18n";
 import { requireAdmin } from "@/lib/auth";
 import { logPageView as writePageView, withAudit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +19,7 @@ export async function revertAuditEvent(
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
-  if (!eventIds.length) return { error: "Falta el registro." };
+  if (!eventIds.length) return { error: await err("auditMissing") };
   try {
     await withAudit(
       "audit.revert",

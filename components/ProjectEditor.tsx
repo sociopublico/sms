@@ -12,6 +12,7 @@ import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Card } from "@/components/ui/Card";
 import { RequiredMark } from "@/components/ui/Field";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { useI18n } from "@/lib/i18n/provider";
 
 function dash(value: string | null | undefined) {
   const trimmed = value?.trim();
@@ -23,18 +24,6 @@ function formatDay(iso: string | null | undefined) {
   const [year, month, day] = iso.slice(0, 10).split("-");
   if (!year || !month || !day) return iso;
   return `${day}/${month}/${year}`;
-}
-
-function billingLabel(value: string | null | undefined) {
-  if (value === "spuy") return "SPUY";
-  if (value === "spar") return "SPAR";
-  return "—";
-}
-
-function kindLabel(kind: string) {
-  if (kind === "client") return "Cliente";
-  if (kind === "internal") return "Interno";
-  return kind;
 }
 
 function UrlOrDash({ href }: { href: string | null | undefined }) {
@@ -93,19 +82,32 @@ export function ProjectEditor({
   clients: { id: string; name: string }[];
   values: ProjectEditorValues;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
+
+  function kindLabel(kind: string) {
+    if (kind === "client") return t.kind.client;
+    if (kind === "internal") return t.kind.internal;
+    return kind;
+  }
+
+  function billingLabel(value: string | null | undefined) {
+    if (value === "spuy") return t.billing.spuy;
+    if (value === "spar") return t.billing.spar;
+    return "—";
+  }
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeading
-          title="Ficha del proyecto"
-          hint="Datos de contrato, fechas y links. Siempre visible."
+          title={t.projectForm.title}
+          hint={t.projectForm.hint}
         />
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {canWrite && !editing ? (
             <Button type="button" variant="ghost" onClick={() => setEditing(true)}>
-              Editar
+              {t.common.edit}
             </Button>
           ) : null}
         </div>
@@ -133,11 +135,11 @@ export function ProjectEditor({
               />
               <ProjectContractFields defaults={values} />
               <div className="flex flex-wrap items-center gap-3">
-                <SubmitButton variant="primary" pendingLabel="Guardando…">
-                  Guardar
+                <SubmitButton variant="primary" pendingLabel={t.common.saving}>
+                  {t.common.save}
                 </SubmitButton>
                 <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-                  Cancelar
+                  {t.common.cancel}
                 </Button>
               </div>
             </form>
@@ -145,26 +147,26 @@ export function ProjectEditor({
         ) : (
           <Card className="p-6">
             <dl className="space-y-3">
-              <DetailRow label="Nombre del proyecto" value={dash(values.name)} required />
-              <DetailRow label="Tipo" value={kindLabel(values.kind)} />
+              <DetailRow label={t.projectForm.projectName} value={dash(values.name)} required />
+              <DetailRow label={t.projectForm.type} value={kindLabel(values.kind)} />
               <DetailRow
-                label="Cliente"
-                value={values.kind === "internal" ? "Interno" : dash(values.client_name)}
+                label={t.projectForm.client}
+                value={values.kind === "internal" ? t.kind.internal : dash(values.client_name)}
                 required={values.kind !== "internal"}
               />
-              <DetailRow label="Fecha de firma" value={formatDay(values.contract_signed_on)} required />
-              <DetailRow label="ID de contrato" value={dash(values.code)} required />
-              <DetailRow label="Spreadsheet" value={<UrlOrDash href={values.ficha_url} />} />
-              <DetailRow label="Partner" value={dash(values.partner)} />
-              <DetailRow label="Propuesta" value={<UrlOrDash href={values.proposal_url} />} required />
-              <DetailRow label="Carpeta general" value={<UrlOrDash href={values.drive_folder_url} />} required />
-              <DetailRow label="Duración prevista" value={dash(values.planned_duration)} required />
-              <DetailRow label="Kickoff" value={formatDay(values.kickoff_on)} />
-              <DetailRow label="Finalización (contrato)" value={formatDay(values.end_on)} required />
-              <DetailRow label="Finalización real" value={formatDay(values.actual_end_on)} />
-              <DetailRow label="Agenda de pagos" value={dash(values.payment_schedule)} required />
-              <DetailRow label="Punto de cobro" value={billingLabel(values.billing_point)} required />
-              <DetailRow label="Comentarios" value={dash(values.comments)} />
+              <DetailRow label={t.projectForm.signedOn} value={formatDay(values.contract_signed_on)} required />
+              <DetailRow label={t.projectForm.contractId} value={dash(values.code)} required />
+              <DetailRow label={t.projectForm.spreadsheet} value={<UrlOrDash href={values.ficha_url} />} />
+              <DetailRow label={t.projectForm.partner} value={dash(values.partner)} />
+              <DetailRow label={t.projectForm.proposal} value={<UrlOrDash href={values.proposal_url} />} required />
+              <DetailRow label={t.projectForm.folder} value={<UrlOrDash href={values.drive_folder_url} />} required />
+              <DetailRow label={t.projectForm.duration} value={dash(values.planned_duration)} required />
+              <DetailRow label={t.projectForm.kickoff} value={formatDay(values.kickoff_on)} />
+              <DetailRow label={t.projectForm.contractEnd} value={formatDay(values.end_on)} required />
+              <DetailRow label={t.projectForm.actualEnd} value={formatDay(values.actual_end_on)} />
+              <DetailRow label={t.projectForm.payments} value={dash(values.payment_schedule)} required />
+              <DetailRow label={t.projectForm.billing} value={billingLabel(values.billing_point)} required />
+              <DetailRow label={t.projectForm.comments} value={dash(values.comments)} />
             </dl>
           </Card>
       )}

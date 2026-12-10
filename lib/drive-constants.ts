@@ -7,7 +7,7 @@ export const DRIVE_OAUTH_SCOPES = [
   "https://www.googleapis.com/auth/drive.readonly",
 ].join(" ");
 
-export const DRIVE_CONNECT_NEXT = "/horas/sync?connected=1";
+export const DRIVE_CONNECT_NEXT = "/hours/sync?connected=1";
 
 export type DriveFile = {
   id: string;

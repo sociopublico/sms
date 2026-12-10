@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { err } from "@/lib/i18n";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";
 
 async function assertWrite() {
   const session = await requireSession();
-  if (!session.canEditPeople) throw new Error("No tenés permiso para editar.");
+  if (!session.canEditPeople) throw new Error(await err("noEdit"));
   return createClient();
 }
 
@@ -19,7 +20,7 @@ export async function upsertPerson(formData: FormData) {
       const id = String(formData.get("id") ?? "");
       const displayName = String(formData.get("display_name") ?? "").trim();
       const roleIds = formData.getAll("role_ids").map(String).filter(Boolean);
-      if (!displayName) throw new Error("El nombre es obligatorio.");
+      if (!displayName) throw new Error(await err("nameRequired"));
 
       let personId = id;
       if (id) {
@@ -42,7 +43,7 @@ export async function upsertPerson(formData: FormData) {
           .insert(roleIds.map((role_id) => ({ person_id: personId, role_id })));
         if (error) throw new Error(error.message);
       }
-      revalidatePath("/personas");
+      revalidatePath("/people");
     },
     formPayload(formData),
     { type: "person", id: String(formData.get("id") ?? "") || undefined },
@@ -56,8 +57,8 @@ export async function setPersonHidden(personId: string, hidden: boolean) {
       const supabase = await assertWrite();
       const { error } = await supabase.from("people").update({ hidden }).eq("id", personId);
       if (error) throw new Error(error.message);
-      revalidatePath("/personas");
-      revalidatePath("/carga");
+      revalidatePath("/people");
+      revalidatePath("/workload");
       revalidatePath("/timeline");
     },
     { personId, hidden },
@@ -75,14 +76,14 @@ export async function renamePerson(personId: string, formData: FormData) {
     async () => {
       const supabase = await assertWrite();
       const displayName = String(formData.get("display_name") ?? "").trim();
-      if (!displayName) throw new Error("El nombre es obligatorio.");
-      if (displayName.length > 80) throw new Error("El nombre es demasiado largo.");
+      if (!displayName) throw new Error(await err("nameRequired"));
+      if (displayName.length > 80) throw new Error(await err("nameTooLong"));
       const { error } = await supabase.from("people").update({ display_name: displayName }).eq("id", personId);
-      if (error) throw new Error(uniqueMessage(error, "Ya hay alguien con ese nombre."));
-      revalidatePath("/personas");
-      revalidatePath("/usuarios");
+      if (error) throw new Error(uniqueMessage(error, await err("personExists")));
+      revalidatePath("/people");
+      revalidatePath("/users");
       revalidatePath("/timeline");
-      revalidatePath("/carga");
+      revalidatePath("/workload");
     },
     formPayload(formData),
     { type: "person", id: personId },
@@ -99,7 +100,7 @@ export async function upsertRole(formData: FormData) {
       const alwaysOnDuty = formData.get("always_on_duty") === "on";
       const syncTasks = formData.get("sync_tasks") === "1";
       const taskIds = [...new Set(formData.getAll("task_ids").map(String).filter(Boolean))];
-      if (!name) throw new Error("El nombre es obligatorio.");
+      if (!name) throw new Error(await err("nameRequired"));
 
       let roleId = id;
       if (id) {
@@ -107,7 +108,7 @@ export async function upsertRole(formData: FormData) {
           .from("roles")
           .update({ name, always_on_duty: alwaysOnDuty, deleted_at: null })
           .eq("id", id);
-        if (error) throw new Error(uniqueMessage(error, "Ya hay un rol con ese nombre."));
+        if (error) throw new Error(uniqueMessage(error, await err("roleExists")));
       } else {
         const { data: archived } = await supabase
           .from("roles")
@@ -128,7 +129,7 @@ export async function upsertRole(formData: FormData) {
             .insert({ name, always_on_duty: alwaysOnDuty })
             .select("id")
             .single();
-          if (error) throw new Error(uniqueMessage(error, "Ya hay un rol con ese nombre."));
+          if (error) throw new Error(uniqueMessage(error, await err("roleExists")));
           roleId = data.id;
         }
       }
@@ -160,8 +161,8 @@ export async function upsertRole(formData: FormData) {
       }
 
       revalidatePath("/roles");
-      revalidatePath("/tareas");
-      revalidatePath("/carga");
+      revalidatePath("/tasks");
+      revalidatePath("/workload");
     },
     formPayload(formData),
     { type: "role", id: String(formData.get("id") ?? "") || undefined },
@@ -179,7 +180,7 @@ export async function archiveRole(roleId: string) {
         .eq("id", roleId);
       if (error) throw new Error(error.message);
       revalidatePath("/roles");
-      revalidatePath("/carga");
+      revalidatePath("/workload");
     },
     { roleId },
     { type: "role", id: roleId },
@@ -195,7 +196,7 @@ export async function upsertTask(formData: FormData) {
       const name = String(formData.get("name") ?? "").trim();
       const color = String(formData.get("color") ?? "#208FFF");
       const roleIds = formData.getAll("role_ids").map(String).filter(Boolean);
-      if (!name) throw new Error("El nombre es obligatorio.");
+      if (!name) throw new Error(await err("nameRequired"));
 
       let taskId = id;
       if (id) {
@@ -229,7 +230,7 @@ export async function upsertTask(formData: FormData) {
           .insert(roleIds.map((role_id) => ({ task_id: taskId, role_id })));
         if (error) throw new Error(error.message);
       }
-      revalidatePath("/tareas");
+      revalidatePath("/tasks");
       revalidatePath("/timeline");
     },
     formPayload(formData),
@@ -247,7 +248,7 @@ export async function archiveTask(taskId: string) {
         .update({ deleted_at: new Date().toISOString() })
         .eq("id", taskId);
       if (error) throw new Error(error.message);
-      revalidatePath("/tareas");
+      revalidatePath("/tasks");
       revalidatePath("/timeline");
     },
     { taskId },

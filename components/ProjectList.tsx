@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { fichaIncomplete, type FichaCompletenessInput } from "@/lib/ficha-completeness";
 import { projectPath } from "@/lib/project-path";
 import { StatusSelect } from "@/components/ui/StatusSelect";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type ProjectListItem = FichaCompletenessInput & {
   id: string;
@@ -57,6 +58,7 @@ export function ProjectList({
   projects: ProjectListItem[];
   canWrite: boolean;
 }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState<Set<string>>(loadExpanded);
 
   function persist(next: Set<string>) {
@@ -84,7 +86,7 @@ export function ProjectList({
                 <button
                   type="button"
                   aria-expanded={open}
-                  aria-label={open ? "Ocultar workstreams" : "Ver workstreams"}
+                  aria-label={open ? t.projects.hideWorkstreams : t.projects.showWorkstreams}
                   onClick={() => toggle(project.id)}
                   className="mt-1 text-muted hover:text-cyan"
                 >
@@ -95,11 +97,11 @@ export function ProjectList({
                     <Link href={projectPath(project)} className="font-medium text-ink hover:text-cyan">
                       {project.name || project.code}
                     </Link>
-                    <MetaPill ok={hasFicha} okLabel="Ficha completa" missingLabel="Ficha incompleta" />
+                    <MetaPill ok={hasFicha} okLabel={t.projects.recordCompletePill} missingLabel={t.projects.recordIncompletePill} />
                     <MetaPill
                       ok={project.hasHoursAlias}
-                      okLabel="Con vínculo"
-                      missingLabel="Sin vínculo"
+                      okLabel={t.projects.withLink}
+                      missingLabel={t.projects.withoutLink}
                     />
                   </div>
                   <button type="button" onClick={() => toggle(project.id)} className="mt-1 block text-left">
@@ -129,7 +131,7 @@ export function ProjectList({
                     </li>
                   ))
                 ) : (
-                  <li className="text-muted">Todavía no hay workstreams.</li>
+                  <li className="text-muted">{t.projects.noWorkstreamsList}</li>
                 )}
               </ul>
             ) : null}

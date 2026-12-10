@@ -8,6 +8,7 @@ import { FileRetentionSection } from "@/components/FileRetentionBanner";
 import { fetchPendingFileRetentionProjects } from "@/lib/file-retention-query";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { getI18n } from "@/lib/i18n";
 
 function todayInBuenosAires() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -50,6 +51,7 @@ function DeliverableList({
 
 export default async function StaffHomePage() {
   const session = await requireSession();
+  const { t } = await getI18n();
 
   const supabase = await createClient();
   const { data: rows } = await supabase
@@ -102,22 +104,22 @@ export default async function StaffHomePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <PageHeader
-        title="Entregables"
-        description="Entregables que disparan factura."
+        title={t.deliverables.title}
+        description={t.deliverables.description}
       />
 
       <div className="flex flex-wrap gap-3">
         {session.canCreateProjects ? (
-          <Button href="/proyectos/nuevo" variant="primary">
-            Nuevo proyecto
+          <Button href="/projects/new" variant="primary">
+            {t.deliverables.newProject}
           </Button>
         ) : null}
-        <Button href="/proyectos" variant="ghost">
-          Proyectos
+        <Button href="/projects" variant="ghost">
+          {t.deliverables.projects}
         </Button>
         {session.canEditPeople ? (
-          <Button href="/horas" variant="ghost">
-            Horas
+          <Button href="/hours" variant="ghost">
+            {t.deliverables.hours}
           </Button>
         ) : null}
       </div>
@@ -128,23 +130,23 @@ export default async function StaffHomePage() {
       />
 
       <DeliverableList
-        title="Próximos 7 días"
+        title={t.deliverables.upcoming}
         items={upcoming}
-        empty="No hay entregables con factura en los próximos 7 días."
+        empty={t.deliverables.upcomingEmpty}
         canEdit={session.canEditProjects}
       />
 
       <DeliverableList
-        title="Sin fecha de entrega"
+        title={t.deliverables.undated}
         items={undated}
-        empty="No hay entregables con factura sin fecha."
+        empty={t.deliverables.undatedEmpty}
         canEdit={session.canEditProjects}
       />
 
       <DeliverableList
-        title="Vencidos sin facturar"
+        title={t.deliverables.overdue}
         items={overdue}
-        empty="No hay entregables vencidos pendientes de facturar."
+        empty={t.deliverables.overdueEmpty}
         canEdit={session.canEditProjects}
       />
     </div>

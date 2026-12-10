@@ -1,3 +1,6 @@
+import { fill } from "@/lib/i18n/fill";
+import { getDictionary } from "@/lib/i18n";
+
 export type ActionError = { error: string };
 
 export function isActionError(value: unknown): value is ActionError {
@@ -19,9 +22,10 @@ export function isNextRedirect(error: unknown) {
   );
 }
 
-export function describeError(error: unknown): string {
+export async function describeError(error: unknown): Promise<string> {
+  const t = await getDictionary();
   if (typeof error === "string" && error.trim()) return error.trim();
-  if (!error || typeof error !== "object") return "Error desconocido";
+  if (!error || typeof error !== "object") return t.common.unknownError;
   const record = error as {
     message?: unknown;
     code?: unknown;
@@ -31,7 +35,7 @@ export function describeError(error: unknown): string {
   const message =
     typeof record.message === "string" && record.message.trim()
       ? record.message.trim()
-      : "Error desconocido";
+      : t.common.unknownError;
   const parts = [message];
   // P0001 y el resto de SQLSTATE no le dicen nada a quien usa la app.
   if (
@@ -40,7 +44,7 @@ export function describeError(error: unknown): string {
     !/^[0-9A-Z]{5}$/.test(record.code) &&
     !message.includes(record.code)
   ) {
-    parts.push(`código ${record.code}`);
+    parts.push(fill(t.common.code, { code: record.code }));
   }
   if (typeof record.details === "string" && record.details.trim()) parts.push(record.details.trim());
   if (typeof record.hint === "string" && record.hint.trim()) parts.push(record.hint.trim());
@@ -53,7 +57,7 @@ export async function exposeAction<T>(fn: () => Promise<T>): Promise<T | ActionE
     return await fn();
   } catch (error) {
     if (isNextRedirect(error)) throw error;
-    return { error: describeError(error) };
+    return { error: await describeError(error) };
   }
 }
 

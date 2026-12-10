@@ -10,7 +10,8 @@ import { Field } from "@/components/ui/Field";
 import { FormSelect } from "@/components/ui/FormSelect";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SocioEmailField } from "@/components/ui/SocioEmailField";
-import { ROLE_LABEL, ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
+import { ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
+import { getI18n } from "@/lib/i18n";
 
 type UserRow = {
   email: string;
@@ -20,6 +21,7 @@ type UserRow = {
 
 export default async function UsersPage() {
   const session = await requireAdmin();
+  const { t } = await getI18n();
   const supabase = await createClient();
   const [
     { data: profiles },
@@ -86,31 +88,31 @@ export default async function UsersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Usuarios"
-        description="Cualquier cuenta @sociopublico.com entra como Lector. Al sumar a alguien podés asignarle un permiso y, si corresponde, vincularlo a una persona del catálogo."
+        title={t.users.title}
+        description={t.users.description}
       />
       <Card className="p-6">
         <form action={addUser} className="space-y-4">
-          <Field label="Mail">
+          <Field label={t.users.mail}>
             <SocioEmailField />
           </Field>
-          <Field label="Permiso">
+          <Field label={t.users.permission}>
             <FormSelect
               name="role"
               defaultValue="member"
               options={ROLE_OPTIONS.map((role) => ({
                 value: role,
-                label: ROLE_LABEL[role],
+                label: t.roles[role],
               }))}
             />
           </Field>
-          <Field label="Persona">
+          <Field label={t.users.person}>
             <FormSelect
               name="person_id"
               defaultValue=""
-              placeholder="Sin vincular"
+              placeholder={t.users.unlinked}
               options={[
-                { value: "", label: "Sin vincular" },
+                { value: "", label: t.users.unlinked },
                 ...availableForInvite.map((person) => ({
                   value: person.id,
                   label: person.display_name,
@@ -119,7 +121,7 @@ export default async function UsersPage() {
             />
           </Field>
           <Button type="submit" variant="primary">
-            Agregar
+            {t.users.add}
           </Button>
         </form>
       </Card>
@@ -127,9 +129,9 @@ export default async function UsersPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left text-muted">
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Mail</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Permiso</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Persona</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.users.mail}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.users.permission}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.users.person}</th>
             </tr>
           </thead>
           <tbody>

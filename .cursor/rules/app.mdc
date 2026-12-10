@@ -10,6 +10,6 @@ alwaysApply: false
 - Páginas protegidas bajo `app/(app)/`. Login en `app/login`, callback en `app/auth/callback`.
 - Mutaciones: `app/(app)/*-actions.ts` + `withAudit("dominio.accion", ...)`.
 - Permisos: `requireSession` / `requirePeopleEditor` / `requireProjectCreator` / `requireAdmin` (`lib/auth.ts`).
-- Reusá `components/ui/*` (`PageHeader`, `Card`, `Field`, `Button`). Copy en español.
+- Reusá `components/ui/*` (`PageHeader`, `Card`, `Field`, `Button`). El copy de la UI vive en `lib/i18n` (español en `dict/es`, inglés en `dict/en`).
 - `searchParams` y `params` son Promise (Next 16). `cookies()` también.
 - Sesión: `lib/supabase/server.ts` + `proxy.ts`. Host de dev: `localhost:3000`.

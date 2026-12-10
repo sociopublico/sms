@@ -51,11 +51,11 @@ test.describe("flujos de escritura", () => {
   if (hasAuth) test.use({ storageState: authFile });
 
   test("nombre de persona vacío no crea una fila", async ({ page }) => {
-    await page.goto("/personas");
+    await page.goto("/people");
     const form = personForm(page);
     await form.getByRole("button", { name: "Guardar" }).click();
     await expect(form.getByLabel("Nombre")).toHaveJSProperty("validity.valueMissing", true);
-    await expect(page).toHaveURL(/\/personas$/);
+    await expect(page).toHaveURL(/\/people$/);
   });
 
   test("crea un rol", async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe("flujos de escritura", () => {
   });
 
   test("crea una tarea asociada al rol", async ({ page }) => {
-    await page.goto("/tareas");
+    await page.goto("/tasks");
     const form = page.locator("form").filter({ has: page.getByLabel("Nueva tarea") });
     await form.getByLabel("Nueva tarea").fill(taskName);
     await form.getByRole("checkbox", { name: roleName, exact: true }).check();
@@ -76,7 +76,7 @@ test.describe("flujos de escritura", () => {
   });
 
   test("crea una persona con ese rol y le cambia el nombre", async ({ page }) => {
-    await page.goto("/personas");
+    await page.goto("/people");
     const form = personForm(page);
     await form.getByLabel("Nombre").fill(personName);
     await form.getByRole("checkbox", { name: roleName, exact: true }).check();
@@ -95,7 +95,7 @@ test.describe("flujos de escritura", () => {
   });
 
   test("cancelar ocultar no marca la persona", async ({ page }) => {
-    await page.goto("/personas");
+    await page.goto("/people");
     const row = personRow(page, personRenamed);
     await row.getByRole("button", { name: "Ocultar", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("flujos de escritura", () => {
   });
 
   test("crea un proyecto interno y le cambia el nombre", async ({ page }) => {
-    await page.goto("/proyectos/nuevo");
+    await page.goto("/projects/new");
     await page.getByLabel("Nombre del proyecto").fill(projectName);
     await page.getByLabel("Tipo").selectOption("internal");
     await page.getByLabel("Fecha de firma del contrato").fill("2026-12-01");
@@ -113,7 +113,7 @@ test.describe("flujos de escritura", () => {
     await expect(page.getByLabel("ID de contrato")).toHaveValue(/InternoSocio_/);
     await page.getByRole("button", { name: "Crear proyecto" }).click();
 
-    await page.waitForURL(/\/proyectos\/[^/]+$/);
+    await page.waitForURL(/\/projects\/[^/]+$/);
     await expect(page.getByRole("heading", { name: projectName, exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Ver detalles" }).click();
@@ -124,9 +124,9 @@ test.describe("flujos de escritura", () => {
   });
 
   test("agrega un workstream, asigna la persona y le quita el rol", async ({ page }) => {
-    await page.goto("/proyectos");
+    await page.goto("/projects");
     await projectCard(page, projectRenamed).getByRole("link", { name: projectRenamed, exact: true }).click();
-    await page.waitForURL(/\/proyectos\/[^/]+$/);
+    await page.waitForURL(/\/projects\/[^/]+$/);
 
     await page.getByRole("button", { name: "Agregar workstream", exact: true }).click();
     await page.locator("#nuevo-workstream").getByLabel("Nombre").fill(workstreamName);
@@ -188,13 +188,13 @@ test.describe("flujos de escritura", () => {
   });
 
   test("pasa el proyecto a pausado y después a finalizado", async ({ page }) => {
-    await page.goto("/proyectos");
+    await page.goto("/projects");
     await setProjectStatus(page, projectRenamed, "En curso", "Pausado");
     await setProjectStatus(page, projectRenamed, "Pausado", "Finalizado");
   });
 
   test("oculta la persona", async ({ page }) => {
-    await page.goto("/personas");
+    await page.goto("/people");
     const row = personRow(page, personRenamed);
     await row.getByRole("button", { name: "Ocultar", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Ocultar", exact: true }).click();
@@ -203,7 +203,7 @@ test.describe("flujos de escritura", () => {
   });
 
   test("archiva la tarea y el rol", async ({ page }) => {
-    await page.goto("/tareas");
+    await page.goto("/tasks");
     const taskRow = page.getByRole("row").filter({ hasText: taskName });
     await confirmDelete(page, taskRow, taskName);
     await expect(page.getByRole("row").filter({ hasText: taskName })).toHaveCount(0);
@@ -215,13 +215,13 @@ test.describe("flujos de escritura", () => {
   });
 
   test("un nombre de persona duplicado avisa y no crea otra fila", async ({ page }) => {
-    await page.goto("/personas");
+    await page.goto("/people");
     const before = await page.getByLabel(`Nombre de ${personRenamed}`).count();
     const form = personForm(page);
     await form.getByLabel("Nombre").fill(personRenamed);
     await form.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByText("Ya hay alguien con ese nombre.")).toBeVisible();
-    await page.goto("/personas");
+    await page.goto("/people");
     await expect(page.getByLabel(`Nombre de ${personRenamed}`)).toHaveCount(before);
   });
 });

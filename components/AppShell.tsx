@@ -5,7 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
+import { LocaleSwitch } from "@/components/LocaleSwitch";
 import { AngleIcon } from "@/components/ui/AngleIcon";
+import { useI18n } from "@/lib/i18n/provider";
+import type { Dictionary } from "@/lib/i18n/types";
 
 type NavItem = { href: string; label: string };
 type NavGroup = { id: string; label: string; items: NavItem[] };
@@ -14,31 +17,33 @@ function buildNav({
   canCreateProjects,
   canSeePeople,
   isAdmin,
+  t,
 }: {
   canCreateProjects: boolean;
   canSeePeople: boolean;
   isAdmin: boolean;
+  t: Dictionary;
 }): NavGroup[] {
   const proyectos: NavItem[] = [
-    { href: "/timeline", label: "Timeline" },
-    { href: "/proyectos", label: "Lista de proyectos" },
-    { href: "/staff", label: "Entregables" },
+    { href: "/timeline", label: t.nav.timeline },
+    { href: "/projects", label: t.nav.projectList },
+    { href: "/deliverables", label: t.nav.deliverables },
   ];
-  if (canCreateProjects) proyectos.push({ href: "/proyectos/nuevo", label: "Nuevo proyecto" });
+  if (canCreateProjects) proyectos.push({ href: "/projects/new", label: t.nav.newProject });
 
-  const groups: NavGroup[] = [{ id: "proyectos", label: "Proyectos", items: proyectos }];
+  const groups: NavGroup[] = [{ id: "proyectos", label: t.nav.projects, items: proyectos }];
 
   if (canSeePeople) {
     groups.push({
       id: "personas",
-      label: "Personas",
+      label: t.nav.people,
       items: [
-        { href: "/horas", label: "Tabla de horas" },
-        { href: "/horas/sync", label: "Sync de horas" },
-        { href: "/personas", label: "Lista de personas" },
-        { href: "/carga", label: "Workload" },
-        { href: "/tareas", label: "Tareas" },
-        { href: "/roles", label: "Roles" },
+        { href: "/hours", label: t.nav.hoursTable },
+        { href: "/hours/sync", label: t.nav.hoursSync },
+        { href: "/people", label: t.nav.peopleList },
+        { href: "/workload", label: t.nav.workload },
+        { href: "/tasks", label: t.nav.tasks },
+        { href: "/roles", label: t.nav.roles },
       ],
     });
   }
@@ -46,18 +51,18 @@ function buildNav({
   if (isAdmin) {
     groups.push({
       id: "admin",
-      label: "Admin",
+      label: t.nav.admin,
       items: [
-        { href: "/usuarios", label: "Usuarios" },
-        { href: "/log", label: "Logs" },
+        { href: "/users", label: t.nav.users },
+        { href: "/log", label: t.nav.logs },
       ],
     });
   }
 
   groups.push({
     id: "ayuda",
-    label: "Ayuda",
-    items: [{ href: "/ayuda", label: "Ayuda" }],
+    label: t.nav.help,
+    items: [{ href: "/help", label: t.nav.help }],
   });
 
   return groups;
@@ -232,8 +237,9 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const nav = buildNav({ canCreateProjects, canSeePeople, isAdmin });
+  const nav = buildNav({ canCreateProjects, canSeePeople, isAdmin, t });
 
   async function logout() {
     const supabase = createClient();
@@ -253,7 +259,7 @@ export function AppShell({
                 Socio Management System
               </span>
             </Link>
-            <nav className="hidden items-center gap-5 xl:flex" aria-label="Principal">
+            <nav className="hidden items-center gap-5 xl:flex" aria-label={t.common.navPrimary}>
               {nav.map((group) => (
                 <NavDropdown key={group.id} group={group} />
               ))}
@@ -261,13 +267,14 @@ export function AppShell({
           </div>
           <div className="flex items-center gap-3 text-sm text-muted">
             <span className="hidden max-w-48 truncate sm:inline">{displayName}</span>
+            <LocaleSwitch />
             <button type="button" onClick={logout} className="text-navy hover:text-cyan">
-              Salir
+              {t.common.logout}
             </button>
             <button
               type="button"
               className="flex h-9 w-9 flex-col items-center justify-center gap-1.5 xl:hidden"
-              aria-label={open ? "Cerrar menú" : "Abrir menú"}
+              aria-label={open ? t.common.closeMenu : t.common.openMenu}
               aria-expanded={open}
               aria-controls="mobile-nav"
               onClick={() => setOpen((value) => !value)}
@@ -282,7 +289,7 @@ export function AppShell({
           <nav
             id="mobile-nav"
             className="flex flex-col gap-2 border-t border-line bg-paper px-6 py-4 xl:hidden"
-            aria-label="Principal móvil"
+            aria-label={t.common.navMobile}
           >
             {nav.map((group) => (
               <MobileGroup key={group.id} group={group} onNavigate={() => setOpen(false)} />

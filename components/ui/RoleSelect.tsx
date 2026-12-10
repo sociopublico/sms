@@ -2,9 +2,10 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/Badge";
-import { ROLE_LABEL, ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
+import { ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
+import { useI18n } from "@/lib/i18n/provider";
 
-export { ROLE_LABEL, ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
+export { ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
 
 export function RoleSelect({
   value,
@@ -18,15 +19,17 @@ export function RoleSelect({
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const box = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
+  const label = (role: RoleValue) => t.roles[role];
 
   if (disabled) {
-    return <Badge status={value}>{ROLE_LABEL[value]}</Badge>;
+    return <Badge status={value}>{label(value)}</Badge>;
   }
 
   return (
     <div ref={box} className="relative inline-block">
       <button type="button" disabled={pending} onClick={() => setOpen((v) => !v)} className="cursor-pointer">
-        <Badge status={value}>{ROLE_LABEL[value]}</Badge>
+        <Badge status={value}>{label(value)}</Badge>
       </button>
       {open ? (
         <div className="absolute z-50 mt-1 min-w-44 rounded-2xl border border-line bg-paper p-1 shadow-md">
@@ -43,7 +46,7 @@ export function RoleSelect({
                 });
               }}
             >
-              <Badge status={role}>{ROLE_LABEL[role]}</Badge>
+              <Badge status={role}>{label(role)}</Badge>
             </button>
           ))}
         </div>

@@ -20,6 +20,8 @@ import { Tip } from "@/components/ui/Tip";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { callAction } from "@/lib/action-error";
 import { formatMonthLabel, isCurrentMonth } from "@/lib/dates";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 import { parseDurationToHours } from "@/lib/hours-sheet";
 import {
   hoursStatusBucket,
@@ -155,11 +157,13 @@ export function HoursMatrixEditor({
   projects,
   catalogPeople,
   canEdit,
+  embedded = false,
 }: {
   months: string[];
   projects: HoursEditorProject[];
   catalogPeople: HoursCatalogPerson[];
   canEdit: boolean;
+  embedded?: boolean;
 }) {
   const [editActuals, setEditActuals] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -172,7 +176,7 @@ export function HoursMatrixEditor({
     const start = defaultStart(months, DESKTOP_MONTHS);
     return Math.min(months.length - 1, start + DESKTOP_MONTHS - 1);
   });
-  const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => (embedded ? new Set() : loadCollapsed()));
   const filterRaw = useSyncExternalStore(subscribeHoursFilters, hoursFiltersSnapshot, () => "");
   const filters = useMemo(() => parseHoursFilters(filterRaw), [filterRaw]);
   const { client: clientFilter, project: projectFilter, person: personFilter, statusOn } = filters;
@@ -183,6 +187,7 @@ export function HoursMatrixEditor({
   const [mergeTo, setMergeTo] = useState("");
   const [statusEdits, setStatusEdits] = useState<Record<string, string>>({});
   const router = useRouter();
+  const { t } = useI18n();
 
   useEffect(() => {
     const apply = () => setCompact(window.innerWidth < 1100);
@@ -217,10 +222,10 @@ export function HoursMatrixEditor({
     const selected = (filter: string[] | null, value: string) => filter === null || filter.includes(value);
     const rows = projects.flatMap((project) => {
       const sheetStatus = statusEdits[project.key] ?? project.sheetStatus;
-      if (!statusOn[hoursStatusBucket(sheetStatus)]) return [];
-      if (!selected(clientFilter, project.client) || !selected(projectFilter, project.project)) return [];
+      if (!embedded && !statusOn[hoursStatusBucket(sheetStatus)]) return [];
+      if (!embedded && (!selected(clientFilter, project.client) || !selected(projectFilter, project.project))) return [];
       const people = project.people
-        .filter((person) => selected(personFilter, person.name))
+        .filter((person) => embedded || selected(personFilter, person.name))
         .map((person) => {
           const hoursByMonth = { ...person.hoursByMonth };
           const prefix = `${project.key}\0${person.id}\0`;
@@ -260,21 +265,22 @@ export function HoursMatrixEditor({
       return client || a.project.localeCompare(b.project, "es");
     });
     return rows;
-  }, [projects, clientFilter, projectFilter, personFilter, sort, proyEdits, hourEdits, statusOn, statusEdits]);
+  }, [embedded, projects, clientFilter, projectFilter, personFilter, sort, proyEdits, hourEdits, statusOn, statusEdits]);
 
   if (!projects.length) {
+    if (embedded) return <p className="text-sm text-muted">{t.hours.emptyProject}</p>;
     return (
       <EmptyState
-        title="No hay horas cargadas todavía"
-        description="Importá el sheet desde Drive o Sync CSV."
-        actionHref="/horas/sync"
-        actionLabel="Ir a Sync CSV"
+        title={t.hours.empty}
+        description={t.hours.emptyHint}
+        actionHref="/hours/sync"
+        actionLabel={t.hours.goSync}
       />
     );
   }
 
   function persistCollapsed(next: Set<string>) {
-    sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+    if (!embedded) sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
     setCollapsed(next);
   }
 
@@ -309,7 +315,7 @@ export function HoursMatrixEditor({
         status: stored,
       })).catch((err) => {
         setStatusEdits((prev) => ({ ...prev, [project.key]: previous }));
-        setError(err instanceof Error ? err.message : "No se pudo guardar el estado");
+        setError(err instanceof Error ? err.message : t.hours.statusFailed);
       });
     });
   }
@@ -319,14 +325,11 @@ export function HoursMatrixEditor({
       {canEdit ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
           <div>
-            <p className="text-sm font-medium text-ink">Modificar manualmente horas</p>
-            <p className="text-sm text-muted">
-              PROY siempre se puede editar. Las horas por mes idealmente vienen del sync; activá esto solo
-              para correcciones manuales.
-            </p>
+            <p className="text-sm font-medium text-ink">{t.hours.manualTitle}</p>
+            <p className="text-sm text-muted">{t.hours.manualBody}</p>
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-navy">
-            <span className="text-muted">{editActuals ? "On" : "Off"}</span>
+            <span className="text-muted">{editActuals ? t.common.on : t.common.off}</span>
             <button
               type="button"
               role="switch"
@@ -348,23 +351,24 @@ export function HoursMatrixEditor({
       {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
 
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {embedded ? null : (
         <FilterBar
           fields={[
-            { key: "client", label: "Cliente", options: uniqueOptions(projects.map((project) => project.client)) },
-            { key: "project", label: "Proyecto", options: uniqueOptions(projects.map((project) => project.project)) },
+            { key: "client", label: t.hours.client, options: uniqueOptions(projects.map((project) => project.client)) },
+            { key: "project", label: t.hours.project, options: uniqueOptions(projects.map((project) => project.project)) },
             {
               key: "person",
-              label: "Equipo",
+              label: t.hours.team,
               options: uniqueOptions(projects.flatMap((project) => project.people.map((person) => person.name))),
             },
           ]}
           aside={
-            <span role="group" aria-label="Estado" className="inline-flex flex-wrap items-center gap-1.5">
+            <span role="group" aria-label={t.hours.status} className="inline-flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  ["activo", "Activo"],
-                  ["terminado", "Terminado"],
-                  ["sin", "Sin estado"],
+                  ["activo", t.hoursStatus.activo],
+                  ["terminado", t.hoursStatus.terminado],
+                  ["sin", t.hoursStatus.sin],
                 ] as const
               ).map(([bucket, label]) => {
                 const on = statusOn[bucket];
@@ -393,9 +397,10 @@ export function HoursMatrixEditor({
             else if (key === "person") writeHoursFilters({ ...filters, person: next });
           }}
         />
-        <span className="text-muted">Proyectos</span>
+        )}
+        <span className="text-muted">{t.common.projects}</span>
         <button type="button" className="text-cyan hover:underline" onClick={() => persistCollapsed(new Set())}>
-          Abrir todos
+          {t.common.openAll}
         </button>
         <span className="text-line">·</span>
         <button
@@ -403,7 +408,7 @@ export function HoursMatrixEditor({
           className="text-cyan hover:underline"
           onClick={() => persistCollapsed(new Set(projects.map((project) => project.key)))}
         >
-          Cerrar todos
+          {t.common.closeAll}
         </button>
       </div>
 
@@ -423,7 +428,7 @@ export function HoursMatrixEditor({
                 style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
               >
                 <TimelineColumnHeader
-                  label="Cliente"
+                  label={t.hours.client}
                   sortKey="client"
                   currentSort={sort}
                   onSort={setSortKey}
@@ -433,7 +438,7 @@ export function HoursMatrixEditor({
                 className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
                 style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
               >
-                <span className="font-medium text-muted">Estado</span>
+                <span className="font-medium text-muted">{t.hours.status}</span>
               </th>
               <th
                 className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
@@ -444,7 +449,7 @@ export function HoursMatrixEditor({
                 }}
               >
                 <TimelineColumnHeader
-                  label="Proyecto"
+                  label={t.hours.project}
                   sortKey="project"
                   currentSort={sort}
                   onSort={setSortKey}
@@ -452,7 +457,7 @@ export function HoursMatrixEditor({
               </th>
               <th className="sticky top-16 z-40 border-b border-line bg-paper px-3 py-2.5 text-left">
                 <TimelineColumnHeader
-                  label="Equipo"
+                  label={t.hours.team}
                   sortKey="person"
                   currentSort={sort}
                   onSort={setSortKey}
@@ -462,7 +467,7 @@ export function HoursMatrixEditor({
                 PROY
               </th>
               <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
-                <Tip label="Suma de todos los meses cargados, incluido 2025. No depende de la ventana visible.">
+                <Tip label={t.hours.realTip}>
                   <span tabIndex={0} className="cursor-help outline-none">
                     REAL
                   </span>
@@ -477,7 +482,7 @@ export function HoursMatrixEditor({
                   onClick={() => shift(-1)}
                   disabled={start <= 0}
                   className="flex h-11 w-full items-center justify-center text-navy hover:text-cyan disabled:cursor-default disabled:text-line"
-                  aria-label="Mes anterior"
+                  aria-label={t.common.prevMonth}
                 >
                   <AngleIcon direction="left" />
                 </button>
@@ -491,8 +496,8 @@ export function HoursMatrixEditor({
                       current ? "bg-[#ABE2FF] text-cyan" : "bg-paper text-muted"
                     }`}
                   >
-                    {formatMonthLabel(month.slice(0, 7))}
-                    {current ? <div className="text-xs font-normal normal-case">hoy</div> : null}
+                    {formatMonthLabel(month.slice(0, 7), t.monthsShort)}
+                    {current ? <div className="text-xs font-normal normal-case">{t.common.today}</div> : null}
                   </th>
                 );
               })}
@@ -502,7 +507,7 @@ export function HoursMatrixEditor({
                   onClick={() => shift(1)}
                   disabled={end >= months.length - 1}
                   className="flex h-11 w-full items-center justify-center text-navy hover:text-cyan disabled:cursor-default disabled:text-line"
-                  aria-label="Mes siguiente"
+                  aria-label={t.common.nextMonth}
                 >
                   <AngleIcon direction="right" />
                 </button>
@@ -513,7 +518,7 @@ export function HoursMatrixEditor({
             {view.length === 0 ? (
               <tr>
                 <td colSpan={8 + visibleMonths.length} className="px-4 py-8 text-muted">
-                  No hay proyectos con esos filtros.
+                  {t.hours.emptyFilters}
                 </td>
               </tr>
             ) : (
@@ -571,16 +576,13 @@ export function HoursMatrixEditor({
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-merge-title" className="text-lg font-medium text-ink">
-              Unificar {mergeFrom.project}
+              {fill(t.hours.mergeTitle, { project: mergeFrom.project })}
             </h2>
-            <p className="text-sm text-muted">
-              Las horas de las personas en común se suman al proyecto elegido. Quienes solo están en{" "}
-              {mergeFrom.project} pasan ahí, y ese nombre queda como vínculo para la próxima carga.
-            </p>
+            <p className="text-sm text-muted">{fill(t.hours.mergeBody, { project: mergeFrom.project })}</p>
             <FormSelect
               key={mergeFrom.key}
               defaultValue=""
-              placeholder="Elegí un proyecto"
+              placeholder={t.hours.pickProject}
               onChange={setMergeTo}
               options={projects
                 .filter((project) => project.key !== mergeFrom.key)
@@ -591,7 +593,7 @@ export function HoursMatrixEditor({
             />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" disabled={pending} onClick={() => setMergeFrom(null)}>
-                Cancelar
+                {t.common.cancel}
               </Button>
               <Button
                 type="button"
@@ -616,12 +618,12 @@ export function HoursMatrixEditor({
                       setProyEdits({});
                       router.refresh();
                     } catch (err) {
-                      setError(err instanceof Error ? err.message : "No se pudo unificar");
+                      setError(err instanceof Error ? err.message : t.hours.mergeFailed);
                     }
                   });
                 }}
               >
-                Confirmar
+                {t.common.confirm}
               </Button>
             </div>
           </div>
@@ -641,15 +643,12 @@ export function HoursMatrixEditor({
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-edit-title" className="text-lg font-medium text-ink">
-              ¿Editar horas de personas a mano?
+              {t.hours.editTitle}
             </h2>
-            <p className="text-sm text-muted">
-              Lo ideal es que las horas mensuales se sincronicen desde Drive/Toggl. Si las editás acá,
-              podés pisar o desalinearte del origen. ¿Seguro que querés activar la edición manual?
-            </p>
+            <p className="text-sm text-muted">{t.hours.editBody}</p>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setConfirmOpen(false)}>
-                Cancelar
+                {t.common.cancel}
               </Button>
               <Button
                 type="button"
@@ -659,7 +658,7 @@ export function HoursMatrixEditor({
                   setEditActuals(true);
                 }}
               >
-                Sí, editar a mano
+                {t.hours.editYes}
               </Button>
             </div>
           </div>
@@ -706,6 +705,7 @@ function ProjectRows({
   onStatus: (bucket: HoursStatusBucket) => void;
   startTransition: (fn: () => void | Promise<void>) => void;
 }) {
+  const { t } = useI18n();
   const dif = estimated - real;
   return (
     <>
@@ -718,7 +718,7 @@ function ProjectRows({
             <button
               type="button"
               aria-expanded={open}
-              aria-label={`${open ? "Cerrar" : "Abrir"} ${project.project}`}
+              aria-label={fill(open ? t.hours.closeProject : t.hours.openProject, { project: project.project })}
               onClick={onToggle}
               className="shrink-0 text-muted hover:text-navy"
             >
@@ -736,17 +736,17 @@ function ProjectRows({
           {canEditProy ? (
             <select
               value={hoursStatusBucket(project.sheetStatus)}
-              aria-label={`Estado de ${project.project}`}
+              aria-label={`${t.hours.status} ${project.project}`}
               disabled={pending}
               onChange={(event) => onStatus(event.target.value as HoursStatusBucket)}
               className="w-full truncate rounded-md border border-line bg-paper px-1 py-0.5 text-sm text-navy outline-none focus:border-cyan"
             >
-              <option value="activo">Activo</option>
-              <option value="terminado">Terminado</option>
-              <option value="sin">Sin estado</option>
+              <option value="activo">{t.hoursStatus.activo}</option>
+              <option value="terminado">{t.hoursStatus.terminado}</option>
+              <option value="sin">{t.hoursStatus.sin}</option>
             </select>
           ) : (
-            <span className="block truncate text-navy">{hoursStatusLabel(project.sheetStatus)}</span>
+            <span className="block truncate text-navy">{hoursStatusLabel(project.sheetStatus, t.hoursStatus)}</span>
           )}
         </td>
         <td
@@ -763,7 +763,7 @@ function ProjectRows({
                 {project.projectId ? (
                   <MarqueeText
                     text={project.project}
-                    href={`/proyectos/${project.projectId}`}
+                    href={`/projects/${project.projectId}`}
                     className="text-ink hover:text-cyan"
                   />
                 ) : (
@@ -774,7 +774,7 @@ function ProjectRows({
             </div>
             {canEditProy ? (
               <button type="button" onClick={onUnify} className="text-xs font-medium text-cyan hover:underline">
-                Unificar
+                {t.hours.unify}
               </button>
             ) : null}
           </div>
@@ -836,10 +836,11 @@ function ProjectRows({
 }
 
 function HoursLinkMark({ issue }: { issue: HoursLinkIssue }) {
+  const { t } = useI18n();
   const label =
     issue === "unknown"
-      ? "Proyecto - cliente no reconocido, es necesario unificar con un proyecto existente"
-      : "Es necesario vincular este proyecto desde la lista de proyectos";
+      ? t.hours.unknownProject
+      : t.hours.needLink;
   const tone = issue === "unknown" ? "border-danger text-danger" : "border-cyan text-cyan";
   return (
     <Tip label={label}>
@@ -872,6 +873,7 @@ function AddPersonRow({
   startTransition: (fn: () => void | Promise<void>) => void;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [personId, setPersonId] = useState("");
   const taken = new Set(memberIds);
@@ -905,7 +907,7 @@ function AddPersonRow({
               className={`${fieldControlClass} max-w-xs`}
               aria-label={`Persona para ${project.project}`}
             >
-              <option value="">{options.length === 0 ? "No hay más personas" : "Elegí una persona"}</option>
+              <option value="">{options.length === 0 ? t.hours.noMorePeople : t.hours.pickPerson}</option>
               {options.map((person) => (
                 <option key={person.id} value={person.id}>
                   {person.name}
@@ -931,12 +933,12 @@ function AddPersonRow({
                     setOpen(false);
                     router.refresh();
                   } catch (err) {
-                    onError(err instanceof Error ? err.message : "No se pudo agregar la persona");
+                    onError(err instanceof Error ? err.message : t.hours.addPersonFailed);
                   }
                 });
               }}
             >
-              Guardar
+              {t.common.save}
             </Button>
             <button
               type="button"
@@ -946,7 +948,7 @@ function AddPersonRow({
                 setPersonId("");
               }}
             >
-              Cancelar
+              {t.common.cancel}
             </button>
           </div>
         ) : (
@@ -987,6 +989,7 @@ function PersonRow({
   onMonth: (personId: string, month: string, hours: number) => void;
   startTransition: (fn: () => void) => void;
 }) {
+  const { t } = useI18n();
   const real = sumHours(person.hoursByMonth);
   const dif = person.estimatedHours - real;
 
@@ -1001,7 +1004,7 @@ function PersonRow({
         projectId: project.projectId,
         estimatedHours: hours,
       })).catch((err) => {
-        onError(err instanceof Error ? err.message : "No se pudo guardar PROY");
+        onError(err instanceof Error ? err.message : t.hours.saveProyFailed);
         onProy(person.id, person.estimatedHours);
       });
     });
@@ -1019,7 +1022,7 @@ function PersonRow({
         monthStart: month,
         hours,
       })).catch((err) => {
-        onError(err instanceof Error ? err.message : "No se pudo guardar horas");
+        onError(err instanceof Error ? err.message : t.hours.saveHoursFailed);
         onMonth(person.id, month, person.hoursByMonth[month] ?? 0);
       });
     });
@@ -1049,7 +1052,7 @@ function PersonRow({
           hours={person.estimatedHours}
           editable={canEditProy}
           disabled={pending}
-          onInvalid={() => onError("PROY inválido. Usá formato 12:30 o 12.5")}
+          onInvalid={() => onError(t.hours.proyInvalid)}
           onCommit={saveProy}
         />
       </td>
@@ -1069,7 +1072,7 @@ function PersonRow({
             hours={monthHours(person.hoursByMonth, month)}
             editable={canEditActuals}
             disabled={pending}
-            onInvalid={() => onError("Horas inválidas. Usá formato 12:30 o 12.5")}
+            onInvalid={() => onError(t.hours.hoursInvalid)}
             onCommit={(hours) => saveMonth(month, hours)}
           />
         </td>

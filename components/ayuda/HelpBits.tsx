@@ -48,10 +48,16 @@ export function HelpSteps({ steps }: { steps: { title: string; body: ReactNode }
   );
 }
 
-export function HelpProblems({ items }: { items: { title: string; body: ReactNode }[] }) {
+export function HelpProblems({
+  title,
+  items,
+}: {
+  title: string;
+  items: { title: string; body: ReactNode }[];
+}) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium tracking-tight text-ink">Errores frecuentes</h2>
+      <h2 className="text-lg font-medium tracking-tight text-ink">{title}</h2>
       <ul className="space-y-3">
         {items.map((item) => (
           <li key={item.title}>
@@ -68,10 +74,16 @@ export function HelpProblems({ items }: { items: { title: string; body: ReactNod
   );
 }
 
-export function HelpSeeAlso({ links }: { links: { href: string; label: string }[] }) {
+export function HelpSeeAlso({
+  label,
+  links,
+}: {
+  label: string;
+  links: { href: string; label: string }[];
+}) {
   return (
     <p className="text-sm text-navy">
-      Ver también:{" "}
+      {label}:{" "}
       {links.map((link, index) => (
         <span key={link.href}>
           {index > 0 ? " · " : null}

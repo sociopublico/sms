@@ -2,6 +2,7 @@
 
 import { setUserPerson } from "../user-actions";
 import { FormSelect } from "@/components/ui/FormSelect";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type PersonOption = { id: string; display_name: string };
 
@@ -14,12 +15,13 @@ export function UserPersonCell({
   personId: string | null;
   people: PersonOption[];
 }) {
+  const { t } = useI18n();
   return (
     <FormSelect
       defaultValue={personId ?? ""}
-      placeholder="Sin vincular"
+      placeholder={t.users.unlinked}
       options={[
-        { value: "", label: "Sin vincular" },
+        { value: "", label: t.users.unlinked },
         ...people.map((person) => ({
           value: person.id,
           label: person.display_name,

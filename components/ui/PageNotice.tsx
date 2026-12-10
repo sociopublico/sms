@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function PageNotice({
   kind,
@@ -9,6 +12,7 @@ export function PageNotice({
   text: string;
   clearHref?: string;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="status"
@@ -18,7 +22,7 @@ export function PageNotice({
     >
       <p>{text}</p>
       {clearHref ? (
-        <Link href={clearHref} className="shrink-0 text-muted hover:text-navy" aria-label="Cerrar aviso">
+        <Link href={clearHref} className="shrink-0 text-muted hover:text-navy" aria-label={t.common.closeNotice}>
           ×
         </Link>
       ) : null}

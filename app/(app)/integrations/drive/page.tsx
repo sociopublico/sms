@@ -10,5 +10,5 @@ export default async function DriveIntegrationsPage({
   if (connected) params.set("connected", connected);
   if (error) params.set("error", error);
   const qs = params.toString();
-  redirect(qs ? `/horas/sync?${qs}` : "/horas/sync");
+  redirect(qs ? `/hours/sync?${qs}` : "/hours/sync");
 }

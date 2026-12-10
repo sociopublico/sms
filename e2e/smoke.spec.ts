@@ -24,11 +24,11 @@ test.describe("app autenticada", () => {
 
   const routes = [
     "/timeline",
-    "/proyectos",
-    "/personas",
-    "/carga",
-    "/horas",
-    "/horas/sync",
+    "/projects",
+    "/people",
+    "/workload",
+    "/hours",
+    "/hours/sync",
   ];
 
   for (const route of routes) {
@@ -47,7 +47,7 @@ test.describe("app autenticada", () => {
   });
 
   test("confirmación al ocultar persona", async ({ page }) => {
-    await page.goto("/personas");
+    await page.goto("/people");
     const trigger = page.getByRole("button", { name: "Ocultar" }).first();
     if (await trigger.count()) {
       await trigger.click();

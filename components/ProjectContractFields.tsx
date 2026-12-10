@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Field, fieldControlClass } from "@/components/ui/Field";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type ProjectContractValues = {
   partner: string | null;
@@ -22,45 +23,46 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
   const initialActual = defaults?.actual_end_on ?? initialEnd;
   const [endOn, setEndOn] = useState(initialEnd);
   const [actualEndOn, setActualEndOn] = useState(initialActual);
+  const { t } = useI18n();
   const [actualTouched, setActualTouched] = useState(
     Boolean(defaults?.actual_end_on && defaults.actual_end_on !== (defaults.end_on ?? null)),
   );
 
   return (
     <>
-      <Field label="Partner">
+      <Field label={t.projectForm.partner}>
         <input name="partner" defaultValue={defaults?.partner ?? ""} className={fieldControlClass} />
       </Field>
-      <Field label="Link a la propuesta" required>
+      <Field label={t.projectForm.proposalLink} required>
         <input
           name="proposal_url"
           type="url"
           inputMode="url"
           defaultValue={defaults?.proposal_url ?? ""}
           placeholder="https://"
-          title="Ingresá una URL que empiece con http:// o https://"
+          title={t.projectForm.urlHint}
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Carpeta general" required>
+      <Field label={t.projectForm.folder} required>
         <input
           name="drive_folder_url"
           type="url"
           inputMode="url"
           defaultValue={defaults?.drive_folder_url ?? ""}
           placeholder="https://"
-          title="Ingresá una URL que empiece con http:// o https://"
+          title={t.projectForm.urlHint}
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Duración prevista" required>
+      <Field label={t.projectForm.duration} required>
         <input
           name="planned_duration"
           defaultValue={defaults?.planned_duration ?? ""}
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Fecha de comienzo (kickoff)">
+      <Field label={t.projectForm.kickoffLong}>
         <input
           name="kickoff_on"
           type="date"
@@ -68,7 +70,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Fecha de finalización (contrato)" required>
+      <Field label={t.projectForm.contractEndLong} required>
         <input
           name="end_on"
           type="date"
@@ -81,7 +83,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Fecha de finalización real">
+      <Field label={t.projectForm.actualEndLong}>
         <input
           name="actual_end_on"
           type="date"
@@ -93,7 +95,7 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Agenda de pagos" required>
+      <Field label={t.projectForm.payments} required>
         <textarea
           name="payment_schedule"
           rows={4}
@@ -101,14 +103,14 @@ export function ProjectContractFields({ defaults }: { defaults?: Partial<Project
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Punto de cobro" required>
+      <Field label={t.projectForm.billing} required>
         <select name="billing_point" defaultValue={defaults?.billing_point ?? ""} className={fieldControlClass}>
-          <option value="">Sin definir</option>
-          <option value="spuy">SPUY</option>
-          <option value="spar">SPAR</option>
+          <option value="">{t.projectForm.unset}</option>
+          <option value="spuy">{t.billing.spuy}</option>
+          <option value="spar">{t.billing.spar}</option>
         </select>
       </Field>
-      <Field label="Comentarios">
+      <Field label={t.projectForm.comments}>
         <textarea
           name="comments"
           rows={3}
@@ -132,9 +134,12 @@ function formatDay(iso: string | null | undefined) {
   return `${day}/${month}/${year}`;
 }
 
-function billingLabel(value: string | null | undefined) {
-  if (value === "spuy") return "SPUY";
-  if (value === "spar") return "SPAR";
+function billingLabel(
+  value: string | null | undefined,
+  billing: { spuy: string; spar: string },
+) {
+  if (value === "spuy") return billing.spuy;
+  if (value === "spar") return billing.spar;
   return "—";
 }
 
@@ -149,17 +154,18 @@ function UrlOrDash({ href }: { href: string | null | undefined }) {
 }
 
 export function ProjectContractReadout({ values }: { values: ProjectContractValues }) {
+  const { t } = useI18n();
   const rows: { label: string; value: ReactNode }[] = [
-    { label: "Partner", value: dash(values.partner) },
-    { label: "Propuesta", value: <UrlOrDash href={values.proposal_url} /> },
-    { label: "Carpeta general", value: <UrlOrDash href={values.drive_folder_url} /> },
-    { label: "Duración prevista", value: dash(values.planned_duration) },
-    { label: "Kickoff", value: formatDay(values.kickoff_on) },
-    { label: "Finalización (contrato)", value: formatDay(values.end_on) },
-    { label: "Finalización real", value: formatDay(values.actual_end_on) },
-    { label: "Agenda de pagos", value: dash(values.payment_schedule) },
-    { label: "Punto de cobro", value: billingLabel(values.billing_point) },
-    { label: "Comentarios", value: dash(values.comments) },
+    { label: t.projectForm.partner, value: dash(values.partner) },
+    { label: t.projectForm.proposal, value: <UrlOrDash href={values.proposal_url} /> },
+    { label: t.projectForm.folder, value: <UrlOrDash href={values.drive_folder_url} /> },
+    { label: t.projectForm.duration, value: dash(values.planned_duration) },
+    { label: t.projectForm.kickoff, value: formatDay(values.kickoff_on) },
+    { label: t.projectForm.contractEnd, value: formatDay(values.end_on) },
+    { label: t.projectForm.actualEnd, value: formatDay(values.actual_end_on) },
+    { label: t.projectForm.payments, value: dash(values.payment_schedule) },
+    { label: t.projectForm.billing, value: billingLabel(values.billing_point, t.billing) },
+    { label: t.projectForm.comments, value: dash(values.comments) },
   ];
 
   return (

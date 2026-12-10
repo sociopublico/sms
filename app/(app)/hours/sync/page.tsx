@@ -1,9 +1,23 @@
 import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { HoursSyncPanel } from "@/components/HoursSyncPanel";
-import { noticeFromSearchParams, PageNotice } from "@/components/ui/PageNotice";
+import { PageNotice } from "@/components/ui/PageNotice";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { fill } from "@/lib/i18n/fill";
+import { getI18n } from "@/lib/i18n";
 import { monthLabelEs } from "@/lib/toggl-import";
+
+function noticeFromSearchParams(params: {
+  notice?: string;
+  noticeKind?: string;
+}): { kind: "ok" | "error"; text: string } | null {
+  const text = params.notice?.trim();
+  if (!text) return null;
+  return {
+    kind: params.noticeKind === "error" ? "error" : "ok",
+    text,
+  };
+}
 
 async function fetchPersonMonths(supabase: Awaited<ReturnType<typeof createClient>>) {
   const covered = new Set<string>();
@@ -28,6 +42,7 @@ export default async function HorasSyncPage({
   searchParams: Promise<{ connected?: string; error?: string; notice?: string; noticeKind?: string }>;
 }) {
   const session = await requirePeopleEditor();
+  const { t } = await getI18n();
   const { connected, error, notice, noticeKind } = await searchParams;
   const actionNotice = noticeFromSearchParams({ notice, noticeKind });
   const supabase = await createClient();
@@ -72,7 +87,7 @@ export default async function HorasSyncPage({
       personId: file.person_id,
       personName: personName ?? null,
       inferredMonth: file.inferred_month,
-      monthLabel: file.inferred_month ? monthLabelEs(file.inferred_month) : null,
+      monthLabel: file.inferred_month ? monthLabelEs(file.inferred_month, t.monthsSync) : null,
       status:
         file.status !== "synced" &&
         file.person_id &&
@@ -98,7 +113,7 @@ export default async function HorasSyncPage({
 
   for (const file of mapped) {
     const key = file.personId ?? `folder:${file.folderName}`;
-    const label = file.personName ?? `${file.folderName} (sin persona)`;
+    const label = file.personName ?? fill(t.sync.noPerson, { name: file.folderName });
     let group = byPerson.get(key);
     if (!group) {
       group = { personName: label, files: [], loaded: 0, pending: 0, incompatible: 0 };
@@ -117,27 +132,27 @@ export default async function HorasSyncPage({
   let banner: { kind: "ok" | "error"; text: string } | null = null;
   if (error) banner = { kind: "error", text: error };
   else if (connected === "1" && connection) {
-    banner = { kind: "ok", text: "Drive quedó conectado." };
+    banner = { kind: "ok", text: t.sync.driveConnected };
   } else if (connected === "1" && !connection) {
     banner = {
       kind: "error",
-      text: "Volviste de Google pero no se guardó tu conexión. Revisá el permiso y volvé a conectar.",
+      text: t.sync.googleReturn,
     };
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        title="Sync de horas"
-        description="Estado de los CSV por persona y carga de horas pendientes."
+        title={t.sync.title}
+        description={t.sync.description}
         actions={
-          <a href="/horas" className="text-sm font-medium text-cyan hover:text-cyan">
-            ← Matriz de horas
+          <a href="/hours" className="text-sm font-medium text-cyan hover:text-cyan">
+            {t.sync.matrixBack}
           </a>
         }
       />
       {actionNotice ? (
-        <PageNotice kind={actionNotice.kind} text={actionNotice.text} clearHref="/horas/sync" />
+        <PageNotice kind={actionNotice.kind} text={actionNotice.text} clearHref="/hours/sync" />
       ) : null}
       <HoursSyncPanel
         driveConnected={Boolean(connection)}

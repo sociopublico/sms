@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { err } from "@/lib/i18n";
 import { requireAdmin, type AppRole } from "@/lib/auth";
 import { toSocioEmail } from "@/lib/emails";
 import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";
 
-function parseRole(raw: string): AppRole {
+async function parseRole(raw: string): Promise<AppRole> {
   if (raw === "admin" || raw === "pmom" || raw === "pm" || raw === "staff" || raw === "member") return raw;
-  throw new Error("Permiso inválido.");
+  throw new Error(await err("roleInvalid"));
 }
 
 function parsePersonId(raw: FormDataEntryValue | null): string | null {
@@ -18,8 +19,8 @@ function parsePersonId(raw: FormDataEntryValue | null): string | null {
 }
 
 export async function addUser(formData: FormData) {
-  const email = toSocioEmail(String(formData.get("local_part") ?? ""));
-  const role = parseRole(String(formData.get("role") ?? "member"));
+  const email = await toSocioEmail(String(formData.get("local_part") ?? ""));
+  const role = await parseRole(String(formData.get("role") ?? "member"));
   const personId = parsePersonId(formData.get("person_id"));
   return withAudit(
     "users.add_user",
@@ -33,7 +34,7 @@ export async function addUser(formData: FormData) {
         p_set_person: true,
       });
       if (error) throw new Error(error.message);
-      revalidatePath("/usuarios");
+      revalidatePath("/users");
     },
     formPayload(formData),
     { type: "user", id: email },
@@ -41,7 +42,7 @@ export async function addUser(formData: FormData) {
 }
 
 export async function setUserRole(email: string, role: AppRole) {
-  const normalized = toSocioEmail(email);
+  const normalized = await toSocioEmail(email);
   return withAudit(
     "users.set_role",
     async () => {
@@ -52,7 +53,7 @@ export async function setUserRole(email: string, role: AppRole) {
         p_role: role,
       });
       if (error) throw new Error(error.message);
-      revalidatePath("/usuarios");
+      revalidatePath("/users");
     },
     { email: normalized, role },
     { type: "user", id: normalized },
@@ -60,7 +61,7 @@ export async function setUserRole(email: string, role: AppRole) {
 }
 
 export async function setUserPerson(email: string, personId: string | null) {
-  const normalized = toSocioEmail(email);
+  const normalized = await toSocioEmail(email);
   return withAudit(
     "users.set_person",
     async () => {
@@ -71,7 +72,7 @@ export async function setUserPerson(email: string, personId: string | null) {
         p_person_id: personId,
       });
       if (error) throw new Error(error.message);
-      revalidatePath("/usuarios");
+      revalidatePath("/users");
     },
     { email: normalized, person_id: personId },
     { type: "user", id: normalized },

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { DRIVE_CONNECT_NEXT, DRIVE_OAUTH_SCOPES } from "@/lib/drive-constants";
+import { useI18n } from "@/lib/i18n/provider";
 
 const OAUTH_NEXT_COOKIE = "sms_oauth_next";
 
@@ -11,6 +12,7 @@ function setOauthNextCookie(path: string) {
 }
 
 export function ConnectDriveButton() {
+  const { t } = useI18n();
   async function connect() {
     const supabase = createClient();
     const origin = window.location.origin;
@@ -33,7 +35,7 @@ export function ConnectDriveButton() {
 
   return (
     <Button type="button" variant="primary" onClick={connect}>
-      Conectar mi cuenta de Google
+      {t.sync.connect}
     </Button>
   );
 }

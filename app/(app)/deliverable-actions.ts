@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { err } from "@/lib/i18n";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";
@@ -8,13 +9,13 @@ import { parseOptionalHttpUrl } from "@/lib/urls";
 
 async function assertProjectEditor() {
   const session = await requireSession();
-  if (!session.canEditProjects) throw new Error("No tenés permiso para editar.");
+  if (!session.canEditProjects) throw new Error(await err("noEdit"));
   return { supabase: await createClient(), session };
 }
 
-function parseDeliverableKind(formData: FormData) {
+async function parseDeliverableKind(formData: FormData) {
   const kind = String(formData.get("kind") ?? "");
-  if (kind !== "product" && kind !== "hours") throw new Error("El tipo de entregable es obligatorio.");
+  if (kind !== "product" && kind !== "hours") throw new Error(await err("deliverableKind"));
   return kind;
 }
 
@@ -27,27 +28,27 @@ function parseCheckbox(formData: FormData, name: string) {
   return formData.get(name) === "true";
 }
 
-function parseInvoicePercent(formData: FormData) {
+async function parseInvoicePercent(formData: FormData) {
   const raw = String(formData.get("invoice_percent") ?? "").trim();
   if (!raw) return 0;
   const value = Number(raw.replace(",", "."));
-  if (!Number.isFinite(value) || value < 0) throw new Error("El porcentaje de facturación es inválido.");
+  if (!Number.isFinite(value) || value < 0) throw new Error(await err("percentInvalid"));
   return value;
 }
 
-function parseSortOrder(formData: FormData) {
+async function parseSortOrder(formData: FormData) {
   const raw = String(formData.get("sort_order") ?? "").trim();
   if (!raw) return 0;
   const value = Number.parseInt(raw, 10);
-  if (!Number.isFinite(value)) throw new Error("El orden es inválido.");
+  if (!Number.isFinite(value)) throw new Error(await err("orderInvalid"));
   return value;
 }
 
 function revalidateDeliverablePaths(workstreamId: string) {
   revalidatePath(`/workstreams/${workstreamId}`);
-  revalidatePath("/proyectos");
+  revalidatePath("/projects");
   revalidatePath("/timeline");
-  revalidatePath("/staff");
+  revalidatePath("/deliverables");
 }
 
 export async function createDeliverable(formData: FormData) {
@@ -57,8 +58,8 @@ export async function createDeliverable(formData: FormData) {
       const { supabase } = await assertProjectEditor();
       const workstreamId = String(formData.get("workstream_id") ?? "").trim();
       const description = String(formData.get("description") ?? "").trim();
-      if (!workstreamId) throw new Error("El workstream es obligatorio.");
-      if (!description) throw new Error("La descripción es obligatoria.");
+      if (!workstreamId) throw new Error(await err("workstreamRequired"));
+      if (!description) throw new Error(await err("descriptionRequired"));
 
       const { data: last } = await supabase
         .from("deliverables")
@@ -71,12 +72,12 @@ export async function createDeliverable(formData: FormData) {
 
       const { error } = await supabase.from("deliverables").insert({
         workstream_id: workstreamId,
-        kind: parseDeliverableKind(formData),
+        kind: await parseDeliverableKind(formData),
         description,
         triggers_invoice: parseCheckbox(formData, "triggers_invoice"),
-        invoice_percent: parseInvoicePercent(formData),
+        invoice_percent: await parseInvoicePercent(formData),
         delivery_on: parseOptionalDate(formData, "delivery_on"),
-        url: parseOptionalHttpUrl(String(formData.get("url") ?? ""), "El link del entregable"),
+        url: await parseOptionalHttpUrl(String(formData.get("url") ?? ""), "deliverableLink"),
         invoiced: parseCheckbox(formData, "invoiced"),
         sort_order: (last?.sort_order ?? -1) + 1,
       });
@@ -96,20 +97,20 @@ export async function updateDeliverable(formData: FormData) {
       const id = String(formData.get("id") ?? "").trim();
       const workstreamId = String(formData.get("workstream_id") ?? "").trim();
       const description = String(formData.get("description") ?? "").trim();
-      if (!id || !workstreamId) throw new Error("El entregable es obligatorio.");
-      if (!description) throw new Error("La descripción es obligatoria.");
+      if (!id || !workstreamId) throw new Error(await err("deliverableRequired"));
+      if (!description) throw new Error(await err("descriptionRequired"));
 
       const patch: Record<string, unknown> = {
-        kind: parseDeliverableKind(formData),
+        kind: await parseDeliverableKind(formData),
         description,
         triggers_invoice: parseCheckbox(formData, "triggers_invoice"),
-        invoice_percent: parseInvoicePercent(formData),
+        invoice_percent: await parseInvoicePercent(formData),
         delivery_on: parseOptionalDate(formData, "delivery_on"),
-        url: parseOptionalHttpUrl(String(formData.get("url") ?? ""), "El link del entregable"),
+        url: await parseOptionalHttpUrl(String(formData.get("url") ?? ""), "deliverableLink"),
         invoiced: parseCheckbox(formData, "invoiced"),
       };
       if (formData.has("sort_order")) {
-        patch.sort_order = parseSortOrder(formData);
+        patch.sort_order = await parseSortOrder(formData);
       }
 
       const { error } = await supabase
@@ -152,7 +153,7 @@ export async function setDeliverableInvoiced(
     "deliverables.set_invoiced",
     async () => {
       const { supabase } = await assertProjectEditor();
-      if (!deliverableId || !workstreamId) throw new Error("El entregable es obligatorio.");
+      if (!deliverableId || !workstreamId) throw new Error(await err("deliverableRequired"));
       const { error } = await supabase
         .from("deliverables")
         .update({ invoiced })

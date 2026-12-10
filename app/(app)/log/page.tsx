@@ -14,14 +14,21 @@ import { AuditDetail } from "./AuditDetail";
 import { Card } from "@/components/ui/Card";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { fill } from "@/lib/i18n/fill";
+import { getI18n } from "@/lib/i18n";
+import type { Dictionary } from "@/lib/i18n";
 
-function roleLabel(role: string | null) {
-  if (role === "admin") return "Admin";
-  if (role === "pmom") return "PMom";
-  if (role === "pm") return "PM";
-  if (role === "staff") return "Staff";
-  if (role === "member") return "Lector";
-  if (role === "cursor") return "agente";
+function roleLabel(role: string | null, roles: Dictionary["roles"]) {
+  if (
+    role === "admin" ||
+    role === "pmom" ||
+    role === "pm" ||
+    role === "staff" ||
+    role === "member" ||
+    role === "cursor"
+  ) {
+    return roles[role];
+  }
   return role ?? "—";
 }
 
@@ -190,6 +197,7 @@ export default async function LogPage({
   searchParams: Promise<{ kind?: string; user?: string; from?: string; to?: string }>;
 }) {
   await requireAdmin();
+  const { t, locale } = await getI18n();
   const { kind, user, from, to } = await searchParams;
   const selectedKind = logKind(kind);
   const supabase = await createClient();
@@ -210,8 +218,8 @@ export default async function LogPage({
   return (
     <div className="mx-auto w-full max-w-[1080px] space-y-6">
       <PageHeader
-        title="Log"
-        description="Vistas y modificaciones, con el texto del botón. Cada modificación se puede revertir. Varias filas del mismo botón cuentan como una sola acción."
+        title={t.log.title}
+        description={t.log.description}
       />
       <UrlFilterBar
         basePath="/log"
@@ -224,34 +232,34 @@ export default async function LogPage({
         fields={[
           {
             key: "kind",
-            label: "Tipo",
+            label: t.log.kind,
             type: "single",
             options: [
-              { value: "vista", label: "Vista" },
-              { value: "modificacion", label: "Modificación" },
+              { value: "vista", label: t.log.view },
+              { value: "modificacion", label: t.log.change },
             ],
           },
-          { key: "user", label: "Usuario", type: "text", placeholder: "mail o Cursor" },
-          { key: "from", label: "Desde", type: "date" },
-          { key: "to", label: "Hasta", type: "date" },
+          { key: "user", label: t.log.user, type: "text", placeholder: t.log.userPlaceholder },
+          { key: "from", label: t.log.from, type: "date" },
+          { key: "to", label: t.log.to, type: "date" },
         ]}
       />
       <Card className="overflow-x-auto overflow-y-clip">
         <table className="w-full min-w-[52rem] border-collapse text-sm">
           <thead>
             <tr className="text-left text-muted">
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Cuando</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Quién</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Acción</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Detalle</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">Revertir</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.when}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.who}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.action}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.detail}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.revert}</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-muted">
-                  No hay eventos con esos filtros.
+                  {t.log.empty}
                 </td>
               </tr>
             ) : (
@@ -260,23 +268,23 @@ export default async function LogPage({
                 const ids = (event.ids?.length ? event.ids : [event.id]).join(",");
                 return (
                   <tr key={event.id} className="border-b border-line last:border-0">
-                    <td className="whitespace-nowrap px-4 py-3 text-navy">{formatLogWhen(event.at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-navy">{formatLogWhen(event.at, locale)}</td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">
                         {event.actor_email === "Cursor" ? "Cursor" : (event.actor_email ?? "—")}
                       </div>
-                      <div className="text-muted">{roleLabel(event.actor_role)}</div>
+                      <div className="text-muted">{roleLabel(event.actor_role, t.roles)}</div>
                     </td>
                     <td className="px-4 py-3 text-navy">
                       <div className="text-xs font-medium uppercase tracking-wide text-muted">
-                        {auditKindLabel(kindOf)}
+                        {auditKindLabel(kindOf, t.audit)}
                       </div>
-                      <div>{auditActionTitle(event.action, event.path, event.payload)}</div>
+                      <div>{auditActionTitle(event.action, event.path, event.payload, t.audit)}</div>
                       {event.ok === false ? (
                         <p className="mt-1 text-sm text-ink">
-                          {readableAuditError(event.error)
-                            ? `Falló: ${readableAuditError(event.error)}`
-                            : "Falló, sin detalle del error."}
+                          {readableAuditError(event.error, t.audit)
+                            ? fill(t.log.failed, { reason: readableAuditError(event.error, t.audit) ?? "" })
+                            : t.log.failedBare}
                         </p>
                       ) : null}
                       {event.path && kindOf === "vista" ? <div className="text-muted">{event.path}</div> : null}
@@ -294,8 +302,9 @@ export default async function LogPage({
                           },
                           lookups,
                           event.group_count,
+                          t.audit,
                         )}
-                        error={readableAuditError(event.error)}
+                        error={readableAuditError(event.error, t.audit)}
                         eventIds={ids}
                         canRevert={false}
                         reverted={false}
@@ -311,9 +320,9 @@ export default async function LogPage({
                           reverted={false}
                         />
                       ) : event.reverted_at ? (
-                        <p className="text-xs text-muted">Revertido</p>
+                        <p className="text-xs text-muted">{t.log.reverted}</p>
                       ) : kindOf === "modificacion" && event.ok && event.action.startsWith("db.") ? (
-                        <p className="text-xs text-muted">Sin datos para revertir</p>
+                        <p className="text-xs text-muted">{t.log.noSnapshot}</p>
                       ) : (
                         <p className="text-muted">—</p>
                       )}

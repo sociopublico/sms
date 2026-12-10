@@ -11,6 +11,7 @@ import {
 } from "@/lib/dates";
 import { TimelineGrid, type TimelineRow, type TimelineStaff, type TimelineTask } from "@/components/TimelineGrid";
 import { readWeekTask } from "@/lib/timeline-weeks";
+import { getI18n } from "@/lib/i18n";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export default async function TimelinePage({
@@ -19,6 +20,7 @@ export default async function TimelinePage({
   searchParams: Promise<{ start?: string }>;
 }) {
   const session = await requireSession();
+  const { t } = await getI18n();
   const { start } = await searchParams;
   const windowStart = start ?? toISODate(addWeeks(mondayOf(new Date()), -4));
   const rangeStart = toISODate(addWeeks(new Date(`${windowStart}T00:00:00Z`), -TIMELINE_WEEK_BUFFER));
@@ -111,7 +113,7 @@ export default async function TimelinePage({
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Timeline" />
+      <PageHeader title={t.timeline.title} />
       <Suspense fallback={null}>
         <TimelineGrid
           weeks={weeks}

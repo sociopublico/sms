@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
+import { LocaleSwitch } from "@/components/LocaleSwitch";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/i18n/provider";
 
 function readAuthError() {
   const query = new URLSearchParams(window.location.search);
@@ -14,25 +16,26 @@ function readAuthError() {
   return { error, errorCode, description };
 }
 
-function messageForAuthError(error: string | null, description: string | null) {
+function messageForAuthError(
+  error: string | null,
+  description: string | null,
+  copy: { dbError: string; failedGoogle: string },
+) {
   const text = `${error ?? ""} ${description ?? ""}`.toLowerCase();
-  if (text.includes("saving new user") || text.includes("database error")) {
-    return "Google te autenticó, pero no se pudo crear tu usuario en el sistema. Entrá con la cuenta @sociopublico.com (no una Gmail personal) o avisale a un admin.";
-  }
-  if (error === "auth" || error === "server_error" || error === "access_denied") {
-    return "No se pudo completar el login. Entrá con tu cuenta Google de @sociopublico.com.";
-  }
+  if (text.includes("saving new user") || text.includes("database error")) return copy.dbError;
+  if (error === "auth" || error === "server_error" || error === "access_denied") return copy.failedGoogle;
   return null;
 }
 
 export default function LoginPage() {
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const { error: authError, errorCode, description } = readAuthError();
     if (!authError && !description) return;
 
-    const message = messageForAuthError(authError, description) ?? "No se pudo completar el login.";
+    const message = messageForAuthError(authError, description, t.login) ?? t.login.failed;
     queueMicrotask(() => setError(message));
 
     const supabase = createClient();
@@ -54,7 +57,7 @@ export default function LoginPage() {
     url.search = "";
     url.hash = "";
     window.history.replaceState({}, "", url.pathname);
-  }, []);
+  }, [t.login]);
 
   async function signIn() {
     const supabase = createClient();
@@ -72,17 +75,18 @@ export default function LoginPage() {
     <div className="flex min-h-full items-center justify-center bg-canvas px-6">
       <div className="w-full max-w-md rounded-3xl border border-line bg-paper p-10">
         <BrandMark className="h-10 w-10" />
-        <h1 className="mt-6 text-2xl font-medium tracking-tight text-ink">Socio Management System</h1>
-        <p className="mt-2 text-sm text-muted">
-          Entrá con tu cuenta Google de @sociopublico.com.
-        </p>
+        <div className="mt-6 flex items-start justify-between gap-4">
+          <h1 className="text-2xl font-medium tracking-tight text-ink">Socio Management System</h1>
+          <LocaleSwitch className="mt-1 shrink-0" />
+        </div>
+        <p className="mt-2 text-sm text-muted">{t.login.lead}</p>
         {error ? <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
         <Button type="button" variant="primary" onClick={signIn} className="mt-8 w-full">
-          Continuar con Google
+          {t.login.continue}
         </Button>
         <p className="mt-6 text-center text-sm text-muted">
-          <a href="/reportar-horas" className="font-medium text-cyan hover:underline">
-            Cómo reportar las horas en Toggl
+          <a href="/report-hours" className="font-medium text-cyan hover:underline">
+            {t.login.reportLink}
           </a>
         </p>
       </div>

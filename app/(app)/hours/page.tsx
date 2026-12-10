@@ -2,6 +2,8 @@ import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { HoursMatrixEditor } from "@/components/HoursMatrixEditor";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { fill } from "@/lib/i18n/fill";
+import { getI18n } from "@/lib/i18n";
 import { monthLabelEs } from "@/lib/toggl-import";
 
 type PersonJoin = { display_name: string } | { display_name: string }[] | null;
@@ -74,6 +76,7 @@ async function fetchPages<T>(
 
 export default async function HorasPage() {
   const session = await requirePeopleEditor();
+  const { t } = await getI18n();
   const supabase = await createClient();
 
   const [entries, budgets, statuses, { data: people }] = await Promise.all([
@@ -227,18 +230,21 @@ export default async function HorasPage() {
 
   const rangeLabel =
     months.length > 0
-      ? `${monthLabelEs(months[0])} – ${monthLabelEs(months[months.length - 1])}`
+      ? fill(t.hours.range, {
+          from: monthLabelEs(months[0], t.monthsSync),
+          to: monthLabelEs(months[months.length - 1], t.monthsSync),
+        })
       : null;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Horas"
-        description="PROY contra las horas reales de todos los meses, incluido 2025. Las columnas son una ventana: las flechas mueven mes a mes."
+        title={t.hours.title}
+        description={t.hours.description}
         actions={
           session.canEditPeople ? (
-            <a href="/horas/sync" className="text-sm font-medium text-cyan hover:text-cyan">
-              Sync CSV →
+            <a href="/hours/sync" className="text-sm font-medium text-cyan hover:text-cyan">
+              {t.hours.syncCsv}
             </a>
           ) : null
         }
@@ -266,7 +272,7 @@ export default async function HorasPage() {
         }))}
       />
       <p className="text-sm text-muted">
-        {(people ?? []).length} personas en catálogo · {projectRows.length} proyectos
+        {fill(t.hours.catalogLine, { people: (people ?? []).length, projects: projectRows.length })}
         {rangeLabel ? ` · ${rangeLabel}` : ""}
       </p>
     </div>

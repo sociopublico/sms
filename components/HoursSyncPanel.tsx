@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageNotice } from "@/components/ui/PageNotice";
 import { formatHoursLoadNotice } from "@/lib/hours-redirects";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 type SyncFile = {
   id: string;
@@ -43,6 +45,7 @@ export function HoursSyncPanel({
   banner?: { kind: "ok" | "error"; text: string } | null;
   groups: SyncGroup[];
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [openPeople, setOpenPeople] = useState<Record<string, boolean>>({});
   const [pending, startTransition] = useTransition();
@@ -57,7 +60,7 @@ export function HoursSyncPanel({
     const params = new URLSearchParams();
     params.set("notice", text);
     params.set("noticeKind", kind);
-    router.replace(`/horas/sync?${params.toString()}`);
+    router.replace(`/hours/sync?${params.toString()}`);
     router.refresh();
   }
 
@@ -67,9 +70,9 @@ export function HoursSyncPanel({
     startTransition(async () => {
       try {
         const message = await action();
-        finishWithNotice(message || "Listo.");
+        finishWithNotice(message || t.common.done);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Error");
+        setError(err instanceof Error ? err.message : t.common.error);
       } finally {
         setBusyKey(null);
       }
@@ -78,7 +81,7 @@ export function HoursSyncPanel({
 
   return (
     <div className="space-y-6">
-      {banner ? <PageNotice kind={banner.kind} text={banner.text} clearHref="/horas/sync" /> : null}
+      {banner ? <PageNotice kind={banner.kind} text={banner.text} clearHref="/hours/sync" /> : null}
 
       {driveConnected ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -89,11 +92,15 @@ export function HoursSyncPanel({
             onClick={() =>
               run("register", async () => {
                 const result = await callAction(registerDriveHoursFiles());
-                return `Estado actualizado: ${result.upserted} archivos · ${result.syncedHistorical} históricos · ${result.pending} pendientes.`;
+                return fill(t.sync.updated, {
+                  files: result.upserted,
+                  historical: result.syncedHistorical,
+                  pending: result.pending,
+                });
               })
             }
           >
-            {busyKey === "register" ? "Actualizando…" : "Actualizar estado CSVs"}
+            {busyKey === "register" ? t.sync.refreshing : t.sync.refresh}
           </Button>
           {isAdmin ? (
             <Button
@@ -103,14 +110,17 @@ export function HoursSyncPanel({
               onClick={() =>
                 run("sheet", async () => {
                   const result = await callAction(importHoursSheet());
-                  return (
-                    `Tabla pisada: ${result.budgetsUpserted} PROY · ${result.entriesUpserted} entries` +
-                    (result.skippedPersonRows ? ` · salteadas ${result.skippedPersonRows}` : "")
-                  );
+                  return fill(t.sync.overwritten, {
+                    budgets: result.budgetsUpserted,
+                    entries: result.entriesUpserted,
+                    skipped: result.skippedPersonRows
+                      ? fill(t.sync.skippedBit, { count: result.skippedPersonRows })
+                      : "",
+                  });
                 })
               }
             >
-              {busyKey === "sheet" ? "Importando…" : "Pisar tabla de horas"}
+              {busyKey === "sheet" ? t.sync.overwriting : t.sync.overwrite}
             </Button>
           ) : null}
         </div>
@@ -121,12 +131,12 @@ export function HoursSyncPanel({
       {busyKey ? (
         <p className="text-sm text-muted" role="status">
           {busyKey === "register"
-            ? "Actualizando el estado de los CSV…"
+            ? t.sync.refreshingLong
             : busyKey === "sheet"
-              ? "Importando la planilla de horas…"
+              ? t.sync.overwritingLong
               : busyKey.startsWith("skip:")
-                ? "Omitiendo el CSV…"
-                : "Cargando el CSV…"}
+                ? t.sync.skippingCsv
+                : t.sync.loadingCsv}
         </p>
       ) : null}
 
@@ -134,8 +144,8 @@ export function HoursSyncPanel({
 
       {driveConnected && groups.length === 0 ? (
         <EmptyState
-          title="Todavía no hay CSVs indexados"
-          description="Usá “Actualizar estado CSVs” para leer las carpetas de Drive."
+          title={t.sync.emptyTitle}
+          description={t.sync.emptyBody}
         />
       ) : driveConnected ? (
         <ul className="space-y-3">
@@ -155,17 +165,17 @@ export function HoursSyncPanel({
                   <span className="min-w-0 flex-1 font-medium text-ink">{group.personName}</span>
                   <span className="flex flex-wrap gap-1.5">
                     <CountPill
-                      label="cargados"
+                      label={t.sync.loaded}
                       count={group.loaded}
                       className="bg-green/15 text-ink"
                     />
                     <CountPill
-                      label="pendientes"
+                      label={t.sync.pending}
                       count={group.pending}
                       className="bg-cyan/10 text-cyan"
                     />
                     <CountPill
-                      label="no compatibles"
+                      label={t.sync.incompatible}
                       count={group.incompatible}
                       className="bg-danger/10 text-ink"
                     />
@@ -182,7 +192,7 @@ export function HoursSyncPanel({
                         <StatusBadge status={file.status} noMonth={!file.inferredMonth} />
                         <span className="min-w-0 flex-1 text-navy">
                           <span className="font-medium text-ink">
-                            {file.monthLabel ?? "sin mes"}
+                            {file.monthLabel ?? t.sync.noMonth}
                           </span>
                           <span className="text-muted"> · {file.fileName}</span>
                           {file.errorMessage ? (
@@ -200,11 +210,11 @@ export function HoursSyncPanel({
                                 onClick={() =>
                                   run(`load:${file.id}`, async () => {
                                     const result = await callAction(loadDriveHoursFile(file.id));
-                                    return formatHoursLoadNotice(result.knownProjects, result.unknownProjects);
+                                    return formatHoursLoadNotice(result.knownProjects, result.unknownProjects, t.sync);
                                   })
                                 }
                               >
-                                {busyKey === `load:${file.id}` ? "Cargando…" : "Cargar"}
+                                {busyKey === `load:${file.id}` ? t.sync.loading : t.sync.load}
                               </Button>
                             ) : null}
                             <Button
@@ -215,11 +225,11 @@ export function HoursSyncPanel({
                               onClick={() =>
                                 run(`skip:${file.id}`, async () => {
                                   await callAction(markDriveHoursFileSkipped(file.id));
-                                  return `Omitido: ${file.fileName}`;
+                                  return fill(t.sync.skippedFile, { name: file.fileName });
                                 })
                               }
                             >
-                              {busyKey === `skip:${file.id}` ? "Omitiendo…" : "Skip"}
+                              {busyKey === `skip:${file.id}` ? t.sync.skipping : t.sync.skip}
                             </Button>
                           </div>
                         ) : null}
@@ -255,13 +265,14 @@ function CountPill({
 }
 
 function StatusBadge({ status, noMonth }: { status: string; noMonth?: boolean }) {
+  const { t } = useI18n();
   const gray = status === "skipped" || (status === "pending" && noMonth);
   const labels: Record<string, string> = {
-    pending: noMonth ? "sin mes" : "pendiente",
-    synced: "cargado",
-    skipped: "skip",
-    error: "no compatible",
-    manual: "cargado manualmente",
+    pending: noMonth ? t.sync.noMonth : t.sync.pendingStatus,
+    synced: t.sync.synced,
+    skipped: t.sync.skipped,
+    error: t.sync.error,
+    manual: t.sync.manual,
   };
   const tone = gray
     ? "bg-line text-muted"

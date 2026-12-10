@@ -6,6 +6,8 @@ import { callAction } from "@/lib/action-error";
 import { Button } from "@/components/ui/Button";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type UnmatchedHoursLabel = {
   rawClientLabel: string;
@@ -44,6 +46,7 @@ export function ProjectHoursAliases({
   unmatchedTruncated?: boolean;
   canWrite: boolean;
 }) {
+  const { t } = useI18n();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
@@ -85,7 +88,7 @@ export function ProjectHoursAliases({
         await callAction(linkProjectAlias(formData));
         window.location.reload();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo vincular");
+        setError(err instanceof Error ? err.message : t.aliases.linkFailed);
       }
     });
   }
@@ -100,7 +103,7 @@ export function ProjectHoursAliases({
         await callAction(unlinkProjectAlias(formData));
         window.location.reload();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo quitar");
+        setError(err instanceof Error ? err.message : t.aliases.unlinkFailed);
       }
     });
   }
@@ -109,12 +112,12 @@ export function ProjectHoursAliases({
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeading
-          title="Vínculos de horas"
+          title={t.aliases.title}
           count={aliases.length}
-          hint="Vinculá nombres del sheet/Toggl a este proyecto para que la matriz sume acá."
+          hint={t.aliases.hint}
         />
         <Button type="button" variant="ghost" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          {open ? "Ocultar vínculos" : "Ver vínculos"}
+          {open ? t.aliases.hide : t.aliases.show}
         </Button>
       </div>
 
@@ -128,7 +131,7 @@ export function ProjectHoursAliases({
               <div>
                 <p className="text-sm font-medium text-ink">{row.alias}</p>
                 {row.clientHint ? (
-                  <p className="text-xs text-muted">Cliente sheet: {row.clientHint}</p>
+                  <p className="text-xs text-muted">{fill(t.aliases.sheetClientLine, { name: row.clientHint })}</p>
                 ) : null}
               </div>
               {canWrite ? (
@@ -139,36 +142,36 @@ export function ProjectHoursAliases({
                   disabled={pending}
                   onClick={() => removeAlias(row.id)}
                 >
-                  Quitar
+                  {t.aliases.removeShort}
                 </Button>
               ) : null}
             </li>
           ))}
         </ul>
       ) : open ? (
-        <p className="text-sm text-muted">Todavía no hay vínculos.</p>
+        <p className="text-sm text-muted">{t.aliases.empty}</p>
       ) : null}
 
       {open && canWrite ? (
         <form onSubmit={submitLink} className="space-y-3 rounded-xl border border-line bg-paper p-4">
           {unmatched.length ? (
             <div className="space-y-2">
-              <Field label="Buscar">
+              <Field label={t.aliases.search}>
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   className={fieldControlClass}
-                  placeholder="Cliente o proyecto…"
+                  placeholder={t.aliases.searchPlaceholder}
                 />
               </Field>
-              <Field label="Sin vínculo">
+              <Field label={t.aliases.none}>
                 <select
                   value={pick}
                   onChange={(e) => onPickChange(e.target.value)}
                   className={fieldControlClass}
                   size={Math.min(10, Math.max(4, filtered.length + 1))}
                 >
-                  <option value="">Elegir…</option>
+                  <option value="">{t.common.choose}</option>
                   {filtered.map((item) => (
                     <option key={labelKey(item)} value={labelKey(item)}>
                       {item.rawClientLabel ? `${item.rawClientLabel} · ` : ""}
@@ -178,42 +181,38 @@ export function ProjectHoursAliases({
                 </select>
               </Field>
               {query && !filtered.length ? (
-                <p className="text-sm text-muted">No hay nombres que coincidan con “{query}”.</p>
+                <p className="text-sm text-muted">{fill(t.aliases.noMatch, { query })}</p>
               ) : (
                 <p className="text-sm text-muted">
-                  {filtered.length} de {sorted.length} nombres · ordenados por cliente
-                  {unmatchedTruncated
-                    ? " · mostrando hasta 2000 filas de time_entries sin proyecto"
-                    : ""}
+                  {fill(t.aliases.nameCount, { filtered: filtered.length, total: sorted.length })}
+                  {unmatchedTruncated ? t.aliases.truncatedBit : ""}
                 </p>
               )}
               {unmatchedTruncated ? (
-                <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">
-                  La lista está truncada. Vinculá y volvé a cargar para ver el resto.
-                </p>
+                <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{t.aliases.truncated}</p>
               ) : null}
             </div>
           ) : null}
-          <Field label="Nombre en la planilla">
+          <Field label={t.aliases.sheetName}>
             <input
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               className={fieldControlClass}
-              placeholder="ej. Migration Unit"
+              placeholder={t.aliases.sheetNamePlaceholder}
               required
             />
           </Field>
-          <Field label="Cliente sheet (opcional)">
+          <Field label={t.aliases.sheetClient}>
             <input
               value={client}
               onChange={(e) => setClient(e.target.value)}
               className={fieldControlClass}
-              placeholder="ej. BID"
+              placeholder={t.aliases.sheetClientPlaceholder}
             />
           </Field>
           {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
           <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? "Vinculando…" : "Vincular"}
+            {pending ? t.aliases.linking : t.aliases.link}
           </Button>
         </form>
       ) : null}

@@ -5,6 +5,8 @@ import { addAssignment, removeAssignment } from "@/app/(app)/project-actions";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, fieldControlClass } from "@/components/ui/Field";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type TeamAssignment = {
   id: string;
@@ -66,6 +68,7 @@ function RoleChip({
   canWrite: boolean;
   onRemove?: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink">
       {roleName}
@@ -74,8 +77,8 @@ function RoleChip({
           type="button"
           onClick={onRemove}
           className="cursor-pointer text-muted hover:text-ink"
-          aria-label={`Quitar rol ${roleName}`}
-          title="Quitar rol"
+          aria-label={fill(t.workstream.removeRoleNamed, { role: roleName })}
+          title={t.workstream.removeRole}
         >
           ×
         </button>
@@ -97,20 +100,21 @@ export function WorkstreamTeam({
   people: TeamOption[];
   roles: TeamOption[];
 }) {
+  const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const groups = groupByPerson(assignments);
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-medium text-ink">Equipo Socio</h2>
+      <h2 className="mb-3 text-lg font-medium text-ink">{t.workstream.socioTeam}</h2>
 
       {groups.length > 0 ? (
         <p className="mb-3 text-sm text-muted">
           <span className="font-medium text-navy">{groups.length}</span>{" "}
-          {groups.length === 1 ? "persona" : "personas"}
+          {groups.length === 1 ? t.workstream.personOne : t.workstream.personMany}
         </p>
       ) : (
-        <p className="mb-3 text-sm text-muted">Todavía no hay nadie asignado a este workstream.</p>
+        <p className="mb-3 text-sm text-muted">{t.workstream.emptyTeam}</p>
       )}
 
       {groups.length > 0 ? (
@@ -143,12 +147,12 @@ export function WorkstreamTeam({
         <div className="mt-4">
           {adding ? (
             <Card className="p-6">
-              <h3 className="mb-3 text-sm font-medium text-ink">Asignar persona</h3>
+              <h3 className="mb-3 text-sm font-medium text-ink">{t.workstream.assign}</h3>
               <form action={addAssignment} className="space-y-4">
                 <input type="hidden" name="workstream_id" value={workstreamId} />
-                <Field label="Persona">
+                <Field label={t.workstream.person}>
                   <select name="person_id" required className={fieldControlClass}>
-                    <option value="">Elegir persona</option>
+                    <option value="">{t.workstream.choosePerson}</option>
                     {people.map((person) => (
                       <option key={person.id} value={person.id}>
                         {person.label}
@@ -156,9 +160,9 @@ export function WorkstreamTeam({
                     ))}
                   </select>
                 </Field>
-                <Field label="Rol">
+                <Field label={t.workstream.role}>
                   <select name="role_id" required className={fieldControlClass}>
-                    <option value="">Elegir rol</option>
+                    <option value="">{t.workstream.chooseRole}</option>
                     {roles.map((role) => (
                       <option key={role.id} value={role.id}>
                         {role.label}
@@ -168,21 +172,21 @@ export function WorkstreamTeam({
                 </Field>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="primary">
-                    Asignar
+                    {t.workstream.assignVerb}
                   </Button>
                   <button
                     type="button"
                     onClick={() => setAdding(false)}
                     className="cursor-pointer text-sm text-navy hover:text-cyan"
                   >
-                    Cancelar
+                    {t.common.cancel}
                   </button>
                 </div>
               </form>
             </Card>
           ) : (
             <Button type="button" variant="ghost" onClick={() => setAdding(true)} aria-expanded={false}>
-              Asignar persona
+              {t.workstream.assign}
             </Button>
           )}
         </div>

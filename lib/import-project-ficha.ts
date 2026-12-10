@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import { err } from "@/lib/i18n";
 import type { ParsedFicha } from "@/lib/ficha-sheet";
 import { syncFileRetentionTimelineMarker } from "@/lib/file-retention-sync";
 import type { FileRetentionResolution } from "@/lib/file-retention";
@@ -34,7 +35,7 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
     .eq("id", projectId)
     .maybeSingle();
   if (readError) throw new Error(readError.message);
-  if (!current) throw new Error("No encontré el proyecto.");
+  if (!current) throw new Error(await err("projectNotFound"));
 
   const warnings: string[] = [];
   const sheet = ficha.project;
@@ -70,12 +71,12 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
     patch.client_id = await findOrCreateClient(supabase, clientName);
     filledFields.push("cliente");
   } else if (clientName && current.kind === "internal" && norm(clientName) !== "interno") {
-    warnings.push("El proyecto es interno: no cambié el cliente.");
+    warnings.push(await err("internalClient"));
   }
 
   const { error: updateError } = await supabase.from("projects").update(patch).eq("id", projectId);
   if (updateError) {
-    if (updateError.code === "23505") throw new Error("Ese ID de contrato ya está usado por otro proyecto.");
+    if (updateError.code === "23505") throw new Error(await err("codeTaken"));
     throw new Error(updateError.message);
   }
 
@@ -180,11 +181,16 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
         const personId = personByName.get(norm(member.personName));
         const roleId = roleByName.get(norm(member.roleName));
         if (!personId) {
-          warnings.push(`No está en Personas: ${member.personName}.`);
+          warnings.push(await err("notInPeople", { name: member.personName }));
           continue;
         }
         if (!roleId) {
-          warnings.push(`No está en Roles: ${member.roleName || "(sin rol)"} (${member.personName}).`);
+          warnings.push(
+            await err("notInRoles", {
+              role: member.roleName || (await err("noRole")),
+              name: member.personName,
+            }),
+          );
           continue;
         }
         const key = `${personId}:${roleId}`;
@@ -203,11 +209,20 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
 
   await syncConfirmedProjectHours(supabase, projectId);
 
-  const bits = [`${filledFields.length} campos de la ficha`];
-  if (contactsAdded) bits.push(`${contactsAdded} ${contactsAdded === 1 ? "contacto" : "contactos"}`);
-  if (deliverablesAdded) bits.push(`${deliverablesAdded} ${deliverablesAdded === 1 ? "entregable" : "entregables"}`);
-  if (peopleAdded) bits.push(`${peopleAdded} ${peopleAdded === 1 ? "persona" : "personas"} en el equipo`);
-  const where = workstreamName && (deliverablesAdded || peopleAdded) ? ` El equipo y los entregables quedaron en “${workstreamName}”.` : "";
+  const bits = [await err("importFields", { count: filledFields.length })];
+  if (contactsAdded) {
+    bits.push(await err(contactsAdded === 1 ? "importContactOne" : "importContactMany", { count: contactsAdded }));
+  }
+  if (deliverablesAdded) {
+    bits.push(
+      await err(deliverablesAdded === 1 ? "importDeliverableOne" : "importDeliverableMany", { count: deliverablesAdded }),
+    );
+  }
+  if (peopleAdded) {
+    bits.push(await err(peopleAdded === 1 ? "importPersonOne" : "importPersonMany", { count: peopleAdded }));
+  }
+  const where =
+    workstreamName && (deliverablesAdded || peopleAdded) ? await err("importWhere", { name: workstreamName }) : "";
   const warn = warnings.length ? ` ${warnings.join(" ")}` : "";
-  return `Importé ${bits.join(", ")}.${where}${warn}`;
+  return err("importSummary", { bits: bits.join(", "), where, warn });
 }

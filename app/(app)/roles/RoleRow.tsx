@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { archiveRole, upsertRole } from "../catalog-actions";
 import { Badge } from "@/components/ui/Badge";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function RoleRow({
   role,
@@ -12,6 +14,7 @@ export function RoleRow({
   role: { id: string; name: string; always_on_duty: boolean };
   canWrite: boolean;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(role.always_on_duty);
   const [pending, startTransition] = useTransition();
@@ -58,17 +61,17 @@ export function RoleRow({
         {editing ? (
           <select
             ref={selectRef}
-            aria-label={`Siempre activo para ${role.name}`}
+            aria-label={fill(t.rolesPage.alwaysOn, { name: role.name })}
             disabled={pending}
             value={value ? "si" : "no"}
             onChange={(event) => choose(event.target.value === "si")}
             className="rounded-xl border border-line bg-paper px-3 py-1.5 text-sm text-ink focus:border-cyan scheme-light disabled:opacity-60"
           >
-            <option value="si">Sí</option>
-            <option value="no">No</option>
+            <option value="si">{t.common.yes}</option>
+            <option value="no">{t.common.no}</option>
           </select>
         ) : (
-          <Badge status={value ? "en_curso" : "pausado"}>{value ? "Sí" : "No"}</Badge>
+          <Badge status={value ? "en_curso" : "pausado"}>{value ? t.common.yes : t.common.no}</Badge>
         )}
       </td>
       {canWrite ? (
@@ -76,8 +79,10 @@ export function RoleRow({
           <div className="inline-flex items-center justify-end">
             <button
               type="button"
-              aria-label={editing ? `Cancelar edición de ${role.name}` : `Editar ${role.name}`}
-              title={editing ? "Cancelar" : "Editar"}
+              aria-label={
+                editing ? fill(t.rolesPage.cancelEdit, { name: role.name }) : fill(t.common.editNamed, { name: role.name })
+              }
+              title={editing ? t.common.cancel : t.common.edit}
               disabled={pending}
               onClick={() => (editing ? cancel() : setEditing(true))}
               className={`inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-canvas disabled:opacity-50 ${

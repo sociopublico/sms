@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ClientSelect } from "@/components/ClientSelect";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { buildProjectCode } from "@/lib/project-code";
+import { useI18n } from "@/lib/i18n/provider";
 
 const NEW_CLIENT = "__new__";
 
@@ -36,6 +37,7 @@ export function ProjectFields({
   defaultFichaUrl?: string;
   requireKindChoice?: boolean;
 }) {
+  const { t } = useI18n();
   const clientOptions = clients.filter((client) => client.name !== "Interno");
   const initialClientName =
     defaultKind === "client"
@@ -78,7 +80,7 @@ export function ProjectFields({
 
   return (
     <>
-      <Field label="Nombre del proyecto" required>
+      <Field label={t.projectForm.projectName} required>
         <input
           name="name"
           value={projectName}
@@ -90,7 +92,7 @@ export function ProjectFields({
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Tipo" required>
+      <Field label={t.projectForm.type} required>
         <select
           name="kind"
           required
@@ -112,13 +114,13 @@ export function ProjectFields({
           }}
           className={fieldControlClass}
         >
-          {requireKindChoice ? <option value="">Elegir tipo</option> : null}
-          <option value="client">Cliente</option>
-          <option value="internal">Interno</option>
+          {requireKindChoice ? <option value="">{t.projectForm.chooseType}</option> : null}
+          <option value="client">{t.kind.client}</option>
+          <option value="internal">{t.kind.internal}</option>
         </select>
       </Field>
       {isClient ? (
-        <Field label="Cliente" required>
+        <Field label={t.projectForm.client} required>
           <ClientSelect
             clients={clientOptions}
             value={clientId}
@@ -140,7 +142,7 @@ export function ProjectFields({
           />
         </Field>
       ) : null}
-      <Field label="Fecha de firma del contrato" required>
+      <Field label={t.projectForm.signedOnLong} required>
         <input
           name="contract_signed_on"
           type="date"
@@ -153,7 +155,7 @@ export function ProjectFields({
           className={fieldControlClass}
         />
       </Field>
-      <Field label="ID de contrato" required>
+      <Field label={t.projectForm.contractId} required>
         <input
           name="code"
           required
@@ -163,14 +165,14 @@ export function ProjectFields({
             setCode(event.target.value);
           }}
           placeholder=""
-          title="Se sugiere a partir del nombre, el cliente y la fecha de firma; podés editarlo"
+          title={t.projectForm.codeHint}
           className={fieldControlClass}
         />
         <span className="mt-1 block text-xs font-normal text-muted">
-          Se arma con el cliente, el nombre y, si hay fecha de firma, el mes. Después lo podés cambiar.
+          {t.projectForm.codeBuilt}
         </span>
       </Field>
-      <Field label="URL del spreadsheet">
+      <Field label={t.projectForm.spreadsheetUrl}>
         <input
           name="ficha_url"
           defaultValue={defaultFichaUrl}

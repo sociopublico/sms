@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { err } from "@/lib/i18n";
 import { requireSession } from "@/lib/auth";
 import { withAudit } from "@/lib/audit";
 import type { FileRetentionResolution } from "@/lib/file-retention";
@@ -17,10 +18,10 @@ export async function resolveFileRetention(
     async () => {
       const session = await requireSession();
       if (!session.canEditProjects) {
-        throw new Error("No tenés permiso para cerrar este recordatorio.");
+        throw new Error(await err("retentionForbidden"));
       }
       if (resolution !== "done" && resolution !== "not_applicable") {
-        throw new Error("Resolución inválida.");
+        throw new Error(await err("resolutionInvalid"));
       }
 
       const supabase = await createClient();
@@ -30,9 +31,9 @@ export async function resolveFileRetention(
         .eq("id", projectId)
         .maybeSingle();
       if (fetchError) throw new Error(fetchError.message);
-      if (!project) throw new Error("Proyecto no encontrado.");
+      if (!project) throw new Error(await err("projectNotFoundShort"));
       if (project.file_retention_resolution) {
-        throw new Error("Este recordatorio ya fue cerrado.");
+        throw new Error(await err("retentionClosed"));
       }
 
       const { error } = await supabase
@@ -53,10 +54,10 @@ export async function resolveFileRetention(
       );
 
       revalidatePath("/editor");
-      revalidatePath("/staff");
+      revalidatePath("/deliverables");
       revalidatePath("/timeline");
-      revalidatePath(`/proyectos/${projectId}`);
-      revalidatePath("/proyectos/[id]", "page");
+      revalidatePath(`/projects/${projectId}`);
+      revalidatePath("/projects/[id]", "page");
     },
     { projectId, resolution },
     { type: "project", id: projectId },

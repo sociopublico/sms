@@ -1,4 +1,5 @@
 import { DRIVE_ROOT_FOLDER_ID, type DriveFile } from "@/lib/drive-constants";
+import { err } from "@/lib/i18n";
 
 export {
   DRIVE_ROOT_FOLDER_ID,
@@ -7,16 +8,16 @@ export {
   type DriveFile,
 } from "@/lib/drive-constants";
 
-function googleClientId() {
+async function googleClientId() {
   const id = process.env.GOOGLE_CLIENT_ID;
-  if (!id) throw new Error("Falta GOOGLE_CLIENT_ID en el entorno de Next.js.");
+  if (!id) throw new Error(await err("googleClientId"));
   return id;
 }
 
-function googleClientSecret() {
+async function googleClientSecret() {
   const secret = process.env.GOOGLE_CLIENT_SECRET ?? process.env.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET;
   if (!secret) {
-    throw new Error("Falta GOOGLE_CLIENT_SECRET (o SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET) en Next.js.");
+    throw new Error(await err("googleSecret"));
   }
   return secret;
 }
@@ -26,8 +27,8 @@ export async function refreshGoogleAccessToken(refreshToken: string) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: googleClientId(),
-      client_secret: googleClientSecret(),
+      client_id: await googleClientId(),
+      client_secret: await googleClientSecret(),
       refresh_token: refreshToken,
       grant_type: "refresh_token",
     }),
@@ -39,7 +40,7 @@ export async function refreshGoogleAccessToken(refreshToken: string) {
     error_description?: string;
   };
   if (!response.ok || !payload.access_token) {
-    throw new Error(payload.error_description || payload.error || "No se pudo renovar el token de Google.");
+    throw new Error(payload.error_description || payload.error || (await err("googleRefresh")));
   }
   return {
     accessToken: payload.access_token,
@@ -69,7 +70,7 @@ export async function listDriveChildren(accessToken: string, folderId: string): 
       error?: { message?: string };
     };
     if (!response.ok) {
-      throw new Error(payload.error?.message || "No se pudo listar la carpeta de Drive.");
+      throw new Error(payload.error?.message || (await err("driveList")));
     }
     files.push(...(payload.files ?? []));
     pageToken = payload.nextPageToken;
@@ -103,7 +104,11 @@ export async function downloadDriveFileText(accessToken: string, file: DriveFile
       const payload = (await response.json().catch(() => null)) as { error?: { message?: string; status?: string } } | null;
       throw new Error(
         payload?.error?.message ||
-          `No se pudo exportar ${file.name} (HTTP ${response.status}${payload?.error?.status ? ` ${payload.error.status}` : ""}).`,
+          (await err("driveExport", {
+            name: file.name,
+            status: response.status,
+            extra: payload?.error?.status ? ` ${payload.error.status}` : "",
+          })),
       );
     }
     return response.text();
@@ -117,7 +122,11 @@ export async function downloadDriveFileText(accessToken: string, file: DriveFile
     const payload = (await response.json().catch(() => null)) as { error?: { message?: string; status?: string } } | null;
     throw new Error(
       payload?.error?.message ||
-        `No se pudo descargar ${file.name} (HTTP ${response.status}${payload?.error?.status ? ` ${payload.error.status}` : ""}).`,
+        (await err("driveDownload", {
+          name: file.name,
+          status: response.status,
+          extra: payload?.error?.status ? ` ${payload.error.status}` : "",
+        })),
     );
   }
   return response.text();

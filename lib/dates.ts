@@ -21,11 +21,9 @@ export function formatWeekLabel(iso: string): string {
   return `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`;
 }
 
-const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
-export function formatMonthLabel(monthId: string): string {
+export function formatMonthLabel(monthId: string, months: readonly string[]): string {
   const [year, month] = monthId.split("-").map(Number);
-  return `${MONTH_SHORT[month - 1] ?? ""} ${String(year).slice(2)}`;
+  return `${months[month - 1] ?? ""} ${String(year).slice(2)}`;
 }
 
 export function mondaysOfMonth(year: number, month: number): string[] {
@@ -61,14 +59,17 @@ export function weekRange(startIso: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => toISODate(addWeeks(start, i)));
 }
 
-export const STATUS_LABEL: Record<string, string> = {
-  en_curso: "En curso",
-  pausado: "Pausado",
-  mantenimiento: "Mantenimiento",
-  finalizado: "Finalizado",
-};
-
 export const STATUS_OPTIONS = ["en_curso", "pausado", "mantenimiento", "finalizado"] as const;
+
+export function statusText(
+  status: string,
+  labels: { en_curso: string; pausado: string; mantenimiento: string; finalizado: string },
+) {
+  if (status === "en_curso" || status === "pausado" || status === "mantenimiento" || status === "finalizado") {
+    return labels[status];
+  }
+  return status;
+}
 
 export function isCurrentMonth(iso: string, now = new Date()): boolean {
   const [year, month] = iso.split("-").map(Number);

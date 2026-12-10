@@ -6,6 +6,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { addWeeks, formatWeekLabel, isCurrentMonth, toISODate } from "@/lib/dates";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { projectPath } from "@/lib/project-path";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type LoadCell = { person_id: string; week_start: string; load_count: number };
 export type LoadDetail = {
@@ -113,6 +115,7 @@ export function LoadHeatmap({
   orangeDotIds: string[];
   thisWeek: string;
 }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -246,7 +249,7 @@ export function LoadHeatmap({
         <thead>
           <tr>
             <th className="sticky left-0 top-16 z-50 border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted shadow-[1px_0_0_0_var(--line)]">
-              Persona
+              {t.common.person}
             </th>
             <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
               <span className="invisible">
@@ -257,7 +260,7 @@ export function LoadHeatmap({
                 scroll={false}
                 onClick={rememberScroll}
                 className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan"
-                aria-label="Semanas anteriores"
+                aria-label={t.common.prevWeeks}
               >
                 <AngleIcon direction="left" />
               </Link>
@@ -273,7 +276,7 @@ export function LoadHeatmap({
                   }`}
                 >
                   {formatWeekLabel(week)}
-                  {current ? <div className="text-xs font-normal">hoy</div> : null}
+                  {current ? <div className="text-xs font-normal">{t.common.today}</div> : null}
                 </th>
               );
             })}
@@ -286,7 +289,7 @@ export function LoadHeatmap({
                 scroll={false}
                 onClick={rememberScroll}
                 className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan"
-                aria-label="Semanas siguientes"
+                aria-label={t.common.nextWeeks}
               >
                 <AngleIcon direction="right" />
               </Link>
@@ -305,7 +308,7 @@ export function LoadHeatmap({
                       onMouseEnter={(e) => showDotTip("orange", e.currentTarget)}
                       onMouseLeave={scheduleTipHide}
                       className="inline-block h-2 w-2 rounded-full bg-orange"
-                      aria-label="Sin tareas esta semana ni la que viene"
+                      aria-label={t.timeline.noTasksThisOrNext}
                     />
                   ) : cyanSet.has(person.id) ? (
                     <span
@@ -313,7 +316,7 @@ export function LoadHeatmap({
                       onMouseEnter={(e) => showDotTip("cyan", e.currentTarget)}
                       onMouseLeave={scheduleTipHide}
                       className="inline-block h-2 w-2 rounded-full bg-cyan"
-                      aria-label="La semana que viene queda en 0"
+                      aria-label={t.timeline.nextWeekZero}
                     />
                   ) : null}
                 </span>
@@ -329,7 +332,12 @@ export function LoadHeatmap({
                   >
                     <button
                       type="button"
-                      aria-label={`${person.display_name}, semana ${week}: ${count} ${count === 1 ? "tarea" : "tareas"}`}
+                      aria-label={fill(t.workload.cellAria, {
+                        name: person.display_name,
+                        week,
+                        count,
+                        unit: count === 1 ? t.workload.taskOne : t.workload.taskMany,
+                      })}
                       onMouseEnter={(e) => showCellTip(person.id, week, e.currentTarget)}
                       onMouseLeave={scheduleTipHide}
                       className="h-9 w-full rounded-md text-base font-bold"
@@ -364,11 +372,11 @@ export function LoadHeatmap({
           onMouseLeave={scheduleTipHide}
         >
           {tip.kind === "cyan" ? (
-            <p className="font-medium text-ink">La semana que viene queda en 0</p>
+            <p className="font-medium text-ink">{t.timeline.nextWeekZero}</p>
           ) : tip.kind === "orange" ? (
-            <p className="font-medium text-ink">Esta semana y la que viene quedan en 0</p>
+            <p className="font-medium text-ink">{t.workload.bothWeeksZero}</p>
           ) : tipGroups.length === 0 ? (
-            <p className="text-muted">No tiene tareas cargadas esta semana.</p>
+            <p className="text-muted">{t.workload.noTasksThisWeek}</p>
           ) : (
             <ul className="space-y-2 text-ink">
               {tipGroups.map((group) => (

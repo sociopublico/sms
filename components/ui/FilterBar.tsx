@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type FilterOption = { value: string; label: string };
 
@@ -50,6 +52,7 @@ export function FilterBar({
   onChange: (key: string, values: string[] | null) => void;
   aside?: ReactNode;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -115,10 +118,10 @@ export function FilterBar({
     if (!selected) return [];
     const label =
       selected.length === 0
-        ? "ninguno"
+        ? t.common.none
         : selected.length <= 2
           ? selected.map((value) => optionLabel(field, value)).join(", ")
-          : `${selected.length} valores`;
+          : fill(t.common.valuesCount, { count: selected.length });
     return [{ field, label }];
   });
 
@@ -133,7 +136,7 @@ export function FilterBar({
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Filtros"
+        aria-label={t.common.filters}
         aria-expanded={open}
         onClick={toggleMenu}
         className={`inline-flex h-8 w-8 items-center justify-center rounded-full border bg-paper ${
@@ -152,7 +155,7 @@ export function FilterBar({
           <span className="max-w-48 truncate">{pill.label}</span>
           <button
             type="button"
-            aria-label={`Quitar filtro ${pill.field.label}`}
+            aria-label={fill(t.common.removeFilter, { label: pill.field.label })}
             onClick={() => clearField(pill.field)}
             className="rounded-full px-1 text-base leading-none text-muted hover:text-navy"
           >
@@ -181,7 +184,7 @@ export function FilterBar({
                 </button>
               ) : (
                 <div className="px-2 py-1.5 text-sm font-medium text-navy">
-                  {activeField ? activeField.label : "Filtros"}
+                  {activeField ? activeField.label : t.common.filters}
                 </div>
               )}
               {!activeField ? (
@@ -221,13 +224,13 @@ export function FilterBar({
                     <input
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Buscar"
+                      placeholder={t.common.search}
                       className={`mb-1 ${fieldControlClass}`}
                     />
                   ) : null}
                   <div className="max-h-56 overflow-auto">
                     {visibleOptions.length === 0 ? (
-                      <div className="px-2 py-2 text-muted">Sin coincidencias</div>
+                      <div className="px-2 py-2 text-muted">{t.common.noMatches}</div>
                     ) : (
                       visibleOptions.map((option) => {
                         const selected = values[activeField.key];

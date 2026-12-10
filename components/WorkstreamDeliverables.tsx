@@ -10,6 +10,7 @@ import { AngleIcon } from "@/components/ui/AngleIcon";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, fieldControlClass } from "@/components/ui/Field";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type DeliverableItem = {
   id: string;
@@ -25,14 +26,14 @@ export type DeliverableItem = {
 
 const checkboxClass = "mt-1 h-4 w-4 rounded border-line text-cyan accent-cyan";
 
-function kindLabel(kind: string) {
-  if (kind === "product") return "Producto";
-  if (kind === "hours") return "Horas";
+function kindLabel(kind: string, labels: { product: string; hoursKind: string }) {
+  if (kind === "product") return labels.product;
+  if (kind === "hours") return labels.hoursKind;
   return kind;
 }
 
-function formatDay(iso: string | null | undefined) {
-  if (!iso) return "Sin fecha";
+function formatDay(iso: string | null | undefined, empty: string) {
+  if (!iso) return empty;
   const [year, month, day] = iso.slice(0, 10).split("-");
   if (!year || !month || !day) return iso;
   return `${day}/${month}/${year}`;
@@ -58,15 +59,16 @@ function MetaPill({ children, tone = "muted" }: { children: ReactNode; tone?: "m
 }
 
 function DeliverableFields({ defaults }: { defaults?: Partial<DeliverableItem> }) {
+  const { t } = useI18n();
   return (
     <>
-      <Field label="Tipo">
+      <Field label={t.deliverables.type}>
         <select name="kind" required defaultValue={defaults?.kind ?? "product"} className={fieldControlClass}>
-          <option value="product">Producto</option>
-          <option value="hours">Horas</option>
+          <option value="product">{t.deliverables.product}</option>
+          <option value="hours">{t.deliverables.hoursKind}</option>
         </select>
       </Field>
-      <Field label="Descripción">
+      <Field label={t.deliverables.descriptionField}>
         <input
           name="description"
           required
@@ -82,9 +84,9 @@ function DeliverableFields({ defaults }: { defaults?: Partial<DeliverableItem> }
           defaultChecked={defaults?.triggers_invoice ?? false}
           className={checkboxClass}
         />
-        <span className="font-medium">Dispara factura</span>
+        <span className="font-medium">{t.deliverables.triggers}</span>
       </label>
-      <Field label="Porcentaje de facturación">
+      <Field label={t.deliverables.percent}>
         <input
           name="invoice_percent"
           type="number"
@@ -94,7 +96,7 @@ function DeliverableFields({ defaults }: { defaults?: Partial<DeliverableItem> }
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Fecha de entrega">
+      <Field label={t.deliverables.delivery}>
         <input
           name="delivery_on"
           type="date"
@@ -102,14 +104,14 @@ function DeliverableFields({ defaults }: { defaults?: Partial<DeliverableItem> }
           className={fieldControlClass}
         />
       </Field>
-      <Field label="Link al entregable">
+      <Field label={t.deliverables.link}>
         <input
           name="url"
           type="url"
           inputMode="url"
           defaultValue={defaults?.url ?? ""}
           placeholder="https://"
-          title="Ingresá una URL que empiece con http:// o https://"
+          title={t.projectForm.urlHint}
           className={fieldControlClass}
         />
       </Field>
@@ -121,29 +123,30 @@ function DeliverableFields({ defaults }: { defaults?: Partial<DeliverableItem> }
           defaultChecked={defaults?.invoiced ?? false}
           className={checkboxClass}
         />
-        <span className="font-medium">Facturado</span>
+        <span className="font-medium">{t.deliverables.invoiced}</span>
       </label>
     </>
   );
 }
 
 function DeliverableDetails({ item }: { item: DeliverableItem }) {
+  const { t } = useI18n();
   return (
     <dl className="space-y-2 border-t border-line pt-3 text-sm">
       <div>
-        <dt className="font-medium text-navy">Tipo</dt>
-        <dd className="text-ink">{kindLabel(item.kind)}</dd>
+        <dt className="font-medium text-navy">{t.deliverables.type}</dt>
+        <dd className="text-ink">{kindLabel(item.kind, t.deliverables)}</dd>
       </div>
       <div>
-        <dt className="font-medium text-navy">Dispara factura</dt>
-        <dd className="text-ink">{item.triggers_invoice ? "Sí" : "No"}</dd>
+        <dt className="font-medium text-navy">{t.deliverables.triggers}</dt>
+        <dd className="text-ink">{item.triggers_invoice ? t.common.yes : t.common.no}</dd>
       </div>
       <div>
-        <dt className="font-medium text-navy">Porcentaje</dt>
+        <dt className="font-medium text-navy">{t.deliverables.percentShort}</dt>
         <dd className="text-ink">{formatPercent(item.invoice_percent)}</dd>
       </div>
       <div>
-        <dt className="font-medium text-navy">Link</dt>
+        <dt className="font-medium text-navy">{t.common.link}</dt>
         <dd className="text-ink">
           {item.url ? (
             <a href={item.url} className="break-all text-cyan hover:underline" target="_blank" rel="noreferrer">
@@ -155,15 +158,15 @@ function DeliverableDetails({ item }: { item: DeliverableItem }) {
         </dd>
       </div>
       <div>
-        <dt className="font-medium text-navy">Facturado</dt>
-        <dd className="text-ink">{item.invoiced ? "Sí" : "No"}</dd>
+        <dt className="font-medium text-navy">{t.deliverables.invoiced}</dt>
+        <dd className="text-ink">{item.invoiced ? t.common.yes : t.common.no}</dd>
       </div>
     </dl>
   );
 }
 
-function confirmArchive() {
-  return window.confirm("¿Archivar este entregable? Deja de verse en la ficha (impacto en facturación).");
+function confirmArchive(message: string) {
+  return window.confirm(message);
 }
 
 function DeliverableRow({
@@ -177,6 +180,7 @@ function DeliverableRow({
   canEdit: boolean;
   canManage: boolean;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -194,11 +198,11 @@ function DeliverableRow({
         <AngleIcon direction={open ? "down" : "right"} className="mt-1 text-muted" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-navy">{formatDay(item.delivery_on)}</span>
-            {item.invoiced ? <MetaPill tone="ok">Facturado</MetaPill> : null}
-            {item.triggers_invoice && !item.invoiced ? <MetaPill tone="warn">Dispara factura</MetaPill> : null}
+            <span className="text-sm font-medium text-navy">{formatDay(item.delivery_on, t.deliverables.noDate)}</span>
+            {item.invoiced ? <MetaPill tone="ok">{t.deliverables.invoiced}</MetaPill> : null}
+            {item.triggers_invoice && !item.invoiced ? <MetaPill tone="warn">{t.deliverables.triggers}</MetaPill> : null}
             {item.triggers_invoice ? <MetaPill>{formatPercent(item.invoice_percent)}</MetaPill> : null}
-            <MetaPill>{kindLabel(item.kind)}</MetaPill>
+            <MetaPill>{kindLabel(item.kind, t.deliverables)}</MetaPill>
           </div>
           <p className="mt-1 text-sm text-ink">{item.description}</p>
         </div>
@@ -213,25 +217,25 @@ function DeliverableRow({
               <DeliverableFields defaults={item} />
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" variant="primary">
-                  Guardar
+                  {t.common.save}
                 </Button>
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
                   className="cursor-pointer text-sm text-navy hover:text-cyan"
                 >
-                  Cancelar
+                  {t.common.cancel}
                 </button>
                 {canManage ? (
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!confirmArchive()) return;
+                      if (!confirmArchive(t.deliverables.archiveTitle)) return;
                       await archiveDeliverable(item.id, workstreamId);
                     }}
                     className="cursor-pointer text-sm text-ink hover:underline"
                   >
-                    Archivar
+                    {t.deliverables.archive}
                   </button>
                 ) : null}
               </div>
@@ -242,18 +246,18 @@ function DeliverableRow({
               {canEdit ? (
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="button" variant="ghost" onClick={() => setEditing(true)}>
-                    Editar
+                    {t.common.edit}
                   </Button>
                   {canManage ? (
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!confirmArchive()) return;
+                        if (!confirmArchive(t.deliverables.archiveTitle)) return;
                         await archiveDeliverable(item.id, workstreamId);
                       }}
                       className="cursor-pointer text-sm text-ink hover:underline"
                     >
-                      Archivar
+                      {t.deliverables.archive}
                     </button>
                   ) : null}
                 </div>
@@ -267,6 +271,7 @@ function DeliverableRow({
 }
 
 function DeliverablesSummary({ items }: { items: DeliverableItem[] }) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
 
   const invoiceTriggers = items.filter((item) => item.triggers_invoice).length;
@@ -284,19 +289,19 @@ function DeliverablesSummary({ items }: { items: DeliverableItem[] }) {
     <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
       <span>
         <span className="font-medium text-navy">{items.length}</span>{" "}
-        {items.length === 1 ? "entregable" : "entregables"}
+        {items.length === 1 ? t.deliverables.one : t.deliverables.many}
       </span>
       <span>
-        <span className="font-medium text-navy">{invoiceTriggers}</span> disparan factura
+        <span className="font-medium text-navy">{invoiceTriggers}</span> {t.deliverables.triggersVerb}
       </span>
       <span>
-        Pendiente de facturar:{" "}
+        {t.deliverables.pendingInvoice}{" "}
         <span className="font-medium text-navy">{formatPercent(pendingPercent)}</span>
       </span>
       <span>
-        Próximo:{" "}
+        {t.deliverables.nextLabel}{" "}
         <span className="font-medium text-navy">
-          {next ? `${formatDay(next.delivery_on)} · ${next.description}` : "Sin fecha"}
+          {next ? `${formatDay(next.delivery_on, t.deliverables.noDate)} · ${next.description}` : t.deliverables.noDate}
         </span>
       </span>
     </div>
@@ -308,22 +313,25 @@ export function WorkstreamDeliverables({
   canEdit,
   canManage,
   deliverables,
+  showTitle = true,
 }: {
   workstreamId: string;
   canEdit: boolean;
   canManage: boolean;
   deliverables: DeliverableItem[];
+  showTitle?: boolean;
 }) {
+  const { t } = useI18n();
   const [adding, setAdding] = useState(false);
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-medium text-ink">Entregables</h2>
+      {showTitle ? <h2 className="mb-3 text-lg font-medium text-ink">{t.deliverables.title}</h2> : null}
 
       <DeliverablesSummary items={deliverables} />
 
       {deliverables.length === 0 ? (
-        <p className="mb-3 text-sm text-muted">Todavía no hay entregables en este workstream.</p>
+        <p className="mb-3 text-sm text-muted">{t.deliverables.empty}</p>
       ) : null}
 
       <ul className="space-y-3">
@@ -343,20 +351,20 @@ export function WorkstreamDeliverables({
         <div className="mt-4">
           {adding ? (
             <Card className="p-6">
-              <h3 className="mb-3 text-sm font-medium text-ink">Agregar entregable</h3>
+              <h3 className="mb-3 text-sm font-medium text-ink">{t.deliverables.add}</h3>
               <form action={createDeliverable} className="space-y-4">
                 <input type="hidden" name="workstream_id" value={workstreamId} />
                 <DeliverableFields />
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="primary">
-                    Guardar
+                    {t.common.save}
                   </Button>
                   <button
                     type="button"
                     onClick={() => setAdding(false)}
                     className="cursor-pointer text-sm text-navy hover:text-cyan"
                   >
-                    Cancelar
+                    {t.common.cancel}
                   </button>
                 </div>
               </form>
@@ -368,7 +376,7 @@ export function WorkstreamDeliverables({
               onClick={() => setAdding(true)}
               aria-expanded={false}
             >
-              Agregar entregable
+              {t.deliverables.add}
             </Button>
           )}
         </div>

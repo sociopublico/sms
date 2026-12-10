@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { err } from "@/lib/i18n";
 import { describeError, exposeAction } from "@/lib/action-error";
 import { requirePeopleEditor } from "@/lib/auth";
 import {
@@ -85,7 +86,7 @@ async function chunkedUpsert(
   for (let i = 0; i < rows.length; i += size) {
     const slice = rows.slice(i, i + size);
     const { error } = await supabase.from(table).upsert(slice as never, { onConflict });
-    if (error) throw new Error(`${table}: ${describeError(error)}`);
+    if (error) throw new Error(`${table}: ${await describeError(error)}`);
   }
 }
 
@@ -120,12 +121,12 @@ export async function saveDriveConnectionFromSession() {
       const session = await requirePeopleEditor();
       const supabase = await createClient();
       const { data, error } = await supabase.auth.getSession();
-      if (error) throw new Error(describeError(error));
+      if (error) throw new Error(await describeError(error));
       const refreshToken = data.session?.provider_refresh_token;
       const accessToken = data.session?.provider_token ?? null;
       if (!refreshToken) {
         throw new Error(
-          "Google no devolvió refresh token. Volvé a conectar Drive (hace falta consent + offline).",
+          await err("noRefresh"),
         );
       }
       const expiresAt = accessToken ? new Date(Date.now() + 55 * 60 * 1000).toISOString() : null;
@@ -142,9 +143,9 @@ export async function saveDriveConnectionFromSession() {
         },
         { onConflict: "connected_by,provider" },
       );
-      if (upsertError) throw new Error(describeError(upsertError));
-      revalidatePath("/horas/sync");
-      revalidatePath("/integraciones/drive");
+      if (upsertError) throw new Error(await describeError(upsertError));
+      revalidatePath("/hours/sync");
+      revalidatePath("/integrations/drive");
     },
     {},
     { type: "drive", id: "google" },
@@ -162,9 +163,9 @@ export async function disconnectDrive() {
         .delete()
         .eq("provider", "google")
         .eq("connected_by", session.id);
-      if (error) throw new Error(describeError(error));
-      revalidatePath("/horas/sync");
-      revalidatePath("/integraciones/drive");
+      if (error) throw new Error(await describeError(error));
+      revalidatePath("/hours/sync");
+      revalidatePath("/integrations/drive");
     },
     {},
     { type: "drive", id: "google" },
@@ -180,8 +181,8 @@ async function getUsableAccessToken() {
     .eq("provider", "google")
     .eq("connected_by", session.id)
     .maybeSingle();
-  if (error) throw new Error(describeError(error));
-  if (!connection) throw new Error("Tu cuenta de Google no está conectada.");
+  if (error) throw new Error(await describeError(error));
+  if (!connection) throw new Error(await err("googleNotConnected"));
 
   const stillValid =
     connection.access_token &&
@@ -204,7 +205,7 @@ async function getUsableAccessToken() {
       access_token_expires_at: refreshed.expiresAt.toISOString(),
     })
     .eq("id", connection.id);
-  if (updateError) throw new Error(describeError(updateError));
+  if (updateError) throw new Error(await describeError(updateError));
 
   return {
     accessToken: refreshed.accessToken,
@@ -327,7 +328,7 @@ export async function importHoursSheet() {
     "hours.import_sheet",
     async () => {
       const session = await requirePeopleEditor();
-      if (!session.isAdmin) throw new Error("Solo un admin puede pisar la tabla de horas.");
+      if (!session.isAdmin) throw new Error(await err("adminOnlyOverwrite"));
       const supabase = await createClient();
       const [{ data: people }, { data: aliases }] = await Promise.all([
         supabase.from("people").select("id, display_name").eq("hidden", false),
@@ -355,7 +356,7 @@ export async function importHoursSheet() {
           .from("hours_label_redirects")
           .select("source_normalized, target_client_label, target_project_label"),
       ]);
-      if (redirectError) throw new Error(describeError(redirectError));
+      if (redirectError) throw new Error(await describeError(redirectError));
       const redirects = redirectMapFromRows(redirectRows ?? []);
       const projectByAlias = new Map<string, string>();
       for (const row of projectAliases ?? []) {
@@ -435,8 +436,8 @@ export async function importHoursSheet() {
         "person_id,raw_client_label,raw_project_label,month_start,source",
       );
 
-      revalidatePath("/horas");
-      revalidatePath("/horas/sync");
+      revalidatePath("/hours");
+      revalidatePath("/hours/sync");
 
       payload.projectCount = parsed.projectCount;
       payload.budgetsUpserted = budgetRows.length;
@@ -555,7 +556,7 @@ export async function registerDriveHoursFiles() {
 
       await chunkedUpsert(supabase, "drive_hours_files", rows, "drive_file_id");
 
-      revalidatePath("/horas/sync");
+      revalidatePath("/hours/sync");
 
       payload.filesSeen = rows.length;
       payload.upserted = rows.length;

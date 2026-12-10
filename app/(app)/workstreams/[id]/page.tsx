@@ -7,6 +7,7 @@ import { WorkstreamEditor } from "@/components/WorkstreamEditor";
 import { WorkstreamTeam } from "@/components/WorkstreamTeam";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { projectPath } from "@/lib/project-path";
+import { getI18n } from "@/lib/i18n";
 
 function formatDay(iso: string | null | undefined) {
   if (!iso) return null;
@@ -31,6 +32,7 @@ export default async function WorkstreamPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireSession();
+  const { t } = await getI18n();
   const { id } = await params;
   const supabase = await createClient();
   const [{ data: ws }, { data: people }, { data: roles }, { data: deliverables }] = await Promise.all([
@@ -62,9 +64,9 @@ export default async function WorkstreamPage({
   const proj = Array.isArray(project) ? project[0] : project;
   const clientRel = proj?.clients;
   const clientName = Array.isArray(clientRel) ? clientRel[0]?.name : clientRel?.name;
-  const projectLabel = proj?.name?.trim() || proj?.code || "Sin proyecto";
-  const startLabel = formatDay(ws.start_on) ?? "Sin inicio";
-  const endLabel = formatDay(ws.end_on) ?? "Sin fin";
+  const projectLabel = proj?.name?.trim() || proj?.code || t.workstream.noProject;
+  const startLabel = formatDay(ws.start_on) ?? t.workstream.noStart;
+  const endLabel = formatDay(ws.end_on) ?? t.workstream.noEnd;
   const canManage = session.canEditProjects;
 
   const teamAssignments = (ws.assignments ?? []).map((asg) => ({
@@ -83,16 +85,16 @@ export default async function WorkstreamPage({
       {proj?.id ? (
         <p className="text-sm">
           <Link href={projectPath(proj)} className="text-cyan hover:underline">
-            ← Volver al proyecto
+            {t.workstream.backToProject}
           </Link>
         </p>
       ) : null}
 
       <PageHeader
         kicker={
-          <nav aria-label="Migas de pan" className="flex flex-wrap items-center gap-1.5">
-            <Link href="/proyectos" className="hover:text-cyan">
-              Proyectos
+          <nav aria-label={t.workstream.crumbs} className="flex flex-wrap items-center gap-1.5">
+            <Link href="/projects" className="hover:text-cyan">
+              {t.workstream.backToProjects}
             </Link>
             <span aria-hidden>/</span>
             {proj?.id ? (
@@ -100,7 +102,7 @@ export default async function WorkstreamPage({
                 {projectLabel}
               </Link>
             ) : (
-              <span>Sin proyecto</span>
+              <span>{t.workstream.noProject}</span>
             )}
             <span aria-hidden>/</span>
             <span className="text-ink">{ws.name}</span>

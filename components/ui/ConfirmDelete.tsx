@@ -2,13 +2,15 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function ConfirmDelete({
   label,
   action,
   title,
   description,
-  confirmLabel = "Eliminar",
+  confirmLabel,
   triggerLabel,
   triggerClassName,
 }: {
@@ -23,6 +25,8 @@ export function ConfirmDelete({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useI18n();
+  const confirmText = confirmLabel ?? t.common.delete;
   const titleId = useId();
   const descriptionId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -71,20 +75,20 @@ export function ConfirmDelete({
       await action();
       setOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo completar la acción.");
+      setError(err instanceof Error ? err.message : t.common.actionFailed);
     } finally {
       setPending(false);
     }
   }
 
-  const heading = title ?? `¿Eliminar ${label}?`;
+  const heading = title ?? fill(t.common.deleteQuestion, { label });
 
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
-        aria-label={triggerLabel ? undefined : `Eliminar ${label}`}
+        aria-label={triggerLabel ? undefined : fill(t.common.deleteNamed, { label })}
         onClick={() => {
           setError(null);
           setOpen(true);
@@ -129,10 +133,10 @@ export function ConfirmDelete({
                 onClick={() => setOpen(false)}
                 disabled={pending}
               >
-                Cancelar
+                {t.common.cancel}
               </Button>
               <Button type="button" variant="danger" onClick={confirm} disabled={pending}>
-                {pending ? "Esperá…" : confirmLabel}
+                {pending ? t.common.wait : confirmText}
               </Button>
             </div>
           </div>

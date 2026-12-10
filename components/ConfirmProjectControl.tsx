@@ -4,9 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { confirmProject } from "@/app/(app)/project-actions";
 import { callAction } from "@/lib/action-error";
-
-const HINT =
-  "Crea la fila del proyecto y una por cada persona del equipo en la planilla de horas. No se puede deshacer. Si después sumás a alguien, se agrega su fila; si lo sacás del equipo, la fila queda.";
+import { useI18n } from "@/lib/i18n/provider";
 
 function Switch({
   on,
@@ -41,16 +39,17 @@ function Switch({
 }
 
 export function ConfirmProjectField() {
+  const { t } = useI18n();
   const [on, setOn] = useState(false);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink">Confirmado</p>
-        <p className="text-sm text-muted">{HINT}</p>
+        <p className="text-sm font-medium text-ink">{t.confirm.label}</p>
+        <p className="text-sm text-muted">{t.confirm.hint}</p>
       </div>
       <input type="hidden" name="confirmed" value={on ? "1" : "0"} />
       <label className="inline-flex items-center gap-2 text-sm text-navy">
-        <span className="text-muted">{on ? "On" : "Off"}</span>
+        <span className="text-muted">{on ? t.common.on : t.common.off}</span>
         <Switch on={on} onClick={() => setOn((value) => !value)} />
       </label>
     </div>
@@ -68,6 +67,7 @@ export function ConfirmProjectSwitch({
   linked?: boolean;
   canWrite: boolean;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +78,7 @@ export function ConfirmProjectSwitch({
     if (confirmed || pending || !canWrite) return;
     if (
       !window.confirm(
-        linked
-          ? "Este proyecto ya tiene vínculo de horas. Confirmarlo no crea filas nuevas. No se puede deshacer."
-          : "Al confirmar se crean las filas del proyecto y de su equipo en la planilla de horas. No se puede deshacer.",
+        linked ? t.confirm.linkedConfirm : t.confirm.freshConfirm,
       )
     ) {
       return;
@@ -91,7 +89,7 @@ export function ConfirmProjectSwitch({
         await callAction(confirmProject(projectId));
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo confirmar");
+        setError(err instanceof Error ? err.message : t.confirm.failed);
       }
     });
   }
@@ -100,19 +98,19 @@ export function ConfirmProjectSwitch({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink">Confirmado</p>
+          <p className="text-sm font-medium text-ink">{t.confirm.label}</p>
           <p className="text-sm text-muted">
             {pending
-              ? "Confirmando…"
+              ? t.confirm.confirming
               : confirmed
-                ? "Quedó en la planilla de horas."
+                ? t.confirm.done
                 : linked
-                  ? "Ya tiene vínculo de horas. Confirmar no agrega filas en la planilla."
-                  : HINT}
+                  ? t.confirm.linkedHint
+                  : t.confirm.hint}
           </p>
         </div>
         <label className="inline-flex items-center gap-2 text-sm text-navy">
-          <span className="text-muted">{confirmed ? "On" : "Off"}</span>
+          <span className="text-muted">{confirmed ? t.common.on : t.common.off}</span>
           <Switch on={confirmed} disabled={confirmed || !canWrite || pending} pending={pending} onClick={turnOn} />
         </label>
       </div>

@@ -17,5 +17,5 @@ export function projectSlug(project: { id: string; code: string | null | undefin
 }
 
 export function projectPath(project: { id: string; code: string | null | undefined }) {
-  return `/proyectos/${projectSlug(project)}`;
+  return `/projects/${projectSlug(project)}`;
 }

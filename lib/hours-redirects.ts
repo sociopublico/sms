@@ -1,3 +1,4 @@
+import { fill } from "@/lib/i18n/fill";
 import { projectAliasKey } from "@/lib/toggl-import";
 
 export type HoursLabelRedirect = {
@@ -59,15 +60,18 @@ export function tallyLoadedProjects(rows: { name: string; known: boolean }[]) {
   };
 }
 
-export function formatHoursLoadNotice(known: number, unknown: string[]) {
-  const loaded =
-    known === 1
-      ? "1 proyecto cargado correctamente"
-      : `${known} proyectos cargados correctamente`;
+export function formatHoursLoadNotice(
+  known: number,
+  unknown: string[],
+  copy: {
+    loadedOne: string;
+    loadedMany: string;
+    unknownOne: string;
+    unknownMany: string;
+  },
+) {
+  const loaded = known === 1 ? copy.loadedOne : fill(copy.loadedMany, { count: known });
   if (unknown.length === 0) return loaded;
-  const unknownPhrase =
-    unknown.length === 1
-      ? "1 proyecto sin nombre conocido"
-      : `${unknown.length} proyectos sin nombre conocido`;
+  const unknownPhrase = unknown.length === 1 ? copy.unknownOne : fill(copy.unknownMany, { count: unknown.length });
   return `${loaded}, ${unknownPhrase}: ${unknown.join(", ")}`;
 }

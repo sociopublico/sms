@@ -13,11 +13,11 @@ export function hoursStatusBucket(status: string): HoursStatusBucket {
   return "sin";
 }
 
-export function hoursStatusLabel(status: string) {
-  const bucket = hoursStatusBucket(status);
-  if (bucket === "activo") return "Activo";
-  if (bucket === "terminado") return "Terminado";
-  return "Sin estado";
+export function hoursStatusLabel(
+  status: string,
+  labels: { activo: string; terminado: string; sin: string },
+) {
+  return labels[hoursStatusBucket(status)];
 }
 
 export function hoursStatusRank(status: string) {

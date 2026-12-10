@@ -7,9 +7,12 @@ import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SubmitButton } from "@/components/ui/SubmitButton";
+import { fill } from "@/lib/i18n/fill";
+import { getI18n } from "@/lib/i18n";
 
 export default async function PeoplePage() {
   const session = await requirePeopleEditor();
+  const { t } = await getI18n();
   const supabase = await createClient();
   const [{ data: people }, { data: roles }] = await Promise.all([
     supabase
@@ -23,20 +26,20 @@ export default async function PeoplePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Personas"
-        description="El nombre es el que se ve en timeline, carga y el menú. Ocultar a alguien lo saca de esas vistas, sin borrarlo del catálogo."
+        title={t.people.title}
+        description={t.people.description}
       />
 
       {session.canEditPeople ? (
         <Card className="p-5">
           <form action={upsertPerson}>
-            <h2 className="text-sm font-medium text-ink">Nueva persona</h2>
+            <h2 className="text-sm font-medium text-ink">{t.people.new}</h2>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
-              <Field label="Nombre">
-                <input name="display_name" required placeholder="Nombre" className={fieldControlClass} />
+              <Field label={t.people.name}>
+                <input name="display_name" required placeholder={t.people.name} className={fieldControlClass} />
               </Field>
               <div>
-                <p className="mb-1 text-sm font-medium text-navy">Roles</p>
+                <p className="mb-1 text-sm font-medium text-navy">{t.people.roles}</p>
                 <div className="flex flex-wrap gap-2">
                   {(roles ?? []).map((role) => (
                     <label
@@ -50,7 +53,7 @@ export default async function PeoplePage() {
                 </div>
               </div>
             </div>
-            <SubmitButton className="mt-4">Guardar</SubmitButton>
+            <SubmitButton className="mt-4">{t.common.save}</SubmitButton>
           </form>
         </Card>
       ) : null}
@@ -59,8 +62,8 @@ export default async function PeoplePage() {
         <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left text-muted">
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Persona</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">Roles</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.people.person}</th>
+              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.people.roles}</th>
               {session.canEditPeople ? (
                 <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
               ) : null}
@@ -88,18 +91,18 @@ export default async function PeoplePage() {
                           name="display_name"
                           required
                           defaultValue={person.display_name}
-                          aria-label={`Nombre de ${person.display_name}`}
+                          aria-label={fill(t.common.nameOf, { name: person.display_name })}
                           className={`${fieldControlClass} max-w-56`}
                         />
                         <button type="submit" className="text-sm text-navy hover:text-cyan">
-                          Guardar
+                          {t.common.save}
                         </button>
-                        {person.hidden ? <Badge status="pausado">oculta</Badge> : null}
+                        {person.hidden ? <Badge status="pausado">{t.people.hiddenBadge}</Badge> : null}
                       </form>
                     ) : (
                       <span className="inline-flex items-center gap-2">
                         {person.display_name}
-                        {person.hidden ? <Badge status="pausado">oculta</Badge> : null}
+                        {person.hidden ? <Badge status="pausado">{t.people.hiddenBadge}</Badge> : null}
                       </span>
                     )}
                   </td>
@@ -109,16 +112,16 @@ export default async function PeoplePage() {
                       {person.hidden ? (
                         <form action={setPersonHidden.bind(null, person.id, false)}>
                           <button type="submit" className="text-sm text-navy hover:text-cyan">
-                            Mostrar
+                            {t.people.show}
                           </button>
                         </form>
                       ) : (
                         <ConfirmDelete
                           label={person.display_name}
-                          title={`¿Ocultar a ${person.display_name}?`}
-                          description="Desaparece de timeline, workload y menús. No se borra del catálogo."
-                          confirmLabel="Ocultar"
-                          triggerLabel="Ocultar"
+                          title={fill(t.people.hideTitle, { name: person.display_name })}
+                          description={t.people.hideBody}
+                          confirmLabel={t.people.hide}
+                          triggerLabel={t.people.hide}
                           triggerClassName="text-sm text-navy hover:text-cyan"
                           action={setPersonHidden.bind(null, person.id, true)}
                         />

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { HelpNav } from "@/components/ayuda/HelpNav";
+import { getI18n } from "@/lib/i18n";
 
-export const metadata: Metadata = {
-  title: "Ayuda · Socio Management System",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.helpTitle };
+}
 
 export default function AyudaLayout({ children }: { children: React.ReactNode }) {
   return (

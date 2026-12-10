@@ -10,14 +10,16 @@ import {
   fullMonthIds,
   isCurrentMonth,
   mondaysOfMonth,
-  STATUS_LABEL,
   STATUS_OPTIONS,
+  statusText,
   TIMELINE_VISIBLE_WEEKS,
   TIMELINE_WEEK_BUFFER,
   toISODate,
   weekRange,
 } from "@/lib/dates";
 import { fetchTasksByWeek, mergeWeekMaps } from "@/lib/timeline-weeks";
+import { fill } from "@/lib/i18n/fill";
+import { useI18n } from "@/lib/i18n/provider";
 import { setWeekTasks } from "@/app/(app)/project-actions";
 import { Button } from "@/components/ui/Button";
 import { MarqueeText } from "@/components/ui/MarqueeText";
@@ -85,7 +87,7 @@ type TimelineCol = {
   tint: boolean;
 };
 
-function buildColumns(weeks: string[], mode: TimelineMode, thisWeek: string): TimelineCol[] {
+function buildColumns(weeks: string[], mode: TimelineMode, thisWeek: string, months: readonly string[]): TimelineCol[] {
   if (mode === "week") {
     return weeks.map((week) => ({
       id: week,
@@ -101,7 +103,7 @@ function buildColumns(weeks: string[], mode: TimelineMode, thisWeek: string): Ti
     return {
       id,
       weeks: mondaysOfMonth(year, month),
-      label: formatMonthLabel(id),
+      label: formatMonthLabel(id, months),
       current: id === thisMonth,
       tint: false,
     };
@@ -160,16 +162,74 @@ type Pill = { key: string; label: string; title: string; color: string; badge?: 
 type Bar = Pill & { start: number; span: number; lane: number };
 type PersonHit = { personId: string; name: string; count: number };
 
-function taskPills(weeks: string[], lists: TimelineTask[][]): Pill[] {
+function taskIsCovered(task: TimelineTask, staff: TimelineStaff[]) {
+  const roles = task.roleIds ?? [];
+  if (!roles.length) return false;
+  return staff.some((member) => roles.includes(member.roleId));
+}
+
+function taskPills(
+  weeks: string[],
+  sources: { tasks: (week: string) => TimelineTask[]; staff: TimelineStaff[] }[],
+): Pill[] {
+  const lists = weeks.map((week) => unionTasks(sources.map((source) => source.tasks(week))));
   return countSpan(weeks, lists)
     .sort((a, b) => a.task.name.localeCompare(b.task.name, "es"))
-    .map(({ task, count }) => ({
-      key: task.id,
-      label: task.name,
-      title: count > 1 ? `${task.name} · ${count} semanas` : task.name,
-      color: task.color || "#64748b",
-      badge: count > 1 ? `+${count - 1}` : undefined,
+    .map(({ task, count }) => {
+      const covered = weeks.some((week) =>
+        sources.some((source) => {
+          const hit = source.tasks(week).find((item) => item.id === task.id);
+          return Boolean(hit && taskIsCovered(hit, source.staff));
+        }),
+      );
+      const name = covered ? task.name : `* ${task.name}`;
+      return {
+        key: task.id,
+        label: name,
+        title: count > 1 ? `${name} · ${count} semanas` : name,
+        color: task.color || "#64748b",
+        badge: count > 1 ? `+${count - 1}` : undefined,
+      };
+    });
+}
+
+type TipLine = { key: string; person: string | null; detail: string };
+
+function cellTipLines(
+  weeks: string[],
+  staff: TimelineStaff[],
+  tasksAt: (week: string) => TimelineTask[],
+): TipLine[] {
+  const tasks = new Map<string, TimelineTask>();
+  for (const week of weeks) {
+    for (const task of tasksAt(week)) tasks.set(task.id, task);
+  }
+  const byPerson = new Map<string, { name: string; tasks: Map<string, string> }>();
+  const covered = new Set<string>();
+  for (const task of tasks.values()) {
+    const roles = task.roleIds ?? [];
+    const people = staff.filter((member) => roles.includes(member.roleId));
+    if (!people.length) continue;
+    covered.add(task.id);
+    for (const person of people) {
+      const hit = byPerson.get(person.personId) ?? { name: person.name, tasks: new Map<string, string>() };
+      hit.tasks.set(task.id, task.name);
+      byPerson.set(person.personId, hit);
+    }
+  }
+  const lines: TipLine[] = [...byPerson.entries()]
+    .sort((a, b) => a[1].name.localeCompare(b[1].name, "es"))
+    .map(([id, hit]) => ({
+      key: id,
+      person: hit.name,
+      detail: [...hit.tasks.values()].sort((a, b) => a.localeCompare(b, "es")).join(", "),
     }));
+  for (const task of [...tasks.values()]
+    .filter((task) => !covered.has(task.id))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"))) {
+    lines.push({ key: task.id, person: null, detail: task.name });
+  }
+  return lines;
 }
 
 function personActivity(tasks: TimelineTask[], staff: TimelineStaff[]): PersonHit[] {
@@ -483,6 +543,7 @@ export function TimelineGrid({
   thisWeek: string;
   embedded?: boolean;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -623,7 +684,7 @@ export function TimelineGrid({
       : compact
         ? COMPACT_WEEKS
         : TIMELINE_VISIBLE_WEEKS;
-  const columns = useMemo(() => buildColumns(range, shown, thisWeek), [range, shown, thisWeek]);
+  const columns = useMemo(() => buildColumns(range, shown, thisWeek, t.monthsShort), [range, shown, thisWeek, t.monthsShort]);
   const activeId = shown === "week" ? cursor : monthCursor;
   let cursorIndex = columns.findIndex((col) => col.id === activeId);
   if (cursorIndex < 0) {
@@ -1441,15 +1502,11 @@ export function TimelineGrid({
 
   const tipRow = tip ? viewRows.find((row) => row.id === tip.rowId) : null;
   const tipCol = tip ? columns.find((col) => col.id === tip.week) : null;
-  const tipPeople =
+  const tipLines =
     tipRow && tipCol
-      ? peopleColumn(tipCol.weeks, [
-          { tasks: (week) => lookupTasks(tipRow.id, week), staff: tipRow.staff ?? [] },
-        ])
+      ? cellTipLines(tipCol.weeks, tipRow.staff ?? [], (week) => lookupTasks(tipRow.id, week))
       : [];
-  const tipHasTasks = Boolean(
-    tipRow && tipCol && tipCol.weeks.some((week) => lookupTasks(tipRow.id, week).length > 0),
-  );
+  const tipHasTasks = tipLines.length > 0;
   const openTasks = open ? lookupTasks(open.ws, open.week) : [];
   const selectedWeeks = selected ? weeksBetween(selected.anchor, selected.focus, range) : [];
   const pinFrom = offsetCols - slide;
@@ -1462,10 +1519,7 @@ export function TimelineGrid({
     weeks: string[],
   ) {
     if (layer === "people") return peopleColumn(weeks, sources);
-    return taskPills(
-      weeks,
-      weeks.map((week) => unionTasks(sources.map((source) => source.tasks(week)))),
-    );
+    return taskPills(weeks, sources);
   }
 
   function trackBars(sources: { tasks: (week: string) => TimelineTask[]; staff: TimelineStaff[] }[]) {
@@ -1520,12 +1574,12 @@ export function TimelineGrid({
         {embedded ? null : (
         <FilterBar
           fields={[
-            { key: "cl", label: "Cliente", options: clientOptions },
-            { key: "ws", label: "Proyecto", options: nameOptions },
-            { key: "pm", label: "PMs", options: pmOptions },
+            { key: "cl", label: t.timeline.client, options: clientOptions },
+            { key: "ws", label: t.timeline.project, options: nameOptions },
+            { key: "pm", label: t.timeline.pms, options: pmOptions },
           ]}
           aside={
-            <span role="group" aria-label="Estado" className="inline-flex flex-wrap items-center gap-1.5">
+            <span role="group" aria-label={t.status.aria} className="inline-flex flex-wrap items-center gap-1.5">
               {STATUS_OPTIONS.map((status) => {
                 const on = statusFilter === null || statusFilter.includes(status);
                 return (
@@ -1538,7 +1592,7 @@ export function TimelineGrid({
                       on ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted"
                     }`}
                   >
-                    {STATUS_LABEL[status]}
+                    {statusText(status, t.status)}
                   </button>
                 );
               })}
@@ -1548,13 +1602,13 @@ export function TimelineGrid({
           onChange={setFilter}
         />
         )}
-        <span className="text-muted">Proyectos</span>
+        <span className="text-muted">{t.timeline.projects}</span>
         <button
           type="button"
           className="text-cyan hover:underline"
           onClick={() => persistCollapsed(new Set())}
         >
-          Abrir todos
+          {t.common.openAll}
         </button>
         <span className="text-line">·</span>
         <button
@@ -1566,10 +1620,10 @@ export function TimelineGrid({
             )
           }
         >
-          Cerrar todos
+          {t.common.closeAll}
         </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Contenido del timeline" className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
+          <div role="group" aria-label={t.timeline.content} className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
             <span
               aria-hidden
               className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] rounded-full bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
@@ -1581,7 +1635,7 @@ export function TimelineGrid({
               onClick={() => switchLayer("tasks")}
               className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${layer === "tasks" ? "text-white" : "text-muted hover:text-navy"}`}
             >
-              Tareas
+              {t.timeline.tasks}
             </button>
             <button
               type="button"
@@ -1589,10 +1643,10 @@ export function TimelineGrid({
               onClick={() => switchLayer("people")}
               className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${layer === "people" ? "text-white" : "text-muted hover:text-navy"}`}
             >
-              Personas
+              {t.timeline.people}
             </button>
           </div>
-          <div role="group" aria-label="Vista del timeline" className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
+          <div role="group" aria-label={t.timeline.view} className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
           <span
             aria-hidden
             className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] rounded-full bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
@@ -1604,7 +1658,7 @@ export function TimelineGrid({
             onClick={() => switchMode("week")}
             className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${mode === "week" ? "text-white" : "text-muted hover:text-navy"}`}
           >
-            Semana
+            {t.timeline.week}
           </button>
           <button
             type="button"
@@ -1612,7 +1666,7 @@ export function TimelineGrid({
             onClick={() => switchMode("month")}
             className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${mode === "month" ? "text-white" : "text-muted hover:text-navy"}`}
           >
-            Mes
+            {t.timeline.month}
           </button>
           </div>
         </div>
@@ -1638,7 +1692,7 @@ export function TimelineGrid({
               style={sticky.client}
             >
               <TimelineColumnHeader
-                label="Cliente"
+                label={t.timeline.client}
                 sortKey="client"
                 currentSort={currentSort}
                 onSort={setSort}
@@ -1649,7 +1703,7 @@ export function TimelineGrid({
               style={sticky.name}
             >
               <TimelineColumnHeader
-                label="Proyecto"
+                label={t.timeline.project}
                 sortKey="name"
                 currentSort={currentSort}
                 onSort={setSort}
@@ -1660,7 +1714,7 @@ export function TimelineGrid({
               style={sticky.pm}
             >
               <TimelineColumnHeader
-                label="PMs"
+                label={t.timeline.pms}
                 sortKey="pm"
                 currentSort={currentSort}
                 onSort={setSort}
@@ -1670,14 +1724,14 @@ export function TimelineGrid({
               <span className="invisible">
                 <AngleIcon direction="left" />
               </span>
-              <button type="button" onClick={() => beginSlide(-1)} className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan" aria-label={shown === "month" ? "Mes anterior" : "Semana anterior"}>
+              <button type="button" onClick={() => beginSlide(-1)} className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan" aria-label={shown === "month" ? t.common.prevMonth : t.common.prevWeek}>
                 <AngleIcon direction="left" />
               </button>
             </th>
             <th className="sticky top-16 z-40 border-b border-line bg-paper p-0">
               <div className="invisible flex flex-col items-center px-1 py-2.5 font-medium" aria-hidden>
                 00/00
-                <div className="text-xs font-normal">hoy</div>
+                <div className="text-xs font-normal">{t.common.today}</div>
               </div>
               <div className="absolute inset-0 overflow-hidden">
                 <div className={`h-full ${fxClass}`}>
@@ -1694,7 +1748,7 @@ export function TimelineGrid({
                         }}
                       >
                         {col.label}
-                        {col.current ? <div className="text-xs font-normal normal-case">hoy</div> : null}
+                        {col.current ? <div className="text-xs font-normal normal-case">{t.common.today}</div> : null}
                       </div>
                     ))}
                   </div>
@@ -1705,7 +1759,7 @@ export function TimelineGrid({
               <span className="invisible">
                 <AngleIcon direction="right" />
               </span>
-              <button type="button" onClick={() => beginSlide(1)} className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan" aria-label={shown === "month" ? "Mes siguiente" : "Semana siguiente"}>
+              <button type="button" onClick={() => beginSlide(1)} className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan" aria-label={shown === "month" ? t.common.nextMonth : t.common.nextWeek}>
                 <AngleIcon direction="right" />
               </button>
             </th>
@@ -1715,7 +1769,7 @@ export function TimelineGrid({
           {groups.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-4 py-8 text-muted">
-                {embedded ? "Este proyecto no tiene workstreams en el timeline." : "No hay workstreams con esos filtros."}
+                {embedded ? t.timeline.emptyProject : t.timeline.emptyFilters}
               </td>
             </tr>
           ) : (
@@ -1996,8 +2050,8 @@ export function TimelineGrid({
                               <button
                                 type="button"
                                 data-tl-handle
-                                aria-label="Mover las semanas seleccionadas"
-                                title="Arrastrá para mover"
+                                aria-label={t.timeline.move}
+                                title={t.timeline.drag}
                                 className="absolute z-30 flex h-5 w-5 cursor-ew-resize items-center justify-center"
                                 style={{
                                   left: `calc(${((handleBox.start + handleBox.span) * 100) / trackCols.length}% - 18px)`,
@@ -2042,26 +2096,30 @@ export function TimelineGrid({
                 ].join(" "),
               }}
             >
-              <div className="font-medium">{tipRow.name}</div>
-              {tipPeople.length ? (
+              <div className="font-medium">
+                {[tipRow.clientName, projectAlphaLabel(tipRow)].filter(Boolean).join(" - ")}
+              </div>
+              {tipHasTasks ? (
                 <ul className="mt-1 space-y-0.5">
-                  {tipPeople.map((person) => (
-                    <li key={person.key}>{person.label}</li>
-                  ))}
+                  {tipLines.map((line) =>
+                    line.person ? (
+                      <li key={line.key}>
+                        {line.person} ({line.detail})
+                      </li>
+                    ) : (
+                      <li key={line.key}>
+                        * {line.detail} <span className="text-muted">(Nadie asignado a esta tarea)</span>
+                      </li>
+                    ),
+                  )}
                 </ul>
               ) : (
                 <div className="mt-1 text-muted">
-                  {tipHasTasks
-                    ? shown === "month"
-                      ? "Nadie asignado este mes"
-                      : "Nadie asignado esta semana"
-                    : shown === "month"
-                      ? "Sin etapas este mes"
-                      : "Sin etapas esta semana"}
+                  {shown === "month" ? "Sin etapas este mes" : "Sin etapas esta semana"}
                 </div>
               )}
               {shown === "month" && canWrite ? (
-                <div className="mt-2 text-muted">Para editar, pasá a la vista por semana.</div>
+                <div className="mt-2 text-muted">{t.timeline.editInWeek}</div>
               ) : null}
             </div>,
             document.body,
@@ -2113,8 +2171,8 @@ export function TimelineGrid({
               >
                 <h2 id="tl-move-title" className="text-base font-medium text-ink">
                   {moveAsk.conflicts.length === 1
-                    ? `¿Pisar el contenido de la semana del ${formatWeekLabel(moveAsk.conflicts[0].week)}?`
-                    : "¿Pisar el contenido de estas semanas?"}
+                    ? fill(t.timeline.overwriteOne, { week: formatWeekLabel(moveAsk.conflicts[0].week) })
+                    : t.timeline.overwriteMany}
                 </h2>
                 <ul className="mt-2 space-y-1 text-sm text-navy">
                   {moveAsk.conflicts.map((conflict) => (
@@ -2125,9 +2183,9 @@ export function TimelineGrid({
                 </ul>
                 <div className="mt-4 flex justify-end gap-2">
                   <Button variant="ghost" onClick={() => setMoveAsk(null)}>
-                    Cancelar
+                    {t.common.cancel}
                   </Button>
-                  <Button onClick={() => applyMove(moveAsk.delta)}>Pisar</Button>
+                  <Button onClick={() => applyMove(moveAsk.delta)}>{t.timeline.overwrite}</Button>
                 </div>
               </div>
             </div>,

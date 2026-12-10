@@ -1,3 +1,5 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
+
 export function Field({
   label,
   children,
@@ -22,14 +24,7 @@ export function Field({
   );
 }
 
-export function RequiredMark() {
-  return (
-    <span className="text-[#e10600]" title="Requerido para la ficha completa">
-      {" "}
-      *
-    </span>
-  );
-}
+export { RequiredMark };
 
 export const fieldControlClass =
   "rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-[#9a9a9a] focus:border-cyan scheme-light";

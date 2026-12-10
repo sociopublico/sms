@@ -5,6 +5,7 @@ import { addWeeks, mondayOf, toISODate, weekRange } from "@/lib/dates";
 import { LoadHeatmap } from "@/components/LoadHeatmap";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { getI18n } from "@/lib/i18n";
 
 function listParam(value: string | undefined) {
   if (!value) return null;
@@ -18,6 +19,7 @@ export default async function CargaPage({
   searchParams: Promise<{ start?: string; role?: string }>;
 }) {
   await requirePeopleEditor();
+  const { t } = await getI18n();
   const { start, role } = await searchParams;
   const roleIds = listParam(role);
   const startMonday = start ?? toISODate(addWeeks(mondayOf(new Date()), -2));
@@ -69,16 +71,16 @@ export default async function CargaPage({
   return (
     <div className="space-y-3">
       <PageHeader
-        title="Workload"
-        description="Número de workstreams activos por persona y semana. PM y Supervisión cuentan si hay cualquier tarea."
+        title={t.workload.title}
+        description={t.workload.description}
       />
       <UrlFilterBar
-        basePath="/carga"
+        basePath="/workload"
         values={{ role: roleIds }}
         fields={[
           {
             key: "role",
-            label: "Rol",
+            label: t.common.role,
             options: (roles ?? []).map((item) => ({ value: item.id, label: item.name })),
           },
         ]}

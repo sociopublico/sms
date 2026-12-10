@@ -80,7 +80,7 @@ export async function withAudit<T>(
       });
       throw error;
     }
-    const message = describeError(error);
+    const message = await describeError(error);
     await logAuditEvent({
       action,
       path,

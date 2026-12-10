@@ -1,6 +1,7 @@
 "use client";
 
 import { fieldControlClass } from "@/components/ui/Field";
+import { useI18n } from "@/lib/i18n/provider";
 
 const NEW = "__new__";
 
@@ -17,6 +18,7 @@ export function ClientSelect({
   newClientName?: string;
   onNewClientNameChange?: (value: string) => void;
 }) {
+  const { t } = useI18n();
   const isNew = value === NEW;
 
   return (
@@ -28,13 +30,13 @@ export function ClientSelect({
         required={!isNew}
         className={fieldControlClass}
       >
-        <option value="">Elegir cliente</option>
+        <option value="">{t.projectForm.chooseClient}</option>
         {clients.map((client) => (
           <option key={client.id} value={client.id}>
             {client.name}
           </option>
         ))}
-        <option value={NEW}>+ Nuevo cliente</option>
+        <option value={NEW}>{t.projectForm.newClientOption}</option>
       </select>
       {isNew ? (
         <input
@@ -42,7 +44,7 @@ export function ClientSelect({
           required
           value={newClientName}
           onChange={(event) => onNewClientNameChange?.(event.target.value)}
-          placeholder="Nombre del nuevo cliente"
+          placeholder={t.projectForm.newClient}
           className={fieldControlClass}
         />
       ) : null}

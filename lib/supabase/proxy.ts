@@ -34,6 +34,8 @@ export async function updateSession(request: NextRequest) {
   const isPublic =
     pathname === "/login" ||
     pathname.startsWith("/auth/") ||
+    pathname === "/report-hours" ||
+    pathname.startsWith("/report-hours/") ||
     pathname === "/reportar-horas" ||
     pathname.startsWith("/reportar-horas/");
 

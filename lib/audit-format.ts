@@ -1,81 +1,24 @@
+import { auditEs } from "@/lib/i18n/dict/audit-es";
+import { fill } from "@/lib/i18n/fill";
+import type { Dictionary } from "@/lib/i18n/types";
+
+export type AuditCopy = Dictionary["audit"];
+
+let phrases: AuditCopy = auditEs;
+
+function usingPhrases<T>(copy: AuditCopy | undefined, run: () => T): T {
+  if (!copy) return run();
+  const previous = phrases;
+  phrases = copy;
+  try {
+    return run();
+  } finally {
+    phrases = previous;
+  }
+}
+
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const FIELD_LABEL: Record<string, string> = {
-  tarea: "Tarea",
-  semana: "Semana",
-  workstream: "Workstream",
-  proyecto: "Proyecto",
-  persona: "Persona",
-  rol: "Rol",
-  cliente: "Cliente",
-  nombre: "Nombre",
-  display_name: "Nombre",
-  id: "ID",
-  code: "ID",
-  name: "Nombre",
-  estado: "Estado",
-  status: "Estado",
-  tipo: "Tipo",
-  kind: "Tipo",
-  ficha: "Ficha",
-  ficha_url: "Ficha",
-  partner: "Partner",
-  contract_signed_on: "Firma",
-  proposal_url: "Propuesta",
-  drive_folder_url: "Carpeta general",
-  planned_duration: "Duración prevista",
-  kickoff_on: "Kickoff",
-  end_on: "Fin",
-  actual_end_on: "Fin real",
-  payment_schedule: "Agenda de pagos",
-  billing_point: "Punto de cobro",
-  comments: "Comentarios",
-  comment: "Comentario",
-  confirmed_at: "Confirmado",
-  contact_type: "Tipo de contacto",
-  job_title: "Cargo",
-  phone: "Teléfono",
-  description: "Descripción",
-  triggers_invoice: "Dispara factura",
-  invoice_percent: "Porcentaje",
-  delivery_on: "Fecha de entrega",
-  url: "Link",
-  invoiced: "Facturado",
-  sort_order: "Orden",
-  permiso: "Permiso",
-  app_role: "Permiso",
-  mail: "Mail",
-  email: "Mail",
-  oculto: "Oculto",
-  hidden: "Oculto",
-  color: "Color",
-  inicio: "Inicio",
-  start_on: "Inicio",
-  fin: "Fin",
-  week_start: "Semana",
-  local_part: "Mail",
-  role: "Permiso",
-  workstream_name: "Workstream",
-  existing_project_id: "Proyecto",
-  path: "Ruta",
-  archivado: "Archivado",
-  resolución: "Retención de archivos",
-  resolution: "Retención de archivos",
-  hours: "Horas",
-  estimated_hours: "Horas presupuestadas",
-  month: "Mes",
-  month_start: "Mes",
-  project: "Proyecto",
-  sourceProject: "Proyecto de origen",
-  sourceClient: "Cliente de origen",
-  targetProject: "Proyecto destino",
-  targetClient: "Cliente destino",
-  alias: "Alias",
-  file_name: "Archivo",
-  raw_project_label: "Proyecto",
-  raw_client_label: "Cliente",
-};
 
 const SKIP_KEYS = new Set([
   "id",
@@ -123,34 +66,35 @@ function formatMonth(iso: string) {
 }
 
 function prettyValue(key: string, text: string) {
+  const values = phrases.values;
   if (key === "status" || key === "estado") {
-    if (text === "en_curso") return "En curso";
-    if (text === "pausado") return "Pausado";
-    if (text === "mantenimiento") return "Mantenimiento";
-    if (text === "finalizado") return "Finalizado";
-    if (text === "pending") return "Pendiente";
-    if (text === "synced") return "Importado";
-    if (text === "skipped") return "Omitido";
-    if (text === "error") return "Error";
+    if (text === "en_curso") return values.en_curso;
+    if (text === "pausado") return values.pausado;
+    if (text === "mantenimiento") return values.mantenimiento;
+    if (text === "finalizado") return values.finalizado;
+    if (text === "pending") return values.pending;
+    if (text === "synced") return values.synced;
+    if (text === "skipped") return values.skipped;
+    if (text === "error") return values.error;
   }
   if (key === "kind" || key === "tipo") {
-    if (text === "client") return "Cliente";
-    if (text === "internal") return "Interno";
-    if (text === "product") return "Producto";
-    if (text === "hours") return "Horas";
+    if (text === "client") return values.client;
+    if (text === "internal") return values.internal;
+    if (text === "product") return values.product;
+    if (text === "hours") return values.hours;
   }
   if (key === "billing_point") {
-    if (text === "spuy") return "SPUY";
-    if (text === "spar") return "SPAR";
+    if (text === "spuy") return values.spuy;
+    if (text === "spar") return values.spar;
   }
   if (key === "resolution" || key === "file_retention_resolution") {
-    if (text === "done") return "hecho";
-    if (text === "not_applicable") return "no aplica";
+    if (text === "done") return values.done;
+    if (text === "not_applicable") return values.not_applicable;
   }
   if (key === "source") {
-    if (text === "manual") return "carga manual";
-    if (text === "drive_csv") return "Drive";
-    if (text === "hours_sheet") return "planilla";
+    if (text === "manual") return values.manual;
+    if (text === "drive_csv") return values.drive_csv;
+    if (text === "hours_sheet") return values.hours_sheet;
   }
   if (
     key === "hidden" ||
@@ -160,14 +104,15 @@ function prettyValue(key: string, text: string) {
     key === "always_on_duty" ||
     key === "added_manually"
   ) {
-    if (text === "true" || text === "t" || text === "on" || text === "sí") return "sí";
-    if (text === "false" || text === "f" || text === "no") return "no";
+    if (text === "true" || text === "t" || text === "on" || text === "sí" || text === "yes") return values.yes;
+    if (text === "false" || text === "f" || text === "no") return values.no;
   }
   return text;
 }
 
 function fieldLabel(key: string) {
-  return FIELD_LABEL[key] ?? key.replaceAll("_", " ");
+  const fields = phrases.fields as Record<string, string>;
+  return fields[key] ?? key.replaceAll("_", " ");
 }
 
 function roleValue(raw: string) {
@@ -175,7 +120,7 @@ function roleValue(raw: string) {
   if (raw === "pmom") return "PMom";
   if (raw === "pm") return "PM";
   if (raw === "staff") return "Staff";
-  if (raw === "member") return "Lector";
+  if (raw === "member") return phrases.values.member;
   return raw;
 }
 
@@ -240,7 +185,7 @@ function humanizeRecord(record: Record<string, unknown>, lookups: AuditLookups):
       const names = items
         .map((item) => lookups.tasks[asText(item) ?? ""] ?? null)
         .filter((name): name is string => Boolean(name));
-      if (names.length) add("Tareas", names.join(", "));
+      if (names.length) add(phrases.fields.tasks, names.join(", "));
       continue;
     }
     if ((key === "role_ids" || key === "roleIds") && (Array.isArray(raw) || typeof raw === "string")) {
@@ -248,46 +193,46 @@ function humanizeRecord(record: Record<string, unknown>, lookups: AuditLookups):
       const names = items
         .map((item) => lookups.roles[asText(item) ?? ""] ?? null)
         .filter((name): name is string => Boolean(name));
-      if (names.length) add("Roles", names.join(", "));
+      if (names.length) add(phrases.fields.roles, names.join(", "));
       continue;
     }
     if (key === "personId") {
-      add("Persona", lookups.people[asText(raw) ?? ""] ?? null);
+      add(phrases.fields.persona, lookups.people[asText(raw) ?? ""] ?? null);
       continue;
     }
     if (key === "projectId") {
-      add("Proyecto", lookups.projects[asText(raw) ?? ""] ?? null);
+      add(phrases.fields.proyecto, lookups.projects[asText(raw) ?? ""] ?? null);
       continue;
     }
     if (key === "workstreamId") {
-      add("Workstream", lookups.workstreams[asText(raw) ?? ""] ?? null);
+      add(phrases.fields.workstream, lookups.workstreams[asText(raw) ?? ""] ?? null);
       continue;
     }
     if (key === "weekStart") {
       const day = asText(raw);
-      if (day) add("Semana", formatDay(day));
+      if (day) add(phrases.fields.semana, formatDay(day));
       continue;
     }
     if (key === "id") {
       const text = asText(raw);
-      if (text && !UUID.test(text)) add("ID", text);
+      if (text && !UUID.test(text)) add(phrases.fields.id, text);
       continue;
     }
     if (SKIP_KEYS.has(key) || key.endsWith("_id")) {
       const text = asText(raw);
-      if (key === "task_id" && text) add("Tarea", lookups.tasks[text] ?? null);
-      else if (key === "person_id" && text) add("Persona", lookups.people[text] ?? null);
-      else if (key === "role_id" && text) add("Rol", lookups.roles[text] ?? null);
-      else if (key === "client_id" && text) add("Cliente", lookups.clients[text] ?? null);
+      if (key === "task_id" && text) add(phrases.fields.tarea, lookups.tasks[text] ?? null);
+      else if (key === "person_id" && text) add(phrases.fields.persona, lookups.people[text] ?? null);
+      else if (key === "role_id" && text) add(phrases.fields.rol, lookups.roles[text] ?? null);
+      else if (key === "client_id" && text) add(phrases.fields.cliente, lookups.clients[text] ?? null);
       else if ((key === "project_id" || key === "existing_project_id") && text) {
-        add("Proyecto", lookups.projects[text] ?? null);
-      } else if (key === "workstream_id" && text) add("Workstream", lookups.workstreams[text] ?? null);
+        add(phrases.fields.proyecto, lookups.projects[text] ?? null);
+      } else if (key === "workstream_id" && text) add(phrases.fields.workstream, lookups.workstreams[text] ?? null);
       else if (key === "timeline_week_id" && text) {
         const week = lookups.weeks[text];
         if (week) {
-          add("Semana", formatDay(week.start));
-          add("Workstream", week.workstream);
-          add("Proyecto", week.project);
+          add(phrases.fields.semana, formatDay(week.start));
+          add(phrases.fields.workstream, week.workstream);
+          add(phrases.fields.proyecto, week.project);
         }
       }
       continue;
@@ -295,7 +240,7 @@ function humanizeRecord(record: Record<string, unknown>, lookups: AuditLookups):
 
     const text = asText(raw);
     if (!text || UUID.test(text)) continue;
-    if (key === "app_role" || key === "role") add("Permiso", roleValue(text));
+    if (key === "app_role" || key === "role") add(phrases.fields.permiso, roleValue(text));
     else if (
       key === "week_start" ||
       key === "start_on" ||
@@ -306,15 +251,16 @@ function humanizeRecord(record: Record<string, unknown>, lookups: AuditLookups):
       key === "delivery_on"
     )
       add(fieldLabel(key), formatDay(text));
-    else if (key === "local_part") add("Mail", `${text}@sociopublico.com`);
-    else if (key === "month" || key === "month_start") add("Mes", formatMonth(text));
+    else if (key === "local_part") add(phrases.fields.mail, `${text}@sociopublico.com`);
+    else if (key === "month" || key === "month_start") add(phrases.fields.month, formatMonth(text));
     else add(fieldLabel(key), prettyValue(key, text));
   }
 
   return fields;
 }
 
-export function formatAuditPayload(payload: unknown, lookups: AuditLookups): AuditField[] {
+export function formatAuditPayload(payload: unknown, lookups: AuditLookups, copy?: AuditCopy): AuditField[] {
+  if (copy) return usingPhrases(copy, () => formatAuditPayload(payload, lookups));
   if (!isRecord(payload)) return [];
   const hasOld = "old" in payload;
   const hasNew = "new" in payload;
@@ -330,7 +276,7 @@ export function formatAuditPayload(payload: unknown, lookups: AuditLookups): Aud
         const next = after.find((field) => field.label === label)?.value;
         if (prev && next && prev !== next) diff.push({ label, value: `${prev} → ${next}` });
         else if (next && !prev) diff.push({ label, value: next });
-        else if (prev && !next) diff.push({ label, value: `se quitó ${prev}` });
+        else if (prev && !next) diff.push({ label, value: fill(phrases.values.removed, { value: prev }) });
       }
       return diff.length ? diff : after;
     }
@@ -339,8 +285,8 @@ export function formatAuditPayload(payload: unknown, lookups: AuditLookups): Aud
   return humanizeRecord(payload, lookups);
 }
 
-export function formatLogWhen(iso: string) {
-  return new Date(iso).toLocaleString("es-AR", {
+export function formatLogWhen(iso: string, locale: "es" | "en" = "es") {
+  return new Date(iso).toLocaleString(locale === "en" ? "en-US" : "es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
     day: "2-digit",
     month: "2-digit",
@@ -352,49 +298,6 @@ export function formatLogWhen(iso: string) {
     hourCycle: "h23",
   });
 }
-
-const NOUN: Record<string, string> = {
-  projects: "el proyecto",
-  workstreams: "el workstream",
-  people: "la persona",
-  roles: "el rol",
-  tasks: "la tarea",
-  assignments: "la asignación",
-  clients: "el cliente",
-  deliverables: "el entregable",
-  project_contacts: "el contacto",
-  timeline_weeks: "la semana del timeline",
-  timeline_week_tasks: "la tarea de la semana",
-  profiles: "el usuario",
-  app_emails: "el usuario",
-  editor_emails: "el editor",
-  admin_emails: "el admin",
-  time_entries: "las horas",
-  person_project_budgets: "el presupuesto de horas",
-  project_aliases: "el alias de proyecto",
-  person_name_aliases: "el alias de persona",
-  drive_person_aliases: "el alias de carpeta",
-  drive_hours_files: "el archivo de horas",
-  hours_label_redirects: "el redireccionamiento de horas",
-  person_roles: "el rol de la persona",
-  task_roles: "el rol de la tarea",
-  deliverable: "el entregable",
-};
-
-const IDENTITY_LABELS = new Set([
-  "Nombre",
-  "ID",
-  "Persona",
-  "Mail",
-  "Tarea",
-  "Descripción",
-  "Rol",
-  "Workstream",
-  "Proyecto",
-  "Semana",
-  "Archivo",
-  "Alias",
-]);
 
 function pick(fields: AuditField[], label: string) {
   return fields.find((field) => field.label === label)?.value ?? null;
@@ -412,15 +315,17 @@ function hoursMergeEnds(payload: Record<string, unknown>) {
 }
 
 /** Saca el SQLSTATE (p. ej. «código P0001») y aclara el fallo viejo de unificar. */
-export function readableAuditError(error: string | null | undefined) {
+export function readableAuditError(error: string | null | undefined, copy?: AuditCopy): string | null {
+  if (copy) return usingPhrases(copy, () => readableAuditError(error));
   if (!error) return null;
   const clean = error
-    .replace(/\s*—\s*código [0-9A-Z]{5}\b/g, "")
+    .replace(/\s*—\s*(código|code) [0-9A-Z]{5}\b/g, "")
     .replace(/\s+/g, " ")
     .trim();
   if (!clean) return null;
-  if (clean === "Elegí otro proyecto." || clean === "Elegí otro proyecto") {
-    return "El proyecto elegido ya es el mismo: coincide el nombre o un alias lo lleva al de origen.";
+  const bare = clean.replace(/\.$/, "");
+  if (bare === "Elegí otro proyecto" || bare === "Choose another project") {
+    return phrases.sameProjectReason;
   }
   return clean.endsWith(".") ? clean : `${clean}.`;
 }
@@ -436,28 +341,30 @@ function hasValue(payload: Record<string, unknown>, key: string) {
 }
 
 function noun(table: string) {
-  return NOUN[table] ?? `el registro de ${table.replaceAll("_", " ")}`;
+  const known = phrases.nouns as Record<string, string>;
+  return known[table] ?? fill(phrases.nouns.unknown, { table: table.replaceAll("_", " ") });
 }
 
 function identity(table: string, fields: AuditField[]) {
-  const nombre = pick(fields, "Nombre");
-  const id = pick(fields, "ID");
-  const persona = pick(fields, "Persona");
-  const mail = pick(fields, "Mail");
-  const tarea = pick(fields, "Tarea");
-  const descripcion = pick(fields, "Descripción");
-  const archivo = pick(fields, "Archivo");
-  const alias = pick(fields, "Alias");
+  const f = phrases.fields;
+  const nombre = pick(fields, f.nombre);
+  const id = pick(fields, f.id);
+  const persona = pick(fields, f.persona);
+  const mail = pick(fields, f.mail);
+  const tarea = pick(fields, f.tarea);
+  const descripcion = pick(fields, f.description);
+  const archivo = pick(fields, f.file_name);
+  const alias = pick(fields, f.alias);
   if (table === "projects") {
     if (nombre && id) return `${q(nombre)} (${id})`;
     return q(nombre || id);
   }
   if (table === "assignments" || table === "person_roles" || table === "time_entries" || table === "person_project_budgets") {
-    const rol = pick(fields, "Rol");
-    if (persona && rol) return `de ${q(persona)} como ${q(rol)}`;
-    if (persona) return `de ${q(persona)}`;
+    const rol = pick(fields, f.rol);
+    if (persona && rol) return fill(phrases.ofPersonRole, { person: q(persona) ?? "", role: q(rol) ?? "" });
+    if (persona) return fill(phrases.ofPerson, { person: q(persona) ?? "" });
   }
-  if (table === "profiles" || table === "app_emails") return mail ? `de ${mail}` : null;
+  if (table === "profiles" || table === "app_emails") return mail ? fill(phrases.ofMail, { mail }) : null;
   if (descripcion) return q(descripcion);
   if (tarea && table !== "tasks") return q(tarea);
   if (archivo) return q(archivo);
@@ -468,19 +375,20 @@ function identity(table: string, fields: AuditField[]) {
 
 function place(table: string, fields: AuditField[]) {
   const parts: string[] = [];
-  const semana = pick(fields, "Semana");
-  const workstream = pick(fields, "Workstream");
-  const proyecto = pick(fields, "Proyecto");
-  const cliente = pick(fields, "Cliente");
-  if (semana && table !== "timeline_weeks") parts.push(`en la semana del ${semana}`);
+  const f = phrases.fields;
+  const semana = pick(fields, f.semana);
+  const workstream = pick(fields, f.workstream);
+  const proyecto = pick(fields, f.proyecto);
+  const cliente = pick(fields, f.cliente);
+  if (semana && table !== "timeline_weeks") parts.push(fill(phrases.placeWeek, { week: semana }));
   if (workstream && table !== "workstreams" && proyecto && table !== "projects") {
-    parts.push(`en el workstream ${q(workstream)} del proyecto ${q(proyecto)}`);
+    parts.push(fill(phrases.placeWsProject, { ws: q(workstream) ?? "", project: q(proyecto) ?? "" }));
   } else if (workstream && table !== "workstreams") {
-    parts.push(`en el workstream ${q(workstream)}`);
+    parts.push(fill(phrases.placeWs, { ws: q(workstream) ?? "" }));
   } else if (proyecto && table !== "projects") {
-    parts.push(`en el proyecto ${q(proyecto)}`);
+    parts.push(fill(phrases.placeProject, { project: q(proyecto) ?? "" }));
   }
-  if (cliente && table !== "clients" && table !== "projects") parts.push(`del cliente ${q(cliente)}`);
+  if (cliente && table !== "clients" && table !== "projects") parts.push(fill(phrases.placeClient, { client: q(cliente) ?? "" }));
   return parts.join(", ");
 }
 
@@ -489,26 +397,33 @@ function subject(table: string, fields: AuditField[]) {
 }
 
 function hoursWhere(fields: AuditField[]) {
-  const persona = q(pick(fields, "Persona")) ?? "alguien";
-  const proyecto = pick(fields, "Proyecto") ?? pick(fields, "Etiqueta de proyecto");
-  const etiqueta = pick(fields, "Etiqueta de proyecto");
-  const mes = pick(fields, "Mes");
+  const f = phrases.fields;
+  const persona = q(pick(fields, f.persona)) ?? phrases.someone;
+  const proyecto = pick(fields, f.proyecto) ?? pick(fields, f.projectLabel);
+  const etiqueta = pick(fields, f.projectLabel);
+  const mes = pick(fields, f.month);
   const donde = proyecto
     ? etiqueta && etiqueta !== proyecto
-      ? `${q(proyecto)} (etiqueta ${q(etiqueta)})`
+      ? `${q(proyecto)}${fill(phrases.hoursTag, { tag: q(etiqueta) ?? "" })}`
       : q(proyecto)
-    : "un proyecto sin nombre";
-  return `${persona} en ${donde}${mes ? `, ${mes}` : ""}`;
+    : phrases.noNameProject;
+  return fill(phrases.hoursWhere, {
+    person: persona,
+    where: donde ?? "",
+    month: mes ? fill(phrases.monthSuffix, { month: mes }) : "",
+  });
 }
 
 function changeBit(field: AuditField) {
-  if (field.value.startsWith("se quitó ")) {
-    const previous = field.value.slice("se quitó ".length);
-    return `quitó ${field.label.toLowerCase()} (estaba ${q(previous)})`;
+  if (field.value.startsWith(phrases.values.removedPrefix)) {
+    const previous = field.value.slice(phrases.values.removedPrefix.length);
+    return fill(phrases.removedBit, { label: field.label.toLowerCase(), previous: q(previous) ?? "" });
   }
   const parts = field.value.split(" → ");
-  if (parts.length === 2) return `cambió ${field.label.toLowerCase()} de ${q(parts[0])} a ${q(parts[1])}`;
-  return `dejó ${field.label.toLowerCase()} en ${q(field.value)}`;
+  if (parts.length === 2) {
+    return fill(phrases.changedBit, { label: field.label.toLowerCase(), from: q(parts[0]) ?? "", to: q(parts[1]) ?? "" });
+  }
+  return fill(phrases.setBit, { label: field.label.toLowerCase(), value: q(field.value) ?? "" });
 }
 
 function diffFields(before: AuditField[], after: AuditField[]) {
@@ -520,113 +435,148 @@ function diffFields(before: AuditField[], after: AuditField[]) {
     const next = after.find((field) => field.label === label)?.value;
     if (prev && next && prev !== next) diff.push({ label, value: `${prev} → ${next}` });
     else if (next && !prev) diff.push({ label, value: next });
-    else if (prev && !next) diff.push({ label, value: `se quitó ${prev}` });
+    else if (prev && !next) diff.push({ label, value: fill(phrases.values.removed, { value: prev }) });
   }
   return diff;
 }
 
 function turnedOff(field: AuditField) {
-  return field.value.startsWith("se quitó") || field.value.endsWith("→ no");
+  return field.value.startsWith(phrases.values.removedPrefix.trim()) || field.value.endsWith(`→ ${phrases.values.no}`);
+}
+
+function whereBit(table: string, fields: AuditField[]) {
+  const donde = place(table, fields);
+  return donde ? fill(phrases.spaceWhere, { where: donde }) : "";
 }
 
 function describeInsert(table: string, after: AuditField[]) {
+  const f = phrases.fields;
   if (table === "assignments") {
-    const persona = q(pick(after, "Persona")) ?? "alguien";
-    const rol = q(pick(after, "Rol")) ?? "un rol";
-    const donde = place(table, after);
-    return `Asignó a ${persona} como ${rol}${donde ? ` ${donde}` : ""}.`;
+    return fill(phrases.assigned, {
+      person: q(pick(after, f.persona)) ?? phrases.someone,
+      role: q(pick(after, f.rol)) ?? phrases.aRole,
+      where: whereBit(table, after),
+    });
   }
   if (table === "timeline_week_tasks") {
-    const donde = place(table, after);
-    return `Puso la tarea ${q(pick(after, "Tarea")) ?? "sin nombre"}${donde ? ` ${donde}` : ""}.`;
+    return fill(phrases.putTask, {
+      task: q(pick(after, f.tarea)) ?? phrases.unnamed,
+      where: whereBit(table, after),
+    });
   }
   if (table === "person_roles") {
-    return `Sumó el rol ${q(pick(after, "Rol")) ?? "sin nombre"} a ${q(pick(after, "Persona")) ?? "una persona"}.`;
+    return fill(phrases.addedRole, {
+      role: q(pick(after, f.rol)) ?? phrases.unnamed,
+      person: q(pick(after, f.persona)) ?? phrases.aPerson,
+    });
   }
   if (table === "task_roles") {
-    return `Asoció el rol ${q(pick(after, "Rol")) ?? "sin nombre"} a la tarea ${q(pick(after, "Tarea")) ?? "sin nombre"}.`;
+    return fill(phrases.linkedRole, {
+      role: q(pick(after, f.rol)) ?? phrases.unnamed,
+      task: q(pick(after, f.tarea)) ?? phrases.unnamed,
+    });
   }
   if (table === "time_entries") {
-    const horas = pick(after, "Horas") ?? "?";
-    return `Anotó ${horas} h de ${hoursWhere(after)}.`;
+    return fill(phrases.notedHours, { hours: pick(after, f.hours) ?? "?", where: hoursWhere(after) });
   }
   if (table === "person_project_budgets") {
-    const horas = pick(after, "Horas") ?? pick(after, "Horas presupuestadas") ?? "0";
-    return `Dejó un presupuesto de ${horas} h para ${hoursWhere(after)}.`;
+    const horas = pick(after, f.hours) ?? pick(after, f.estimated_hours) ?? "0";
+    return fill(phrases.budget, { hours: horas, where: hoursWhere(after) });
   }
+  const labels = new Set([
+    f.nombre, f.id, f.persona, f.mail, f.tarea, f.description, f.rol, f.workstream, f.proyecto, f.semana, f.file_name, f.alias,
+  ]);
   const extras = after
-    .filter((field) => !IDENTITY_LABELS.has(field.label))
+    .filter((field) => !labels.has(field.label))
     .slice(0, 5)
-    .map((field) => `${field.label.toLowerCase()} ${q(field.value)}`);
-  const base = `Creó ${subject(table, after)}`;
-  return extras.length ? `${base}: ${extras.join(", ")}.` : `${base}.`;
+    .map((field) => fill(phrases.fieldBit, { label: field.label.toLowerCase(), value: q(field.value) ?? "" }));
+  const subjectText = subject(table, after);
+  return extras.length
+    ? fill(phrases.createdExtra, { subject: subjectText, extra: extras.join(", ") })
+    : fill(phrases.created, { subject: subjectText });
 }
 
 function describeDelete(table: string, before: AuditField[]) {
+  const f = phrases.fields;
   if (table === "assignments") {
-    const persona = q(pick(before, "Persona")) ?? "alguien";
-    const rol = pick(before, "Rol");
-    const donde = place(table, before);
-    return `Quitó a ${persona}${rol ? ` como ${q(rol)}` : ""}${donde ? ` ${donde}` : ""}.`;
+    const rol = pick(before, f.rol);
+    return fill(phrases.removedAssignment, {
+      person: q(pick(before, f.persona)) ?? phrases.someone,
+      role: rol ? fill(phrases.asRole, { role: q(rol) ?? "" }) : "",
+      where: whereBit(table, before),
+    });
   }
   if (table === "timeline_week_tasks") {
-    const semana = pick(before, "Semana");
-    const workstream = pick(before, "Workstream");
-    const proyecto = pick(before, "Proyecto");
+    const semana = pick(before, f.semana);
+    const workstream = pick(before, f.workstream);
+    const proyecto = pick(before, f.proyecto);
     const donde = [
-      semana ? `de la semana del ${semana}` : null,
-      workstream ? `del workstream ${q(workstream)}` : null,
-      proyecto ? `del proyecto ${q(proyecto)}` : null,
+      semana ? fill(phrases.taskFromWeek, { week: semana }) : null,
+      workstream ? fill(phrases.taskFromWs, { ws: q(workstream) ?? "" }) : null,
+      proyecto ? fill(phrases.taskFromProject, { project: q(proyecto) ?? "" }) : null,
     ]
       .filter(Boolean)
       .join(" ");
-    return `Sacó la tarea ${q(pick(before, "Tarea")) ?? "sin nombre"}${donde ? ` ${donde}` : ""}.`;
+    return fill(phrases.removedTask, {
+      task: q(pick(before, f.tarea)) ?? phrases.unnamed,
+      where: donde ? ` ${donde}` : "",
+    });
   }
   if (table === "person_roles") {
-    return `Quitó el rol ${q(pick(before, "Rol")) ?? "sin nombre"} de ${q(pick(before, "Persona")) ?? "una persona"}.`;
+    return fill(phrases.removedPersonRole, {
+      role: q(pick(before, f.rol)) ?? phrases.unnamed,
+      person: q(pick(before, f.persona)) ?? phrases.aPerson,
+    });
   }
   if (table === "task_roles") {
-    return `Sacó el rol ${q(pick(before, "Rol")) ?? "sin nombre"} de la tarea ${q(pick(before, "Tarea")) ?? "sin nombre"}.`;
+    return fill(phrases.removedTaskRole, {
+      role: q(pick(before, f.rol)) ?? phrases.unnamed,
+      task: q(pick(before, f.tarea)) ?? phrases.unnamed,
+    });
   }
   if (table === "time_entries") {
-    const horas = pick(before, "Horas");
-    return `Borró ${horas ? `${horas} h de ` : "las horas de "}${hoursWhere(before)}.`;
+    const horas = pick(before, f.hours);
+    return fill(phrases.deletedHours, {
+      hours: horas ? fill(phrases.deletedHoursOf, { hours: horas }) : phrases.deletedHoursThe,
+      where: hoursWhere(before),
+    });
   }
-  return `Borró ${subject(table, before)}.`;
+  return fill(phrases.deleted, { subject: subject(table, before) });
 }
 
 function describeUpdate(table: string, before: AuditField[], after: AuditField[]) {
   const diffs = diffFields(before, after);
   const fields = after.length ? after : before;
   const who = subject(table, fields);
-  if (!diffs.length) return `Actualizó ${who}, sin un cambio visible.`;
+  if (!diffs.length) return fill(phrases.updatedSame, { who });
 
+  const f = phrases.fields;
   const only = diffs.length === 1 ? diffs[0] : null;
-  if (only?.label === "Oculto") {
-    const nombre = q(pick(fields, "Nombre")) ?? "una persona";
-    return turnedOff(only) ? `Volvió a mostrar a ${nombre}.` : `Ocultó a ${nombre}.`;
+  if (only?.label === f.oculto) {
+    const nombre = q(pick(fields, f.nombre)) ?? phrases.aPerson;
+    return fill(turnedOff(only) ? phrases.showedAgain : phrases.hid, { name: nombre });
   }
-  if (only?.label === "Archivado") {
-    return turnedOff(only) ? `Volvió a activar ${who}.` : `Archivó ${who}.`;
+  if (only?.label === f.archivado) {
+    return fill(turnedOff(only) ? phrases.activated : phrases.archived, { who });
   }
-  if (only?.label === "Facturado") {
-    return turnedOff(only) ? `Desmarcó la facturación de ${who}.` : `Marcó como facturado ${who}.`;
+  if (only?.label === f.invoiced) {
+    return fill(turnedOff(only) ? phrases.unmarkedInvoice : phrases.markedInvoice, { who });
   }
-  if (only?.label === "Permiso") {
-    const mail = pick(after, "Mail") ?? pick(before, "Mail") ?? "un usuario";
-    return `Cambió el permiso de ${mail}: ${changeBit(only)}.`;
+  if (only?.label === f.permiso) {
+    const mail = pick(after, f.mail) ?? pick(before, f.mail) ?? phrases.aUser;
+    return fill(phrases.changedPermission, { mail, change: changeBit(only) });
   }
-  if (only?.label === "Nombre" && (table === "people" || table === "projects" || table === "workstreams" || table === "roles" || table === "tasks")) {
-    return `Renombró ${who}: ${changeBit(only)}.`;
+  if (only?.label === f.nombre && (table === "people" || table === "projects" || table === "workstreams" || table === "roles" || table === "tasks")) {
+    return fill(phrases.renamed, { who, change: changeBit(only) });
   }
-  if (only?.label === "Estado" && (table === "projects" || table === "workstreams")) {
+  if (only?.label === f.estado && (table === "projects" || table === "workstreams")) {
     const parts = only.value.split(" → ");
-    if (parts.length === 2) return `Pasó ${who} de ${parts[0]} a ${parts[1]}.`;
+    if (parts.length === 2) return fill(phrases.movedStatus, { who, from: parts[0], to: parts[1] });
   }
-  if (table === "time_entries" && diffs.every((field) => field.label === "Horas")) {
-    return `Cambió las horas de ${hoursWhere(fields)}: ${changeBit(diffs[0])}.`;
+  if (table === "time_entries" && diffs.every((field) => field.label === f.hours)) {
+    return fill(phrases.changedHours, { where: hoursWhere(fields), change: changeBit(diffs[0]) });
   }
-  return `Editó ${who}: ${diffs.map(changeBit).join("; ")}.`;
+  return fill(phrases.edited, { who, changes: diffs.map(changeBit).join("; ") });
 }
 
 function describeDb(action: string, payload: Record<string, unknown>, lookups: AuditLookups) {
@@ -660,7 +610,7 @@ function describeApp(
 ) {
   const nombre = payloadText(payload, "name") ?? payloadText(payload, "display_name") ?? payloadText(payload, "nombre");
   const codigo = payloadText(payload, "code");
-  const cliente = payloadText(payload, "new_client_name") ?? pick(humanizeRecord(payload, lookups), "Cliente");
+  const cliente = payloadText(payload, "new_client_name") ?? pick(humanizeRecord(payload, lookups), phrases.fields.cliente);
   const estado = prettyValue("status", payloadText(payload, "status") ?? "");
   const persona = personName(payload, lookups, null);
   const proyecto = projectName(payload, lookups, resourceName);
@@ -671,195 +621,210 @@ function describeApp(
   const descripcion = payloadText(payload, "description");
   const tipo = prettyValue("kind", payloadText(payload, "kind") ?? "");
   const semana = payloadText(payload, "weekStart");
-  const tareas = pick(humanizeRecord(payload, lookups), "Tareas");
-  const roles = pick(humanizeRecord(payload, lookups), "Roles");
+  const tareas = pick(humanizeRecord(payload, lookups), phrases.fields.tasks);
+  const roles = pick(humanizeRecord(payload, lookups), phrases.fields.roles);
+  const name = q(nombre) ?? q(resourceName) ?? phrases.unnamed;
 
   switch (action) {
     case "page.view":
       return null;
     case "projects.create":
-      return `Creó el proyecto ${q(nombre) ?? "sin nombre"}${codigo ? ` (${codigo})` : ""}${cliente ? ` para el cliente ${q(cliente)}` : ""}${estado ? `, en estado ${estado}` : ""}.`;
+      return fill(phrases.createdProject, {
+        name: q(nombre) ?? phrases.unnamed,
+        code: codigo ? fill(phrases.codeBit, { code: codigo }) : "",
+        client: cliente ? fill(phrases.clientBit, { client: q(cliente) ?? "" }) : "",
+        status: estado ? fill(phrases.statusBit, { status: estado }) : "",
+      });
     case "projects.update":
-      return `Guardó la ficha del proyecto ${q(nombre) ?? q(resourceName) ?? "sin nombre"}${codigo ? ` (${codigo})` : ""}.`;
+      return fill(phrases.savedProject, {
+        name,
+        code: codigo ? fill(phrases.codeBit, { code: codigo }) : "",
+      });
     case "projects.update_status":
-      return `Pasó el proyecto ${q(resourceName) ?? q(codigo) ?? "sin nombre"} a ${estado || "otro estado"}.`;
+      return fill(phrases.statusProject, {
+        name: q(resourceName) ?? q(codigo) ?? phrases.unnamed,
+        status: estado || phrases.otherStatus,
+      });
     case "projects.confirm":
-      return `Confirmó el proyecto ${q(resourceName) ?? "sin nombre"} y lo sumó a la planilla de horas.`;
+      return fill(phrases.confirmedProject, { name: q(resourceName) ?? phrases.unnamed });
     case "projects.import_ficha":
-      return `Apretó «Importar de ficha spreadsheet» en el proyecto ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.imported, { name: q(resourceName) ?? phrases.unnamed });
     case "projects.file_retention_resolve": {
       const resolution = prettyValue("resolution", payloadText(payload, "resolution") ?? "");
-      return resolution === "no aplica"
-        ? `Marcó como no aplica la retención de archivos del proyecto ${q(resourceName) ?? "sin nombre"}.`
-        : `Marcó como hecha la retención de archivos del proyecto ${q(resourceName) ?? "sin nombre"}.`;
+      const label = q(resourceName) ?? phrases.unnamed;
+      return fill(resolution === phrases.values.not_applicable ? phrases.retentionNa : phrases.retentionDone, { name: label });
     }
     case "workstreams.create":
-      return `Creó el workstream ${q(payloadText(payload, "workstream_name") ?? nombre) ?? "sin nombre"} en el proyecto ${q(proyecto) ?? "sin nombre"}${estado ? `, en estado ${estado}` : ""}.`;
+      return fill(phrases.createdWs, {
+        name: q(payloadText(payload, "workstream_name") ?? nombre) ?? phrases.unnamed,
+        project: q(proyecto) ?? phrases.unnamed,
+        status: estado ? fill(phrases.statusBit, { status: estado }) : "",
+      });
     case "workstreams.update":
-      return `Editó el workstream ${q(nombre) ?? q(resourceName) ?? "sin nombre"}${estado ? ` y lo dejó en ${estado}` : ""}.`;
+      return fill(phrases.editedWs, {
+        name,
+        status: estado ? fill(phrases.wsStatusBit, { status: estado }) : "",
+      });
     case "workstreams.update_status":
-      return `Pasó el workstream ${q(resourceName) ?? "sin nombre"} a ${estado || "otro estado"}.`;
+      return fill(phrases.statusWs, { name: q(resourceName) ?? phrases.unnamed, status: estado || phrases.otherStatus });
     case "workstreams.add_assignment":
-      return `Asignó a ${q(persona) ?? "alguien"} como ${q(pick(humanizeRecord(payload, lookups), "Rol")) ?? "un rol"} en el workstream ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.assignedWs, {
+        person: q(persona) ?? phrases.someone,
+        role: q(pick(humanizeRecord(payload, lookups), phrases.fields.rol)) ?? phrases.aRole,
+        name: q(resourceName) ?? phrases.unnamed,
+      });
     case "workstreams.remove_assignment":
-      return `Quitó una asignación del workstream ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.removedWs, { name: q(resourceName) ?? phrases.unnamed });
     case "timeline.set_week_tasks":
-      return `Dejó la semana del ${semana ? formatDay(semana) : "sin fecha"} del workstream ${q(resourceName) ?? "sin nombre"} ${tareas ? `con las tareas ${tareas}` : "sin tareas"}.`;
+      return fill(phrases.weekTasks, {
+        week: semana ? formatDay(semana) : phrases.noDate,
+        name: q(resourceName) ?? phrases.unnamed,
+        tasks: tareas ? fill(phrases.withTasks, { tasks: tareas }) : phrases.withoutTasks,
+      });
     case "catalog.upsert_person":
-      return hasValue(payload, "id")
-        ? `Editó a la persona ${q(nombre) ?? q(resourceName) ?? "sin nombre"}${roles ? `, con los roles ${roles}` : ""}.`
-        : `Sumó a la persona ${q(nombre) ?? "sin nombre"}${roles ? `, con los roles ${roles}` : ""}.`;
+      return fill(hasValue(payload, "id") ? phrases.editedPerson : phrases.addedPerson, {
+        name: q(nombre) ?? (hasValue(payload, "id") ? q(resourceName) : null) ?? phrases.unnamed,
+        roles: roles ? fill(phrases.withRoles, { roles }) : "",
+      });
     case "catalog.rename_person":
-      return `Cambió el nombre de la persona a ${q(nombre) ?? "sin nombre"}.`;
-    case "catalog.set_person_hidden":
-      return prettyValue("hidden", asText(payload.hidden) ?? "") === "sí"
-        ? `Ocultó a ${q(resourceName) ?? q(persona) ?? "una persona"}.`
-        : `Volvió a mostrar a ${q(resourceName) ?? q(persona) ?? "una persona"}.`;
+      return fill(phrases.renamedPerson, { name: q(nombre) ?? phrases.unnamed });
+    case "catalog.set_person_hidden": {
+      const who = q(resourceName) ?? q(persona) ?? phrases.aPerson;
+      return fill(prettyValue("hidden", asText(payload.hidden) ?? "") === phrases.values.yes ? phrases.hidPerson : phrases.showedPerson, { name: who });
+    }
     case "catalog.upsert_role":
-      return `${hasValue(payload, "id") ? "Editó" : "Creó"} el rol ${q(nombre) ?? "sin nombre"}${tareas ? `, con las tareas ${tareas}` : ""}.`;
+      return fill(phrases.editedRole, {
+        verb: hasValue(payload, "id") ? phrases.verbs.updated : phrases.verbs.added,
+        name: q(nombre) ?? phrases.unnamed,
+        tasks: tareas ? fill(phrases.withTasksComma, { tasks: tareas }) : "",
+      });
     case "catalog.archive_role":
-      return `Archivó el rol ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.archivedRole, { name: q(resourceName) ?? phrases.unnamed });
     case "catalog.upsert_task":
-      return `${hasValue(payload, "id") ? "Editó" : "Creó"} la tarea ${q(nombre) ?? "sin nombre"}${roles ? `, para los roles ${roles}` : ""}.`;
+      return fill(phrases.editedTask, {
+        verb: hasValue(payload, "id") ? phrases.verbs.updated : phrases.verbs.added,
+        name: q(nombre) ?? phrases.unnamed,
+        roles: roles ? fill(phrases.forRoles, { roles }) : "",
+      });
     case "catalog.archive_task":
-      return `Archivó la tarea ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.archivedTask, { name: q(resourceName) ?? phrases.unnamed });
     case "users.add_user":
-      return `Sumó a ${mail ?? "un usuario"} como ${permiso || "Lector"}${persona ? `, vinculado a ${q(persona)}` : ""}.`;
+      return fill(phrases.addedUser, {
+        mail: mail ?? phrases.aUser,
+        role: permiso || phrases.values.member,
+        person: persona ? fill(phrases.linkedPerson, { person: q(persona) ?? "" }) : "",
+      });
     case "users.set_role":
-      return `Cambió el permiso de ${mail ?? resourceName ?? "un usuario"} a ${permiso || "otro permiso"}.`;
+      return fill(phrases.setRole, {
+        mail: mail ?? resourceName ?? phrases.aUser,
+        role: permiso || phrases.otherPermission,
+      });
     case "users.set_person":
       return persona
-        ? `Vinculó a ${mail ?? resourceName ?? "un usuario"} con la persona ${q(persona)}.`
-        : `Desvinculó a ${mail ?? resourceName ?? "un usuario"} de su persona.`;
+        ? fill(phrases.linkedUser, { mail: mail ?? resourceName ?? phrases.aUser, person: q(persona) ?? "" })
+        : fill(phrases.unlinkedUser, { mail: mail ?? resourceName ?? phrases.aUser });
     case "users.add_editor":
-      return `Invitó a ${mail ?? "un usuario"} como editor.`;
+      return fill(phrases.invitedEditor, { mail: mail ?? phrases.aUser });
     case "deliverables.create":
-      return `Creó el entregable ${q(descripcion) ?? "sin descripción"}${tipo ? ` (${tipo})` : ""} en el workstream ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.createdDeliverable, {
+        name: q(descripcion) ?? phrases.noDescription,
+        kind: tipo ? fill(phrases.kindBit, { kind: tipo }) : "",
+        ws: q(resourceName) ?? phrases.unnamed,
+      });
     case "deliverables.update":
-      return `Editó el entregable ${q(descripcion) ?? q(resourceName) ?? "sin descripción"}${tipo ? ` (${tipo})` : ""}.`;
+      return fill(phrases.editedDeliverable, {
+        name: q(descripcion) ?? q(resourceName) ?? phrases.noDescription,
+        kind: tipo ? fill(phrases.kindBit, { kind: tipo }) : "",
+      });
     case "deliverables.archive":
-      return `Archivó el entregable ${q(resourceName) ?? "sin nombre"}.`;
-    case "deliverables.set_invoiced":
-      return prettyValue("invoiced", asText(payload.invoiced) ?? "") === "sí"
-        ? `Marcó como facturado el entregable ${q(resourceName) ?? "sin nombre"}.`
-        : `Desmarcó la facturación del entregable ${q(resourceName) ?? "sin nombre"}.`;
+      return fill(phrases.archivedDeliverable, { name: q(resourceName) ?? phrases.unnamed });
+    case "deliverables.set_invoiced": {
+      const label = q(resourceName) ?? phrases.unnamed;
+      return fill(
+        prettyValue("invoiced", asText(payload.invoiced) ?? "") === phrases.values.yes
+          ? phrases.invoicedOn
+          : phrases.invoicedOff,
+        { name: label },
+      );
+    }
     case "hours.update_month":
-      return `Cargó ${payloadText(payload, "hours") ?? "?"} h de ${q(persona) ?? "alguien"} en ${q(payloadText(payload, "project")) ?? "un proyecto"}${payloadText(payload, "month") ? ` para ${formatMonth(payloadText(payload, "month") ?? "")}` : ""}.`;
+      return fill(phrases.monthHours, {
+        hours: payloadText(payload, "hours") ?? "?",
+        person: q(persona) ?? phrases.someone,
+        project: q(payloadText(payload, "project")) ?? phrases.aProject,
+        month: payloadText(payload, "month")
+          ? fill(phrases.forMonth, { month: formatMonth(payloadText(payload, "month") ?? "") })
+          : "",
+      });
     case "hours.update_budget":
-      return `Dejó el presupuesto de ${q(persona) ?? "alguien"} en ${q(payloadText(payload, "project")) ?? "un proyecto"} en ${payloadText(payload, "hours") ?? "0"} h.`;
+      return fill(phrases.budgetSet, {
+        person: q(persona) ?? phrases.someone,
+        project: q(payloadText(payload, "project")) ?? phrases.aProject,
+        hours: payloadText(payload, "hours") ?? "0",
+      });
     case "hours.add_person":
-      return `Sumó a ${q(persona) ?? "alguien"} en las horas de ${q(payloadText(payload, "project")) ?? "un proyecto"}.`;
+      return fill(phrases.addedToHours, {
+        person: q(persona) ?? phrases.someone,
+        project: q(payloadText(payload, "project")) ?? phrases.aProject,
+      });
     case "hours.update_status":
-      return `Pasó ${q(payloadText(payload, "project")) ?? "un proyecto"} a ${payloadText(payload, "status") ?? "sin estado"}.`;
+      return fill(phrases.hoursStatus, {
+        project: q(payloadText(payload, "project")) ?? phrases.aProject,
+        status: payloadText(payload, "status") ?? phrases.noStatus,
+      });
     case "hours.merge_projects": {
       const { from, to } = hoursMergeEnds(payload);
-      return `Unificó las horas de ${q(from) ?? "un proyecto"} con ${q(to) ?? "otro"}.`;
+      return fill(phrases.merged, { from: q(from) ?? phrases.aProject, to: q(to) ?? phrases.other });
     }
     case "hours.link_project_alias":
-      return `Vinculó ${q(payloadText(payload, "alias") ?? payloadText(payload, "raw_project_label")) ?? "un nombre"} a las horas del proyecto ${q(proyecto) ?? "sin nombre"}.`;
+      return fill(phrases.linkedAlias, {
+        alias: q(payloadText(payload, "alias") ?? payloadText(payload, "raw_project_label")) ?? phrases.aName,
+        project: q(proyecto) ?? phrases.unnamed,
+      });
     case "hours.unlink_project_alias":
-      return `Quitó un vínculo de horas del proyecto ${q(resourceName) ?? q(proyecto) ?? "sin nombre"}.`;
+      return fill(phrases.unlinkedAlias, { name: q(resourceName) ?? q(proyecto) ?? phrases.unnamed });
     case "hours.load_drive_file":
-      return `Apretó «Cargar» en el archivo ${q(resourceName) ?? "de horas"}.`;
+      return fill(phrases.pressedLoad, { name: q(resourceName) ?? phrases.hoursFile });
     case "hours.skip_drive_file":
-      return `Apretó «Skip» en el archivo ${q(resourceName) ?? "de horas"}.`;
+      return fill(phrases.pressedSkip, { name: q(resourceName) ?? phrases.hoursFile });
     case "hours.import_sheet":
       return payloadText(payload, "entriesUpserted")
-        ? `Apretó «Pisar tabla de horas»: ${payloadText(payload, "entriesUpserted")} filas de horas.`
-        : "Apretó «Pisar tabla de horas».";
+        ? fill(phrases.pressedOverwriteCount, { count: payloadText(payload, "entriesUpserted") ?? "" })
+        : phrases.pressedOverwrite;
     case "hours.register_drive_files":
       return payloadText(payload, "upserted")
-        ? `Apretó «Actualizar estado CSVs» y actualizó ${payloadText(payload, "upserted")} archivos.`
-        : "Apretó «Actualizar estado CSVs».";
+        ? fill(phrases.pressedRefreshCount, { count: payloadText(payload, "upserted") ?? "" })
+        : phrases.pressedRefresh;
     case "drive.connect":
-      return "Conectó Google Drive.";
+      return phrases.driveOn;
     case "drive.disconnect":
-      return "Desconectó Google Drive.";
+      return phrases.driveOff;
     case "audit.revert":
-      return "Revirtió un cambio desde el log.";
+      return phrases.reverted;
     case "auth.login_failed":
-      return `Falló el ingreso${mail ? ` de ${mail}` : ""}.`;
+      return fill(phrases.loginFailed, { mail: mail ? fill(phrases.loginOf, { mail }) : "" });
     default: {
       const fields = humanizeRecord(payload, lookups).slice(0, 6);
-      if (!fields.length) return resourceName ? `Hizo un cambio en ${q(resourceName)}.` : "Hizo un cambio.";
-      const detalle = fields.map((field) => `${field.label.toLowerCase()} ${q(field.value)}`).join(", ");
-      return resourceName ? `En ${q(resourceName)}: ${detalle}.` : `${detalle.charAt(0).toUpperCase()}${detalle.slice(1)}.`;
+      if (!fields.length) {
+        return resourceName ? fill(phrases.didChangeOn, { name: q(resourceName) ?? "" }) : phrases.didChange;
+      }
+      const detalle = fields.map((field) => fill(phrases.fieldBit, { label: field.label.toLowerCase(), value: q(field.value) ?? "" })).join(", ");
+      return resourceName
+        ? fill(phrases.onResource, { name: q(resourceName) ?? "", detail: detalle })
+        : `${detalle.charAt(0).toUpperCase()}${detalle.slice(1)}.`;
     }
   }
 }
 
-const BUTTON_LABEL: Record<string, string> = {
-  "projects.create": "Crear proyecto",
-  "projects.update": "Guardar",
-  "projects.update_status": "Estado del proyecto",
-  "projects.confirm": "Confirmado",
-  "projects.import_ficha": "Importar de ficha spreadsheet",
-  "projects.add_contact": "Agregar contacto",
-  "projects.remove_contact": "Quitar contacto",
-  "workstreams.create": "Agregar workstream",
-  "workstreams.update": "Guardar workstream",
-  "workstreams.update_status": "Estado del workstream",
-  "workstreams.add_assignment": "Asignar",
-  "workstreams.remove_assignment": "Quitar rol",
-  "timeline.set_week_tasks": "Tareas de la semana",
-  "catalog.upsert_person": "Guardar persona",
-  "catalog.rename_person": "Guardar persona",
-  "catalog.upsert_role": "Agregar rol",
-  "catalog.archive_role": "Eliminar rol",
-  "catalog.upsert_task": "Guardar tarea",
-  "catalog.archive_task": "Eliminar tarea",
-  "users.add_user": "Agregar usuario",
-  "users.add_editor": "Agregar usuario",
-  "users.set_role": "Permiso",
-  "users.set_person": "Vincular persona",
-  "deliverables.create": "Guardar entregable",
-  "deliverables.update": "Guardar entregable",
-  "deliverables.archive": "Archivar",
-  "deliverables.set_invoiced": "Facturado",
-  "hours.load_drive_file": "Cargar",
-  "hours.skip_drive_file": "Skip",
-  "hours.link_project_alias": "Vínculo de horas",
-  "hours.unlink_project_alias": "Quitar vínculo de horas",
-  "hours.update_budget": "Guardar presupuesto",
-  "hours.update_month": "Guardar horas",
-  "hours.add_person": "Guardar",
-  "hours.update_status": "Estado",
-  "hours.merge_projects": "Unificar horas",
-  "hours.import_sheet": "Pisar tabla de horas",
-  "hours.register_drive_files": "Actualizar estado CSVs",
-  "drive.connect": "Conectar mi cuenta de Google",
-  "drive.disconnect": "Desconectar Drive",
-  "audit.revert": "Revertir",
-  "auth.login_failed": "Ingreso fallido",
-};
+function buttonLabel(action: string) {
+  const buttons = phrases.buttons as Record<string, string>;
+  return buttons[action];
+}
 
-const DB_NOUN: Record<string, [string, string]> = {
-  projects: ["proyecto", "proyectos"],
-  workstreams: ["workstream", "workstreams"],
-  people: ["persona", "personas"],
-  roles: ["rol", "roles"],
-  tasks: ["tarea", "tareas"],
-  assignments: ["asignación", "asignaciones"],
-  clients: ["cliente", "clientes"],
-  deliverables: ["entregable", "entregables"],
-  project_contacts: ["contacto", "contactos"],
-  timeline_weeks: ["semana del timeline", "semanas del timeline"],
-  timeline_week_tasks: ["tarea de la semana", "tareas de la semana"],
-  profiles: ["usuario", "usuarios"],
-  app_emails: ["usuario", "usuarios"],
-  time_entries: ["fila de horas", "filas de horas"],
-  person_project_budgets: ["presupuesto", "presupuestos"],
-  project_aliases: ["alias", "aliases"],
-  drive_hours_files: ["archivo de horas", "archivos de horas"],
-  hours_project_statuses: ["estado de horas", "estados de horas"],
-  rms_institutions: ["institución", "instituciones"],
-  rms_proposals: ["propuesta", "propuestas"],
-  rms_contacts: ["contacto RMS", "contactos RMS"],
-  rms_rfp_sources: ["fuente de RFP", "fuentes de RFP"],
-  hours_label_redirects: ["redirección de horas", "redirecciones de horas"],
-  person_roles: ["rol de persona", "roles de persona"],
-  task_roles: ["rol de tarea", "roles de tarea"],
-};
+function dbNoun(table: string) {
+  const nouns = phrases.db as unknown as Record<string, readonly [string, string]>;
+  return nouns[table]?.[1] ?? table.replaceAll("_", " ");
+}
 
 export type AuditKind = "vista" | "modificacion";
 
@@ -867,56 +832,60 @@ export function auditKind(action: string): AuditKind {
   return action === "page.view" ? "vista" : "modificacion";
 }
 
-export function auditKindLabel(kind: AuditKind) {
-  return kind === "vista" ? "Vista" : "Modificación";
+export function auditKindLabel(kind: AuditKind, copy?: AuditCopy): string {
+  if (copy) return usingPhrases(copy, () => auditKindLabel(kind));
+  return kind === "vista" ? phrases.kinds.view : phrases.kinds.change;
 }
 
 function viewTitle(path: string | null) {
   const clean = (path ?? "").split("?")[0];
-  if (!clean || clean === "/") return "Abrió Timeline";
-  if (clean === "/timeline") return "Abrió Timeline";
-  if (clean === "/proyectos") return "Abrió Lista de proyectos";
-  if (clean === "/proyectos/nuevo") return "Abrió Nuevo proyecto";
-  if (clean.startsWith("/proyectos/")) return "Abrió una ficha de proyecto";
-  if (clean.startsWith("/workstreams/")) return "Abrió un workstream";
-  if (clean === "/personas") return "Abrió Personas";
-  if (clean === "/carga") return "Abrió Workload";
-  if (clean === "/tareas") return "Abrió Tareas";
-  if (clean === "/roles") return "Abrió Roles";
-  if (clean === "/staff") return "Abrió Entregables";
-  if (clean === "/horas") return "Abrió Tabla de horas";
-  if (clean === "/horas/sync") return "Abrió Sync de horas";
-  if (clean === "/usuarios") return "Abrió Usuarios";
-  if (clean === "/log") return "Abrió Logs";
-  if (clean.startsWith("/integraciones")) return "Abrió Sync de horas";
-  return `Abrió ${clean}`;
+  const v = phrases.views;
+  if (!clean || clean === "/" || clean === "/timeline") return v.home;
+  if (clean === "/projects" || clean === "/proyectos") return v.projects;
+  if (clean === "/projects/new" || clean === "/proyectos/nuevo") return v.newProject;
+  if (clean.startsWith("/projects/") || clean.startsWith("/proyectos/")) return v.project;
+  if (clean.startsWith("/workstreams/")) return v.workstream;
+  if (clean === "/people" || clean === "/personas") return v.people;
+  if (clean === "/workload" || clean === "/carga") return v.workload;
+  if (clean === "/tasks" || clean === "/tareas") return v.tasks;
+  if (clean === "/roles") return v.roles;
+  if (clean === "/deliverables" || clean === "/staff") return v.deliverables;
+  if (clean === "/hours" || clean === "/horas") return v.hours;
+  if (clean === "/hours/sync" || clean === "/horas/sync") return v.sync;
+  if (clean === "/users" || clean === "/usuarios") return v.users;
+  if (clean === "/log") return v.log;
+  if (clean.startsWith("/help") || clean.startsWith("/ayuda")) return v.help;
+  if (clean.startsWith("/integrations") || clean.startsWith("/integraciones")) return v.sync;
+  return fill(v.path, { path: clean });
 }
 
 export function auditActionTitle(
   action: string,
   path?: string | null,
   payload?: unknown,
-) {
+  copy?: AuditCopy,
+): string {
+  if (copy) return usingPhrases(copy, () => auditActionTitle(action, path, payload));
   if (action === "page.view") return viewTitle(path ?? null);
   const record = isRecord(payload) ? payload : {};
   if (action === "projects.file_retention_resolve") {
     const resolution = prettyValue("resolution", payloadText(record, "resolution") ?? "");
-    return resolution === "no aplica" ? "No aplica" : "Ya ordené los archivos";
+    return resolution === phrases.values.not_applicable ? phrases.buttons.retentionNa : phrases.buttons.retentionDone;
   }
   if (action === "catalog.set_person_hidden") {
-    return prettyValue("hidden", asText(record.hidden) ?? "") === "sí" ? "Ocultar" : "Mostrar";
+    return prettyValue("hidden", asText(record.hidden) ?? "") === phrases.values.yes ? phrases.buttons.hide : phrases.buttons.show;
   }
   if (action === "hours.merge_projects") {
     const { from, to } = hoursMergeEnds(record);
-    if (from && to) return `Unificar ${from} con ${to}`;
-    return "Unificar horas";
+    if (from && to) return fill(phrases.buttons.mergeWith, { from, to });
+    return phrases.buttons["hours.merge_projects"];
   }
-  if (BUTTON_LABEL[action]) return BUTTON_LABEL[action];
+  const labeled = buttonLabel(action);
+  if (labeled) return labeled;
   const db = action.match(/^db\.(insert|update|delete)\.(.+)$/);
   if (db) {
-    const verb = db[1] === "insert" ? "Agregó" : db[1] === "delete" ? "Borró" : "Actualizó";
-    const noun = DB_NOUN[db[2]]?.[1] ?? db[2].replaceAll("_", " ");
-    return `${verb} ${noun}`;
+    const verb = db[1] === "insert" ? phrases.verbs.added : db[1] === "delete" ? phrases.verbs.deleted : phrases.verbs.updated;
+    return `${verb} ${dbNoun(db[2])}`;
   }
   return action.replaceAll(".", " ").replaceAll("_", " ");
 }
@@ -932,13 +901,14 @@ export function describeVisibleAudit(
   },
   lookups: AuditLookups,
   count = 1,
-) {
+  copy?: AuditCopy,
+): string {
+  if (copy) return usingPhrases(copy, () => describeVisibleAudit(input, lookups, count));
   if (count > 1) {
     const db = input.action.match(/^db\.(insert|update|delete)\.(.+)$/);
     if (db) {
-      const verb = db[1] === "insert" ? "Sumó" : db[1] === "delete" ? "Borró" : "Actualizó";
-      const noun = DB_NOUN[db[2]]?.[1] ?? db[2].replaceAll("_", " ");
-      const sentence = `${verb} ${count} ${noun} en una sola acción.`;
+      const verb = db[1] === "insert" ? phrases.verbs.summed : db[1] === "delete" ? phrases.verbs.deleted : phrases.verbs.updated;
+      const sentence = fill(phrases.verbs.batch, { verb, count: String(count), noun: dbNoun(db[2]) });
       if (input.ok === false) return failedAuditSentence(sentence, input.error);
       return sentence;
     }
@@ -964,8 +934,8 @@ export function canRevertAudit(
 function failedAuditSentence(sentence: string, error: string | null | undefined) {
   const reason = readableAuditError(error);
   const attempt = sentence.replace(/\.$/, "");
-  const lead = `No se pudo: ${attempt.charAt(0).toLowerCase()}${attempt.slice(1)}`;
-  return reason ? `${lead}. Motivo: ${reason}` : `${lead}.`;
+  const lead = fill(phrases.failedLead, { attempt: `${attempt.charAt(0).toLowerCase()}${attempt.slice(1)}` });
+  return reason ? fill(phrases.failedReason, { lead, reason }) : `${lead}.`;
 }
 
 export function describeAuditEvent(
@@ -978,19 +948,21 @@ export function describeAuditEvent(
     resourceName?: string | null;
   },
   lookups: AuditLookups,
-) {
+  copy?: AuditCopy,
+): string {
+  if (copy) return usingPhrases(copy, () => describeAuditEvent(input, lookups));
   const payload = isRecord(input.payload) ? input.payload : {};
   let sentence =
     input.action === "page.view"
-      ? `Abrió ${input.path || "una página"}.`
+      ? fill(phrases.openedPage, { path: input.path || phrases.openedSomePage })
       : describeDb(input.action, payload, lookups) ??
         describeApp(input.action, payload, lookups, input.resourceName ?? null);
-  if (!sentence) sentence = "Hizo un cambio.";
+  if (!sentence) sentence = phrases.didChange;
   if (input.ok === false && input.action === "hours.merge_projects") {
     const { from, to } = hoursMergeEnds(payload);
-    const what = `unificar las horas de ${q(from) ?? "un proyecto"} con ${q(to) ?? "otro"}`;
+    const what = fill(phrases.mergeWhat, { from: q(from) ?? phrases.aProject, to: q(to) ?? phrases.other });
     const reason = readableAuditError(input.error);
-    return reason ? `No se pudo ${what}. Motivo: ${reason}` : `No se pudo ${what}.`;
+    return reason ? fill(phrases.failedWhatReason, { what, reason }) : fill(phrases.failedWhat, { what });
   }
   if (input.ok === false) return failedAuditSentence(sentence, input.error);
   return sentence;

@@ -1,6 +1,7 @@
 import { addProjectContact, removeProjectContact } from "@/app/(app)/project-actions";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
+import { getI18n } from "@/lib/i18n";
 
 export type ProjectContact = {
   id: string;
@@ -17,7 +18,7 @@ function dash(value: string | null | undefined) {
   return trimmed ? trimmed : "—";
 }
 
-export function ProjectContacts({
+export async function ProjectContacts({
   projectId,
   canWrite,
   contacts,
@@ -26,9 +27,10 @@ export function ProjectContacts({
   canWrite: boolean;
   contacts: ProjectContact[];
 }) {
+  const { t } = await getI18n();
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-medium text-ink">Contactos cliente</h3>
+      <h3 className="text-sm font-medium text-ink">{t.contacts.clientTitle}</h3>
       {contacts.length ? (
         <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
           {contacts.map((contact) => (
@@ -39,8 +41,8 @@ export function ProjectContacts({
                   <form action={removeProjectContact}>
                     <input type="hidden" name="project_id" value={projectId} />
                     <input type="hidden" name="contact_id" value={contact.id} />
-                    <SubmitButton variant="ghost" pendingLabel="Quitando…" className="!px-3 !py-1.5 !text-xs">
-                      Quitar
+                    <SubmitButton variant="ghost" pendingLabel={t.contacts.removing} className="!px-3 !py-1.5 !text-xs">
+                      {t.contacts.removeShort}
                     </SubmitButton>
                   </form>
                 ) : null}
@@ -57,33 +59,33 @@ export function ProjectContacts({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">Todavía no hay contactos del cliente.</p>
+        <p className="text-sm text-muted">{t.contacts.empty}</p>
       )}
       {canWrite ? (
         <details className="rounded-xl border border-line bg-paper p-4">
-          <summary className="cursor-pointer text-sm font-medium text-navy">Agregar contacto</summary>
+          <summary className="cursor-pointer text-sm font-medium text-navy">{t.contacts.add}</summary>
           <form action={addProjectContact} className="mt-3 space-y-3">
           <input type="hidden" name="project_id" value={projectId} />
-          <Field label="Nombre">
+          <Field label={t.contacts.name}>
             <input name="name" required className={fieldControlClass} />
           </Field>
-          <Field label="Tipo de contacto">
+          <Field label={t.contacts.type}>
             <input name="contact_type" className={fieldControlClass} />
           </Field>
-          <Field label="Cargo">
+          <Field label={t.contacts.job}>
             <input name="job_title" className={fieldControlClass} />
           </Field>
-          <Field label="Email">
+          <Field label={t.contacts.email}>
             <input name="email" type="email" className={fieldControlClass} />
           </Field>
-          <Field label="Teléfono">
+          <Field label={t.contacts.phone}>
             <input name="phone" className={fieldControlClass} />
           </Field>
-          <Field label="Comentario">
+          <Field label={t.contacts.comment}>
             <input name="comment" className={fieldControlClass} />
           </Field>
-          <SubmitButton variant="primary" pendingLabel="Agregando…">
-            Agregar contacto
+          <SubmitButton variant="primary" pendingLabel={t.contacts.adding}>
+            {t.contacts.add}
           </SubmitButton>
           </form>
         </details>

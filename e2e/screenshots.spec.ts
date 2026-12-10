@@ -14,10 +14,10 @@ const viewports = [
 const routes = [
   { path: "/login", auth: false, slug: "login" },
   { path: "/timeline", auth: true, slug: "timeline" },
-  { path: "/proyectos", auth: true, slug: "proyectos" },
-  { path: "/personas", auth: true, slug: "personas" },
-  { path: "/carga", auth: true, slug: "carga" },
-  { path: "/horas", auth: true, slug: "horas" },
+  { path: "/projects", auth: true, slug: "proyectos" },
+  { path: "/people", auth: true, slug: "personas" },
+  { path: "/workload", auth: true, slug: "carga" },
+  { path: "/hours", auth: true, slug: "horas" },
 ];
 
 test.describe("screenshots", () => {

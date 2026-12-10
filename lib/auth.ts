@@ -16,7 +16,7 @@ export type SessionProfile = {
 export function homePathForRole(role: AppRole): string {
   switch (role) {
     case "staff":
-      return "/staff";
+      return "/deliverables";
     case "admin":
     case "pmom":
     case "pm":

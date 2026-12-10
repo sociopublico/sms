@@ -6,6 +6,7 @@ import { importProjectFicha } from "@/app/(app)/project-actions";
 import { callAction } from "@/lib/action-error";
 import { Button } from "@/components/ui/Button";
 import { fieldControlClass } from "@/components/ui/Field";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function ImportFichaButton({
   projectId,
@@ -14,6 +15,7 @@ export function ImportFichaButton({
   projectId: string;
   fichaUrl: string | null;
 }) {
+  const { t } = useI18n();
   const saved = fichaUrl?.trim() ?? "";
   const router = useRouter();
   const [other, setOther] = useState(!saved);
@@ -26,7 +28,7 @@ export function ImportFichaButton({
     const target = (other ? url : saved).trim();
     if (!target) {
       setOther(true);
-      setError("Pegá la URL del spreadsheet.");
+      setError(t.importFicha.paste);
       return;
     }
     setError(null);
@@ -39,7 +41,7 @@ export function ImportFichaButton({
         setUrl(target);
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo importar");
+        setError(err instanceof Error ? err.message : t.importFicha.failed);
       }
     });
   }
@@ -48,7 +50,7 @@ export function ImportFichaButton({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="primary" disabled={pending} onClick={run}>
-          {pending ? "Importando…" : "Importar de ficha spreadsheet"}
+          {pending ? t.importFicha.importing : t.importFicha.button}
         </Button>
         {saved ? (
           <button
@@ -56,7 +58,7 @@ export function ImportFichaButton({
             className="text-xs text-cyan hover:underline"
             onClick={() => setOther((value) => !value)}
           >
-            {other ? "Usar la URL guardada" : "Usar otra URL"}
+            {other ? t.importFicha.useSaved : t.importFicha.useOther}
           </button>
         ) : null}
       </div>
@@ -64,7 +66,7 @@ export function ImportFichaButton({
         <input
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://docs.google.com/spreadsheets/d/…"
+          placeholder={t.importFicha.placeholder}
           className={fieldControlClass}
           inputMode="url"
         />
