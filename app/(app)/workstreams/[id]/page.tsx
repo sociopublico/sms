@@ -7,7 +7,7 @@ import { WorkstreamEditor } from "@/components/WorkstreamEditor";
 import { WorkstreamTeam } from "@/components/WorkstreamTeam";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { projectPath } from "@/lib/project-path";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 function formatDay(iso: string | null | undefined) {
   if (!iso) return null;

@@ -5,7 +5,7 @@ import { addWeeks, mondayOf, toISODate, weekRange } from "@/lib/dates";
 import { LoadHeatmap } from "@/components/LoadHeatmap";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 function listParam(value: string | undefined) {
   if (!value) return null;

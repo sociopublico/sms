@@ -1,5 +1,5 @@
 import { unzip } from "@/lib/xlsx-lite";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 
 export type FichaCell = { text: string; href?: string };
 

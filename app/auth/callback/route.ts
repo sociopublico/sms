@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { homePathForRole, type AppRole } from "@/lib/auth";
 import { DRIVE_OAUTH_SCOPES, DRIVE_ROOT_FOLDER_ID } from "@/lib/drive-constants";

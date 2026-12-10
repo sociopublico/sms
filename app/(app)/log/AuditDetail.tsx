@@ -1,6 +1,6 @@
 import { RevertAuditButton } from "./RevertAuditButton";
 import { fill } from "@/lib/i18n/fill";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export async function AuditDetail({
   summary,

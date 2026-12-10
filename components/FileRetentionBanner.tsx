@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { projectPath } from "@/lib/project-path";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { fill } from "@/lib/i18n/fill";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export async function FileRetentionBanner({
   project,

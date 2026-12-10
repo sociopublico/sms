@@ -1,5 +1,3 @@
-import { err } from "@/lib/i18n";
-
 /** Sheet público de horas proyectadas / reales mensuales. */
 export const HOURS_SHEET_CSV_URL =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vQmnKJkTzShH8aDFn9igDILDcazabAbZRwm41v-iAXud2XIp1wHoruuQ5vFDKpkZ3jhb4Xw-JTrzirM/pub?gid=418485053&single=true&output=csv";
@@ -373,10 +371,13 @@ function dedupeEntries(entries: ParsedHoursEntry[]) {
   return [...map.values()];
 }
 
-export async function fetchHoursSheetCsv(url = HOURS_SHEET_CSV_URL) {
+export async function fetchHoursSheetCsv(
+  url = HOURS_SHEET_CSV_URL,
+  failure?: (status: number) => Promise<string>,
+) {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
-    throw new Error(await err("hoursSheetDownload", { status: response.status }));
+    throw new Error(failure ? await failure(response.status) : String(response.status));
   }
   return response.text();
 }

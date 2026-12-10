@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { withAudit } from "@/lib/audit";
 import type { FileRetentionResolution } from "@/lib/file-retention";

@@ -4,7 +4,7 @@ import { ProjectList } from "@/components/ProjectList";
 import { Button } from "@/components/ui/Button";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { fichaIncomplete } from "@/lib/ficha-completeness";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 function listParam(value: string | undefined) {

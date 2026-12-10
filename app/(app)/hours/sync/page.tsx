@@ -4,7 +4,7 @@ import { HoursSyncPanel } from "@/components/HoursSyncPanel";
 import { PageNotice } from "@/components/ui/PageNotice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fill } from "@/lib/i18n/fill";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { monthLabelEs } from "@/lib/toggl-import";
 
 function noticeFromSearchParams(params: {

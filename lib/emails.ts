@@ -1,4 +1,4 @@
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 const DOMAIN = "@sociopublico.com";
 
 export async function toSocioEmail(raw: string) {

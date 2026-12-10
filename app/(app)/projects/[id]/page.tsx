@@ -22,7 +22,7 @@ import { FichaIncomplete } from "@/components/ui/FichaMissing";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { StatusSelect } from "@/components/ui/StatusSelect";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 function formatDay(iso: string | null | undefined) {
   if (!iso) return null;

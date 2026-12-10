@@ -11,7 +11,7 @@ import {
 } from "@/lib/dates";
 import { TimelineGrid, type TimelineRow, type TimelineStaff, type TimelineTask } from "@/components/TimelineGrid";
 import { readWeekTask } from "@/lib/timeline-weeks";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export default async function TimelinePage({

@@ -8,7 +8,7 @@ import { FileRetentionSection } from "@/components/FileRetentionBanner";
 import { fetchPendingFileRetentionProjects } from "@/lib/file-retention-query";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 function todayInBuenosAires() {
   return new Intl.DateTimeFormat("en-CA", {

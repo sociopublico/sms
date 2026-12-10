@@ -1,5 +1,5 @@
 import { inflateRawSync } from "node:zlib";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 
 /** Lee un xlsx (zip) sin dependencias. Alcanza para las fichas de proyecto. */
 export async function unzip(data: Buffer): Promise<Map<string, Buffer>> {

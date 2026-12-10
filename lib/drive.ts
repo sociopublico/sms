@@ -1,5 +1,5 @@
 import { DRIVE_ROOT_FOLDER_ID, type DriveFile } from "@/lib/drive-constants";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 
 export {
   DRIVE_ROOT_FOLDER_ID,

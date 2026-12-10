@@ -11,7 +11,7 @@ import { FormSelect } from "@/components/ui/FormSelect";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SocioEmailField } from "@/components/ui/SocioEmailField";
 import { ROLE_OPTIONS, type RoleValue } from "@/lib/app-roles";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 type UserRow = {
   email: string;

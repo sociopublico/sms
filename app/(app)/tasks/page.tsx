@@ -7,7 +7,7 @@ import { ColorSwatch } from "@/components/ui/ColorSwatch";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function TasksPage() {
   const session = await requirePeopleEditor();

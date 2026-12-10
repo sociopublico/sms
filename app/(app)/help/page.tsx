@@ -1,5 +1,5 @@
 import { HelpArticle, HelpSection, HelpSeeAlso } from "@/components/ayuda/HelpBits";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { RichText } from "@/lib/i18n/rich";
 
 export default async function AyudaHomePage() {

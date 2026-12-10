@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { homePathForRole, requireSession } from "@/lib/auth";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/AppShell";
 import { AuditPageView } from "@/components/AuditPageView";

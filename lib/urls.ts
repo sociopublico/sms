@@ -1,4 +1,4 @@
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 
 export async function parseOptionalHttpUrl(
   raw: string,

@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { err } from "@/lib/i18n";
-import { describeError, exposeAction } from "@/lib/action-error";
+import { err } from "@/lib/i18n/server";
+import { describeError, exposeAction } from "@/lib/action-error-server";
 import { requirePeopleEditor } from "@/lib/auth";
 import { withAudit } from "@/lib/audit";
 import {
@@ -120,7 +120,10 @@ export async function loadDriveHoursFile(fileRowId: string) {
           name: fileRow.file_name,
           mimeType: fileRow.mime_type ?? "text/csv",
         });
-        const parsed = await parseTogglDetailedToMonthly(text, fileRow.inferred_month);
+        const parsed = parseTogglDetailedToMonthly(text, fileRow.inferred_month, {
+          empty: await err("csvEmpty"),
+          notDetailed: await err("csvNotDetailed"),
+        });
         if (parsed.warning && parsed.aggregates.length === 0) {
           await supabase
             .from("drive_hours_files")

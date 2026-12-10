@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
-import { describeError, isNextRedirect } from "@/lib/action-error";
+import { isNextRedirect } from "@/lib/action-error";
+import { describeError } from "@/lib/action-error-server";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 

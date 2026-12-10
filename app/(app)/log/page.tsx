@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/Card";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fill } from "@/lib/i18n/fill";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import type { Dictionary } from "@/lib/i18n";
 
 function roleLabel(role: string | null, roles: Dictionary["roles"]) {

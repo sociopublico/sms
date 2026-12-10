@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { LocaleSwitch } from "@/components/LocaleSwitch";
 import { buttonClass } from "@/components/ui/Button";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { RichText } from "@/lib/i18n/rich";
 
 const MAIL =

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 import { requireAdmin, type AppRole } from "@/lib/auth";
 import { toSocioEmail } from "@/lib/emails";
 import { createClient } from "@/lib/supabase/server";

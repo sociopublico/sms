@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireProjectCreator } from "@/lib/auth";
 import { NewProjectForm } from "./NewProjectForm";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 

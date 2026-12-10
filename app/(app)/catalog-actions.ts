@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";

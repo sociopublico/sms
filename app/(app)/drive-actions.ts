@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { err } from "@/lib/i18n";
-import { describeError, exposeAction } from "@/lib/action-error";
+import { err } from "@/lib/i18n/server";
+import { describeError, exposeAction } from "@/lib/action-error-server";
 import { requirePeopleEditor } from "@/lib/auth";
 import {
   DRIVE_OAUTH_SCOPES,
@@ -21,6 +21,7 @@ import type { HoursFileReport, HoursInventoryReport, PersonFolderReport } from "
 import { redirectMapFromRows, resolveHoursLabel } from "@/lib/hours-redirects";
 import {
   DRIVE_HISTORICAL_SYNC_THROUGH,
+  HOURS_SHEET_CSV_URL,
   fetchHoursSheetCsv,
   inferMonthFromFileName,
   parseHoursSheetCsv,
@@ -345,7 +346,9 @@ export async function importHoursSheet() {
         byName.set(row.alias.toLowerCase(), row.person_id);
       }
 
-      const csvText = await fetchHoursSheetCsv();
+      const csvText = await fetchHoursSheetCsv(HOURS_SHEET_CSV_URL, (status) =>
+        err("hoursSheetDownload", { status }),
+      );
       const parsed = parseHoursSheetCsv(csvText, (name) => {
         return byName.get(name) ?? byName.get(name.toLowerCase()) ?? null;
       });

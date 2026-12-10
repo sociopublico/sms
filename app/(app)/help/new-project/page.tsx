@@ -1,5 +1,5 @@
 import { HelpGuide } from "@/components/ayuda/HelpGuide";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function ProyectoNuevoPage() {
   const { t } = await getI18n();

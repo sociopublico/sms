@@ -1,7 +1,7 @@
 import { addProjectContact, removeProjectContact } from "@/app/(app)/project-actions";
 import { Field, fieldControlClass } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export type ProjectContact = {
   id: string;

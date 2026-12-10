@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HoverTip } from "@/components/ui/HoverTip";
 import { fichaIncomplete, type FichaCompletenessInput } from "@/lib/ficha-completeness";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export { fichaIncomplete, type FichaCompletenessInput };
 

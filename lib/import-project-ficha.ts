@@ -1,5 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 import type { ParsedFicha } from "@/lib/ficha-sheet";
 import { syncFileRetentionTimelineMarker } from "@/lib/file-retention-sync";
 import type { FileRetentionResolution } from "@/lib/file-retention";

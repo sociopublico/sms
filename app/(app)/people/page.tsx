@@ -8,7 +8,7 @@ import { Field, fieldControlClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { fill } from "@/lib/i18n/fill";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function PeoplePage() {
   const session = await requirePeopleEditor();

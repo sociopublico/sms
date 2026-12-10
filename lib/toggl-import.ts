@@ -1,5 +1,4 @@
 import { normalizeAlias, parseCsv, parseDurationToHours } from "@/lib/hours-sheet";
-import { err } from "@/lib/i18n";
 
 export type TogglMonthlyAggregate = {
   rawClientLabel: string;
@@ -44,13 +43,14 @@ function monthStartFromDateValue(value: string, fallbackMonth: string | null): s
 }
 
 /** Agrega filas Detailed de Toggl (project + duration + fecha) a horas mensuales. */
-export async function parseTogglDetailedToMonthly(
+export function parseTogglDetailedToMonthly(
   csvText: string,
   fallbackMonth: string | null,
-): Promise<TogglParseResult> {
+  warnings: { empty: string; notDetailed: string },
+): TogglParseResult {
   const rows = parseCsv(csvText.replace(/^\uFEFF/, ""));
   if (rows.length < 2) {
-    return { aggregates: [], rowCount: 0, skippedRows: 0, warning: await err("csvEmpty") };
+    return { aggregates: [], rowCount: 0, skippedRows: 0, warning: warnings.empty };
   }
 
   const headers = rows[0].map((h) => h.trim());
@@ -71,7 +71,7 @@ export async function parseTogglDetailedToMonthly(
       aggregates: [],
       rowCount: 0,
       skippedRows: rows.length - 1,
-      warning: await err("csvNotDetailed"),
+      warning: warnings.notDetailed,
     };
   }
 

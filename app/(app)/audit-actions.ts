@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { err } from "@/lib/i18n";
+import { err } from "@/lib/i18n/server";
 import { requireAdmin } from "@/lib/auth";
 import { logPageView as writePageView, withAudit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";

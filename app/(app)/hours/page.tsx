@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { HoursMatrixEditor } from "@/components/HoursMatrixEditor";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fill } from "@/lib/i18n/fill";
-import { getI18n } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { monthLabelEs } from "@/lib/toggl-import";
 
 type PersonJoin = { display_name: string } | { display_name: string }[] | null;
