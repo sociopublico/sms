@@ -620,6 +620,8 @@ export function TimelineGrid({
   const modeTimer = useRef<number | null>(null);
   const filtersReady = useRef(false);
   const requestMoveRef = useRef<(delta: number) => void>(() => undefined);
+  const slideRef = useRef<(dir: 1 | -1) => void>(() => undefined);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef(layer);
   const paintRef = useRef<{ ws: string; anchor: string; dragged: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -674,6 +676,30 @@ export function TimelineGrid({
     const ro = new ResizeObserver((entries) => apply(entries[0]?.contentRect.width ?? el.clientWidth));
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    let acc = 0;
+    let last = 0;
+    function onWheel(event: WheelEvent) {
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el!.clientWidth : 1;
+      const raw = event.deltaX === 0 && event.shiftKey ? event.deltaY : event.deltaX;
+      if (raw === 0 || (!event.shiftKey && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
+      const dx = raw * scale;
+      const canScroll = dx > 0 ? el!.scrollLeft + el!.clientWidth < el!.scrollWidth - 1 : el!.scrollLeft > 0;
+      if (canScroll) return;
+      event.preventDefault();
+      if (event.timeStamp - last > 250 || Math.sign(acc) !== Math.sign(dx)) acc = 0;
+      last = event.timeStamp;
+      acc += dx;
+      if (Math.abs(acc) < 80) return;
+      slideRef.current(acc > 0 ? 1 : -1);
+      acc = 0;
+    }
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
   const visibleCount =
@@ -1033,6 +1059,7 @@ export function TimelineGrid({
     fxRef.current = modeFx;
     visibleCountRef.current = visibleCount;
     layerRef.current = layer;
+    slideRef.current = beginSlide;
     if (shown === "month" && columns.length > 0 && !columns.some((col) => col.id === monthCursor)) {
       const next = columns.find((col) => col.id >= monthCursor)?.id ?? columns[columns.length - 1].id;
       monthCursorRef.current = next;
@@ -1179,9 +1206,18 @@ export function TimelineGrid({
     const c = weekList.indexOf(cell.focus);
     if (r < 0 || c < 0) return;
     const nextR = Math.max(0, Math.min(rowList.length - 1, r + dRow));
-    const nextC = Math.max(0, Math.min(weekList.length - 1, c + dCol));
     const nextWs = rowList[nextR].id;
-    const nextWeek = weekList[nextC];
+    let nextWeek: string;
+    if (dCol !== 0 && (c + dCol < 0 || c + dCol >= weekList.length)) {
+      if (animatingRef.current || fxRef.current !== "idle") return;
+      const all = columnIds(rangeRef.current, shownRef.current);
+      const target = all[all.indexOf(cell.focus) + dCol];
+      if (!target) return;
+      beginSlide(dCol > 0 ? 1 : -1);
+      nextWeek = target;
+    } else {
+      nextWeek = weekList[Math.max(0, Math.min(weekList.length - 1, c + dCol))];
+    }
     if (extend && dRow === 0 && nextWs === cell.ws) {
       const next = { ...cell, focus: nextWeek };
       selectedRef.current = next;
@@ -1671,7 +1707,7 @@ export function TimelineGrid({
           </div>
         </div>
       </div>
-      <div className="-mx-1 overflow-x-auto overflow-y-clip">
+      <div ref={scrollerRef} className="-mx-1 overflow-x-auto overflow-y-clip">
       <table className={`w-full table-fixed border-collapse text-sm ${compact ? "" : "min-w-[72rem]"}`}>
         <thead>
           <tr>
