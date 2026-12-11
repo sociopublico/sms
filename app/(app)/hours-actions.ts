@@ -498,6 +498,48 @@ export async function addPersonToHoursProject(input: {
   ));
 }
 
+export async function removePersonFromHoursProject(input: {
+  personId: string;
+  rawClientLabel: string;
+  rawProjectLabel: string;
+  projectId: string | null;
+}) {
+  return exposeAction(() => withAudit(
+    "hours.remove_person",
+    async () => {
+      await requirePeopleEditor();
+      if (!input.personId) throw new Error(await err("personMissing"));
+      if (!input.rawProjectLabel.trim()) throw new Error(await err("projectMissing"));
+      const supabase = await createClient();
+
+      const { error: entriesError } = await supabase
+        .from("time_entries")
+        .delete()
+        .eq("person_id", input.personId)
+        .eq("raw_client_label", input.rawClientLabel)
+        .eq("raw_project_label", input.rawProjectLabel);
+      if (entriesError) throw new Error(await describeError(entriesError));
+
+      const { error: budgetError } = await supabase
+        .from("person_project_budgets")
+        .delete()
+        .eq("person_id", input.personId)
+        .eq("raw_client_label", input.rawClientLabel)
+        .eq("raw_project_label", input.rawProjectLabel);
+      if (budgetError) throw new Error(await describeError(budgetError));
+
+      revalidatePath("/hours");
+      if (input.projectId) revalidatePath(`/projects/${input.projectId}`);
+    },
+    {
+      personId: input.personId,
+      client: input.rawClientLabel,
+      project: input.rawProjectLabel,
+    },
+    { type: "person_project_budget", id: input.personId },
+  ));
+}
+
 export async function updateHoursProjectStatus(input: {
   rawClientLabel: string;
   rawProjectLabel: string;

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } fro
 import {
   addPersonToHoursProject,
   mergeHoursProjects,
+  removePersonFromHoursProject,
   updateHoursProjectStatus,
   updatePersonMonthHours,
   updatePersonProjectBudget,
@@ -186,6 +187,10 @@ export function HoursMatrixEditor({
   const [mergeFrom, setMergeFrom] = useState<HoursEditorProject | null>(null);
   const [mergeTo, setMergeTo] = useState("");
   const [statusEdits, setStatusEdits] = useState<Record<string, string>>({});
+  const [removeTarget, setRemoveTarget] = useState<{
+    project: HoursEditorProject;
+    person: HoursEditorPerson;
+  } | null>(null);
   const router = useRouter();
   const { t } = useI18n();
 
@@ -196,16 +201,17 @@ export function HoursMatrixEditor({
   }, []);
 
   useEffect(() => {
-    if (!mergeFrom && !confirmOpen) return;
+    if (!mergeFrom && !confirmOpen && !removeTarget) return;
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape" || pending) return;
       event.preventDefault();
       if (confirmOpen) setConfirmOpen(false);
+      else if (removeTarget) setRemoveTarget(null);
       else setMergeFrom(null);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mergeFrom, confirmOpen, pending]);
+  }, [mergeFrom, confirmOpen, removeTarget, pending]);
 
   const memberIds = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -552,6 +558,7 @@ export function HoursMatrixEditor({
                       setHourEdits((prev) => ({ ...prev, [`${project.key}\0${personId}\0${month}`]: hours }));
                     }}
                     onStatus={(bucket) => saveStatus(project, bucket)}
+                    onRemove={(person) => setRemoveTarget({ project, person })}
                     startTransition={startTransition}
                   />
                 );
@@ -630,6 +637,67 @@ export function HoursMatrixEditor({
         </div>
       ) : null}
 
+      {removeTarget ? (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => {
+            if (!pending) setRemoveTarget(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hours-remove-title"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="hours-remove-title" className="text-lg font-medium text-ink">
+              {fill(t.hours.removeTitle, {
+                person: removeTarget.person.name,
+                project: removeTarget.project.project,
+              })}
+            </h2>
+            <p className="text-sm text-muted">
+              {sumHours(removeTarget.person.hoursByMonth) > 0
+                ? fill(t.hours.removeBodyHours, {
+                    hours: formatHoursClock(sumHours(removeTarget.person.hoursByMonth)),
+                  })
+                : t.hours.removeBody}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => setRemoveTarget(null)}>
+                {t.common.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={pending}
+                onClick={() => {
+                  const { project, person } = removeTarget;
+                  setError(null);
+                  startTransition(async () => {
+                    try {
+                      await callAction(removePersonFromHoursProject({
+                        personId: person.id,
+                        rawClientLabel: project.client,
+                        rawProjectLabel: project.project,
+                        projectId: project.projectId,
+                      }));
+                      setRemoveTarget(null);
+                      router.refresh();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : t.hours.removeFailed);
+                    }
+                  });
+                }}
+              >
+                {t.common.delete}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {confirmOpen ? (
         <div
           className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/40 p-4"
@@ -685,6 +753,7 @@ function ProjectRows({
   onProy,
   onMonth,
   onStatus,
+  onRemove,
   startTransition,
 }: {
   project: HoursEditorProject;
@@ -703,6 +772,7 @@ function ProjectRows({
   onProy: (personId: string, hours: number) => void;
   onMonth: (personId: string, month: string, hours: number) => void;
   onStatus: (bucket: HoursStatusBucket) => void;
+  onRemove: (person: HoursEditorPerson) => void;
   startTransition: (fn: () => void | Promise<void>) => void;
 }) {
   const { t } = useI18n();
@@ -816,6 +886,7 @@ function ProjectRows({
               onError={onError}
               onProy={onProy}
               onMonth={onMonth}
+              onRemove={() => onRemove(person)}
               startTransition={startTransition}
             />
           ))
@@ -976,6 +1047,7 @@ function PersonRow({
   onError,
   onProy,
   onMonth,
+  onRemove,
   startTransition,
 }: {
   project: HoursEditorProject;
@@ -987,6 +1059,7 @@ function PersonRow({
   onError: (value: string | null) => void;
   onProy: (personId: string, hours: number) => void;
   onMonth: (personId: string, month: string, hours: number) => void;
+  onRemove: () => void;
   startTransition: (fn: () => void) => void;
 }) {
   const { t } = useI18n();
@@ -1046,7 +1119,23 @@ function PersonRow({
           maxWidth: "var(--hrs-project)",
         }}
       />
-      <td className="px-3 py-1.5 text-navy">{person.name}</td>
+      <td className="px-3 py-1.5 text-navy">
+        <div className="flex items-center gap-2">
+          <span>{person.name}</span>
+          {canEditProy ? (
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={pending}
+              aria-label={fill(t.hours.removePerson, { person: person.name, project: project.project })}
+              title={fill(t.hours.removePerson, { person: person.name, project: project.project })}
+              className="text-xs text-muted hover:text-danger disabled:cursor-default disabled:text-line"
+            >
+              {t.common.delete}
+            </button>
+          ) : null}
+        </div>
+      </td>
       <td className="px-3 py-1.5 tabular-nums text-ink">
         <HoursField
           hours={person.estimatedHours}
