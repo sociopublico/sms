@@ -6,12 +6,7 @@ import { LoadHeatmap } from "@/components/LoadHeatmap";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getI18n } from "@/lib/i18n/server";
-
-function listParam(value: string | undefined) {
-  if (!value) return null;
-  const list = value.split(",").map((item) => item.trim()).filter(Boolean);
-  return list.length ? list : null;
-}
+import { listParam } from "@/lib/filter-params";
 
 export default async function CargaPage({
   searchParams,

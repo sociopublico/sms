@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   addWeeks,
   formatMonthLabel,
@@ -58,8 +58,6 @@ const EMPTY = "—";
 const COMPACT_WEEKS = 6;
 const VISIBLE_MONTHS = 6;
 const COMPACT_MONTHS = 4;
-const SCROLL_Y_KEY = "timeline-scroll-y";
-const KEEP_SCROLL_KEY = "timeline-keep-scroll";
 const COLLAPSED_KEY = "timeline-collapsed-projects";
 const FILTERS_KEY = "timeline-filters";
 const NESTED_BG = "bg-[#f6f6f6]";
@@ -544,7 +542,6 @@ export function TimelineGrid({
   embedded?: boolean;
 }) {
   const { t } = useI18n();
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -644,15 +641,13 @@ export function TimelineGrid({
       if (!urlHas) {
         const stored = readStoredFilters();
         if (stored && filtersActive(stored)) {
-          sessionStorage.setItem(KEEP_SCROLL_KEY, "1");
-          sessionStorage.setItem(SCROLL_Y_KEY, String(window.scrollY));
           const params = new URLSearchParams(searchParams.toString());
           params.set("start", cursorRef.current);
           if (viewRef.current === "month") params.set("view", "month");
           else params.delete("view");
           applyStoredFilters(params, stored);
           const query = params.toString();
-          router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+          window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
           return;
         }
       }
@@ -666,7 +661,7 @@ export function TimelineGrid({
       dir: searchParams.get("dir") === "desc" ? "desc" : searchParams.get("sort") ? "asc" : null,
     };
     localStorage.setItem(FILTERS_KEY, JSON.stringify(stored));
-  }, [embedded, pathname, router, searchParams]);
+  }, [embedded, pathname, searchParams]);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -731,20 +726,6 @@ export function TimelineGrid({
   const colWidth = `${100 / Math.max(trackCols.length, 1)}%`;
   const trackClass = `tl-week-track flex h-full items-stretch ${snap ? "tl-week-snap" : ""}`;
   const fxClass = modeFx === "out" ? "tl-cols-out" : modeFx === "in" ? "tl-cols-in" : "";
-
-  useLayoutEffect(() => {
-    if (sessionStorage.getItem(KEEP_SCROLL_KEY) !== "1") return;
-    const y = Number(sessionStorage.getItem(SCROLL_Y_KEY) ?? "0");
-    sessionStorage.removeItem(KEEP_SCROLL_KEY);
-    sessionStorage.removeItem(SCROLL_Y_KEY);
-    window.scrollTo(0, y);
-    requestAnimationFrame(() => window.scrollTo(0, y));
-  }, [weeks[0]]);
-
-  function rememberScroll() {
-    sessionStorage.setItem(KEEP_SCROLL_KEY, "1");
-    sessionStorage.setItem(SCROLL_Y_KEY, String(window.scrollY));
-  }
 
   async function extendRange(dir: -1 | 1) {
     const key = dir < 0 ? "prev" : "next";
@@ -1086,16 +1067,20 @@ export function TimelineGrid({
   }
 
   function replaceParams(mutate: (params: URLSearchParams) => void) {
-    rememberScroll();
-    router.replace(hrefWith(mutate), { scroll: false });
+    window.history.replaceState(null, "", hrefWith(mutate));
   }
 
   function setFilter(key: string, values: string[] | null) {
     replaceParams((params) => {
       params.delete(key);
-      if (!values || values.length === 0) return;
+      if (!values) return;
+      if (values.length === 0) params.append(key, NONE);
       for (const value of values) params.append(key, value);
     });
+  }
+
+  function setAllStatuses(on: boolean) {
+    setFilter("st", on ? null : []);
   }
 
   function toggleStatus(status: string) {
@@ -1107,7 +1092,7 @@ export function TimelineGrid({
       return;
     }
     const next = STATUS_OPTIONS.filter((value) => current.has(value));
-    setFilter("st", next.length ? [...next] : [NONE]);
+    setFilter("st", [...next]);
   }
 
   function setSort(key: string, dir: SortDir) {
@@ -1632,6 +1617,13 @@ export function TimelineGrid({
                   </button>
                 );
               })}
+              <button type="button" className="ml-1 text-cyan hover:underline" onClick={() => setAllStatuses(true)}>
+                {t.common.selectAll}
+              </button>
+              <span className="text-line">·</span>
+              <button type="button" className="text-cyan hover:underline" onClick={() => setAllStatuses(false)}>
+                {t.common.deselectAll}
+              </button>
             </span>
           }
           values={{ ws: nameFilter, cl: clientFilter, pm: pmFilter }}

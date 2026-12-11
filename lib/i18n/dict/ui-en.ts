@@ -32,6 +32,8 @@ export const uiEn = {
     filters: "Filters",
     removeFilter: "Remove {label} filter",
     noMatches: "No matches",
+    selectAll: "Select all",
+    deselectAll: "Deselect all",
     valuesCount: "{count} values",
     closeNotice: "Dismiss notice",
     edit: "Edit",

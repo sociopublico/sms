@@ -4,14 +4,9 @@ import { ProjectList } from "@/components/ProjectList";
 import { Button } from "@/components/ui/Button";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
 import { fichaIncomplete } from "@/lib/ficha-completeness";
+import { listParam } from "@/lib/filter-params";
 import { getI18n } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui/PageHeader";
-
-function listParam(value: string | undefined) {
-  if (!value) return null;
-  const list = value.split(",").map((item) => item.trim()).filter(Boolean);
-  return list.length ? list : null;
-}
 
 type ProjectFilters = {
   status?: string;
@@ -84,8 +79,10 @@ export default async function ProjectsPage({
     };
   });
 
+  const nothingSelected = statusList?.length === 0 || clientList?.length === 0;
   const filtered = mapped
     .filter((project) => {
+      if (nothingSelected) return false;
       if (fichaFilter === "completa" && fichaIncomplete(project)) return false;
       if (fichaFilter === "incompleta" && !fichaIncomplete(project)) return false;
       if (horasFilter === "con" && !project.hasHoursAlias) return false;

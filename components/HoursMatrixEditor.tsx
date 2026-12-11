@@ -394,6 +394,21 @@ export function HoursMatrixEditor({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                className="ml-1 text-cyan hover:underline"
+                onClick={() => writeHoursFilters({ ...filters, statusOn: { activo: true, terminado: true, sin: true } })}
+              >
+                {t.common.selectAll}
+              </button>
+              <span className="text-line">·</span>
+              <button
+                type="button"
+                className="text-cyan hover:underline"
+                onClick={() => writeHoursFilters({ ...filters, statusOn: { activo: false, terminado: false, sin: false } })}
+              >
+                {t.common.deselectAll}
+              </button>
             </span>
           }
           values={{ client: clientFilter, project: projectFilter, person: personFilter }}

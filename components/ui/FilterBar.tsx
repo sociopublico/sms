@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
+import { FILTER_NONE } from "@/lib/filter-params";
 import { fill } from "@/lib/i18n/fill";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -105,7 +106,7 @@ export function FilterBar({
     const next = new Set(selected ?? all);
     if (next.has(value)) next.delete(value);
     else next.add(value);
-    if (next.size === 0 || next.size === all.length) onChange(field.key, null);
+    if (next.size === all.length) onChange(field.key, null);
     else onChange(field.key, [...next]);
   }
 
@@ -220,6 +221,25 @@ export function FilterBar({
                 />
               ) : (
                 <div>
+                  {fieldType(activeField) === "multi" ? (
+                    <div className="flex gap-1 px-2 pb-1 text-sm">
+                      <button
+                        type="button"
+                        className="text-cyan hover:underline"
+                        onClick={() => onChange(activeField.key, null)}
+                      >
+                        {t.common.selectAll}
+                      </button>
+                      <span className="text-line">·</span>
+                      <button
+                        type="button"
+                        className="text-cyan hover:underline"
+                        onClick={() => onChange(activeField.key, [])}
+                      >
+                        {t.common.deselectAll}
+                      </button>
+                    </div>
+                  ) : null}
                   {(activeField.options ?? []).length > 8 ? (
                     <input
                       value={query}
@@ -313,9 +333,12 @@ export function UrlFilterBar({
   function onChange(key: string, next: string[] | null) {
     const params = new URLSearchParams(window.location.search);
     const field = fields.find((item) => item.key === key);
+    const multi = fieldType(field ?? { key, label: key }) === "multi";
     params.delete(key);
     if (next && next.length > 0) {
-      params.set(key, fieldType(field ?? { key, label: key }) === "multi" ? next.join(",") : next[0]);
+      params.set(key, multi ? next.join(",") : next[0]);
+    } else if (next && multi) {
+      params.set(key, FILTER_NONE);
     }
     const query = params.toString();
     router.push(query ? `${basePath}?${query}` : basePath, { scroll: false });

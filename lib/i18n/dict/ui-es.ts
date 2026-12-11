@@ -32,6 +32,8 @@ export const uiEs = {
     filters: "Filtros",
     removeFilter: "Quitar filtro {label}",
     noMatches: "Sin coincidencias",
+    selectAll: "Seleccionar todos",
+    deselectAll: "Deseleccionar todos",
     valuesCount: "{count} valores",
     closeNotice: "Cerrar aviso",
     edit: "Editar",
