@@ -1,0 +1,160 @@
+name: Restaurar backup de Supabase
+
+on:
+  workflow_dispatch:
+    inputs:
+      fecha:
+        description: Fecha del backup (YYYY-MM-DD)
+        required: true
+        type: string
+      destino:
+        description: actual pisa wcblurhmsiicxtcmzwkn; otro usa SUPABASE_DB_URL_RESTORE
+        required: true
+        type: choice
+        options:
+          - otro
+          - actual
+        default: otro
+      confirmacion:
+        description: "RESTAURAR wcblurhmsiicxtcmzwkn, o RESTAURAR otro"
+        required: true
+        type: string
+      forzar_schema:
+        description: Cargar aunque la migración del backup no coincida con la base
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-db
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar age, psql y AWS CLI
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client unzip curl
+          curl -fsSL -o /tmp/age.tar.gz \
+            https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz
+          tar -xzf /tmp/age.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/age/age /usr/local/bin/age
+          curl -fsSL -o /tmp/awscliv2.zip \
+            https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp
+          sudo /tmp/aws/install
+
+      - name: Validar confirmación
+        env:
+          DESTINO: ${{ inputs.destino }}
+          CONFIRMACION: ${{ inputs.confirmacion }}
+          FECHA: ${{ inputs.fecha }}
+          RESTORE_URL: ${{ secrets.SUPABASE_DB_URL_RESTORE }}
+          PROD_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$FECHA" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+            echo "La fecha tiene que ser YYYY-MM-DD."
+            exit 1
+          fi
+          if [ "$DESTINO" = "actual" ]; then
+            esperada="RESTAURAR wcblurhmsiicxtcmzwkn"
+            url="$PROD_URL"
+          elif [ "$DESTINO" = "otro" ]; then
+            esperada="RESTAURAR otro"
+            url="$RESTORE_URL"
+          else
+            echo "Destino inválido."
+            exit 1
+          fi
+          if [ "$CONFIRMACION" != "$esperada" ]; then
+            echo "La confirmación no coincide. No se tocó la base."
+            exit 1
+          fi
+          if [ -z "$url" ]; then
+            echo "Falta la URL del destino. No se tocó la base."
+            exit 1
+          fi
+
+      - name: Bajar y descifrar
+        env:
+          FECHA: ${{ inputs.fecha }}
+          AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          if [ -z "${AGE_SECRET_KEY}" ] || [ -z "${R2_ACCOUNT_ID}" ] || [ -z "${R2_BUCKET}" ]; then
+            echo "Faltan secrets (AGE_SECRET_KEY, R2_ACCOUNT_ID o R2_BUCKET)."
+            exit 1
+          fi
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "s3://${R2_BUCKET}/daily/sms-${FECHA}.sql.age" sms-data.sql.age \
+            --endpoint-url "$endpoint" --region auto
+          aws s3 cp "s3://${R2_BUCKET}/daily/sms-${FECHA}.meta.txt" sms.meta.txt \
+            --endpoint-url "$endpoint" --region auto
+          umask 077
+          printf '%s\n' "$AGE_SECRET_KEY" > sms-backup-age.txt
+          age -d -i sms-backup-age.txt -o sms-data.sql sms-data.sql.age
+          rm -f sms-backup-age.txt sms-data.sql.age
+          sed -i -E '/^SET session_replication_role = DEFAULT;[[:space:]]*$/d' sms-data.sql
+          sed -i -E '/^\\(un)?restrict /d' sms-data.sql
+
+      - name: Comparar migración y cargar
+        env:
+          DESTINO: ${{ inputs.destino }}
+          PROD_URL: ${{ secrets.SUPABASE_DB_URL }}
+          RESTORE_URL: ${{ secrets.SUPABASE_DB_URL_RESTORE }}
+          FORZAR: ${{ inputs.forzar_schema }}
+        run: |
+          set -euo pipefail
+          if [ "$DESTINO" = "actual" ]; then
+            url="$PROD_URL"
+          else
+            url="$RESTORE_URL"
+          fi
+          backup_version=$(sed -n 's/^migracion=//p' sms.meta.txt | tr -d '[:space:]')
+          if [ -z "$backup_version" ]; then
+            echo "El .meta.txt no trae migracion=."
+            exit 1
+          fi
+          db_version=$(psql "$url" -v ON_ERROR_STOP=1 -Atc \
+            "select version from supabase_migrations.schema_migrations order by version desc limit 1" \
+            | tr -d '[:space:]')
+          echo "Migración del backup: ${backup_version}."
+          echo "Migración de la base: ${db_version:-ninguna}."
+          if [ "$backup_version" != "$db_version" ] && [ "$FORZAR" != "true" ]; then
+            echo "No coinciden. No se cargó nada. Aplicá las migraciones hasta ${backup_version} o volvé a disparar con forzar_schema."
+            exit 1
+          fi
+          if [ "$backup_version" != "$db_version" ]; then
+            echo "forzar_schema está activo. Se carga igual."
+          fi
+
+          psql --single-transaction --variable ON_ERROR_STOP=1 \
+            --command "SET session_replication_role = replica" \
+            --file scripts/backup/truncate.sql \
+            --file sms-data.sql \
+            --dbname "$url"
+          rm -f sms-data.sql sms.meta.txt
+
+          psql "$url" -v ON_ERROR_STOP=1 -c \
+            "select 'auth.users' as tabla, count(*) from auth.users
+             union all select 'profiles', count(*) from public.profiles
+             union all select 'people', count(*) from public.people
+             union all select 'projects', count(*) from public.projects
+             union all select 'time_entries', count(*) from public.time_entries
+             order by 1"

@@ -1,0 +1,106 @@
+name: Backup diario de Supabase
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-db
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Supabase CLI 3.6.0
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      - name: Instalar age, psql y AWS CLI
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client unzip curl
+          curl -fsSL -o /tmp/age.tar.gz \
+            https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz
+          tar -xzf /tmp/age.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/age/age /usr/local/bin/age
+          curl -fsSL -o /tmp/awscliv2.zip \
+            https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp
+          sudo /tmp/aws/install
+
+      - name: Dumpear, cifrar y subir
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL}" ] || [ -z "${AGE_RECIPIENT}" ] || [ -z "${R2_ACCOUNT_ID}" ] || [ -z "${R2_BUCKET}" ]; then
+            echo "Faltan secrets del backup (SUPABASE_DB_URL, AGE_RECIPIENT, R2_ACCOUNT_ID o R2_BUCKET)."
+            exit 1
+          fi
+
+          recipient=$(printf '%s' "$AGE_RECIPIENT" | tr -d '[:space:]')
+          fecha=$(date -u +%Y-%m-%d)
+          dia=$(date -u +%d)
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+
+          supabase db dump --yes \
+            --remote="$SUPABASE_DB_URL" \
+            --data-only --use-copy \
+            --schema public,private,auth \
+            -x auth.schema_migrations \
+            -x auth.instances \
+            -x auth.audit_log_entries \
+            -x auth.sessions \
+            -x auth.refresh_tokens \
+            -x auth.mfa_amr_claims \
+            -x auth.mfa_challenges \
+            -x auth.flow_state \
+            -x auth.saml_relay_states \
+            -x auth.one_time_tokens \
+            -f sms-data.sql
+
+          migracion=$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -Atc \
+            "select version from supabase_migrations.schema_migrations order by version desc limit 1")
+          migracion=$(printf '%s' "$migracion" | tr -d '[:space:]')
+          if [ -z "$migracion" ]; then
+            echo "No hay filas en supabase_migrations.schema_migrations."
+            exit 1
+          fi
+
+          printf 'fecha=%s\nmigracion=%s\n' "$fecha" "$migracion" > sms.meta.txt
+          age -r "$recipient" -o sms-data.sql.age sms-data.sql
+          rm -f sms-data.sql
+
+          aws s3 cp sms-data.sql.age "s3://${R2_BUCKET}/daily/sms-${fecha}.sql.age" \
+            --endpoint-url "$endpoint" --region auto
+          aws s3 cp sms.meta.txt "s3://${R2_BUCKET}/daily/sms-${fecha}.meta.txt" \
+            --endpoint-url "$endpoint" --region auto
+
+          if [ "$dia" = "01" ]; then
+            aws s3 cp sms-data.sql.age "s3://${R2_BUCKET}/monthly/sms-${fecha}.sql.age" \
+              --endpoint-url "$endpoint" --region auto
+            aws s3 cp sms.meta.txt "s3://${R2_BUCKET}/monthly/sms-${fecha}.meta.txt" \
+              --endpoint-url "$endpoint" --region auto
+          fi
+
+          rm -f sms-data.sql.age sms.meta.txt
+          echo "Backup daily/sms-${fecha} listo. Migración ${migracion}."
