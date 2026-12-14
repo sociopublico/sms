@@ -281,8 +281,7 @@ function DeliverablesSummary({ items }: { items: DeliverableItem[] }) {
   const today = new Date().toISOString().slice(0, 10);
   const dated = items
     .filter((item) => item.delivery_on)
-    .slice()
-    .sort((a, b) => String(a.delivery_on).localeCompare(String(b.delivery_on)));
+    .toSorted((a, b) => String(a.delivery_on).localeCompare(String(b.delivery_on)));
   const next = dated.find((item) => String(item.delivery_on) >= today) ?? dated[0] ?? null;
 
   return (

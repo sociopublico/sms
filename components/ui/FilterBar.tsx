@@ -312,6 +312,7 @@ function ValueInput({
       onKeyDown={(event) => {
         if (event.key === "Enter" && type !== "date") {
           event.preventDefault();
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           onCommit(draft.trim());
         }
       }}

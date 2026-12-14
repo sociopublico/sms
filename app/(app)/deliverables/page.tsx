@@ -96,8 +96,7 @@ export default async function StaffHomePage() {
   const undated = items.filter((item) => !item.delivery_on);
   const overdue = items
     .filter((item) => item.delivery_on && item.delivery_on < today && !item.invoiced)
-    .slice()
-    .sort((a, b) => String(b.delivery_on).localeCompare(String(a.delivery_on)));
+    .toSorted((a, b) => String(b.delivery_on).localeCompare(String(a.delivery_on)));
 
   const retentionProjects = await fetchPendingFileRetentionProjects(supabase);
 

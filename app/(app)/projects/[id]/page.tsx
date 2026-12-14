@@ -177,7 +177,7 @@ export default async function ProjectDetailPage({
 
   const client = project.clients as { name: string } | { name: string }[] | null;
   const clientName = Array.isArray(client) ? client[0]?.name : client?.name;
-  const workstreams = [...(project.workstreams ?? [])].sort((a, b) =>
+  const workstreams = (project.workstreams ?? []).toSorted((a, b) =>
     a.name.localeCompare(b.name, "es"),
   );
   const workstreamIds = workstreams.map((ws) => ws.id);

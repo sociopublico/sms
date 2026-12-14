@@ -75,7 +75,7 @@ export default async function ProjectsPage({
       billing_point: project.billing_point,
       status: project.status,
       hasHoursAlias: projectsWithAlias.has(project.id),
-      workstreams: [...(project.workstreams ?? [])].sort((a, b) => a.name.localeCompare(b.name, "es")),
+      workstreams: (project.workstreams ?? []).toSorted((a, b) => a.name.localeCompare(b.name, "es")),
     };
   });
 

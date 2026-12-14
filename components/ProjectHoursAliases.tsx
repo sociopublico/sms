@@ -26,7 +26,7 @@ function labelKey(item: UnmatchedHoursLabel) {
 }
 
 function sortUnmatched(items: UnmatchedHoursLabel[]) {
-  return [...items].sort((a, b) => {
+  return items.toSorted((a, b) => {
     const client = a.rawClientLabel.localeCompare(b.rawClientLabel, "es", { sensitivity: "base" });
     if (client !== 0) return client;
     return a.rawProjectLabel.localeCompare(b.rawProjectLabel, "es", { sensitivity: "base" });

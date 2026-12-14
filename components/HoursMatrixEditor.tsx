@@ -1221,7 +1221,8 @@ function HoursField({
         onCommit(parsed);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+        if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+        (event.target as HTMLInputElement).blur();
       }}
       className={`w-20 rounded-md border px-2 py-1 text-right tabular-nums outline-none focus:border-cyan ${
         negative ? "border-danger/30 bg-danger/10 text-ink" : "border-line bg-paper"

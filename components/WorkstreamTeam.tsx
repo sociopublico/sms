@@ -54,7 +54,7 @@ function groupByPerson(assignments: TeamAssignment[]): PersonGroup[] {
   return Array.from(map.values())
     .map((group) => ({
       ...group,
-      roles: group.roles.slice().sort((a, b) => a.roleName.localeCompare(b.roleName, "es")),
+      roles: group.roles.toSorted((a, b) => a.roleName.localeCompare(b.roleName, "es")),
     }))
     .sort((a, b) => a.personName.localeCompare(b.personName, "es"));
 }

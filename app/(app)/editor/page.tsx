@@ -144,7 +144,7 @@ export default async function EditorHomePage() {
       projects = [...byProject.values()]
         .map((project) => ({
           ...project,
-          workstreams: project.workstreams.slice().sort((a, b) => a.name.localeCompare(b.name, "es")),
+          workstreams: project.workstreams.toSorted((a, b) => a.name.localeCompare(b.name, "es")),
         }))
         .sort((a, b) => a.code.localeCompare(b.code, "es"));
       retentionProjects = await fetchPendingFileRetentionProjects(supabase, {
