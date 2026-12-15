@@ -1144,9 +1144,9 @@ function PersonRow({
               disabled={pending}
               aria-label={fill(t.hours.removePerson, { person: person.name, project: project.project })}
               title={fill(t.hours.removePerson, { person: person.name, project: project.project })}
-              className="text-xs text-muted hover:text-danger disabled:cursor-default disabled:text-line"
+              className="inline-flex h-5 w-5 items-center justify-center rounded text-base leading-none text-muted hover:bg-canvas hover:text-danger disabled:cursor-default disabled:text-line"
             >
-              {t.common.delete}
+              <span aria-hidden>×</span>
             </button>
           ) : null}
         </div>

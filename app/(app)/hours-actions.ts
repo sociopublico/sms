@@ -545,6 +545,7 @@ export async function updateHoursProjectStatus(input: {
   rawProjectLabel: string;
   status: string;
 }) {
+  const status = hoursStatusStored(input.status);
   return exposeAction(() => withAudit(
     "hours.update_status",
     async () => {
@@ -554,7 +555,6 @@ export async function updateHoursProjectStatus(input: {
       if (raw && !["activo", "terminado", "sin", "sin estado", "estado", "status", "----"].includes(raw)) {
         throw new Error(await err("statusInvalid"));
       }
-      const status = hoursStatusStored(input.status);
       const supabase = await createClient();
       const { error } = await supabase.from("hours_project_statuses").upsert(
         {
