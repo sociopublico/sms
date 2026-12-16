@@ -1082,10 +1082,6 @@ export function TimelineGrid({
     });
   }
 
-  function setAllStatuses(on: boolean) {
-    setFilter("st", on ? [...STATUS_OPTIONS] : []);
-  }
-
   function toggleStatus(status: string) {
     const current = new Set(statusFilter);
     if (current.has(status)) current.delete(status);
@@ -1614,39 +1610,12 @@ export function TimelineGrid({
                   </button>
                 );
               })}
-              <button type="button" className="ml-1 text-cyan hover:underline" onClick={() => setAllStatuses(true)}>
-                {t.common.selectAll}
-              </button>
-              <span className="text-line">·</span>
-              <button type="button" className="text-cyan hover:underline" onClick={() => setAllStatuses(false)}>
-                {t.common.deselectAll}
-              </button>
             </span>
           }
           values={{ ws: nameFilter, cl: clientFilter, pm: pmFilter }}
           onChange={setFilter}
         />
         )}
-        <span className="text-muted">{t.timeline.projects}</span>
-        <button
-          type="button"
-          className="text-cyan hover:underline"
-          onClick={() => persistCollapsed(new Set())}
-        >
-          {t.common.openAll}
-        </button>
-        <span className="text-line">·</span>
-        <button
-          type="button"
-          className="text-cyan hover:underline"
-          onClick={() =>
-            persistCollapsed(
-              new Set(groups.filter((group) => group.workstreams.length > 1).map((group) => group.projectId)),
-            )
-          }
-        >
-          {t.common.closeAll}
-        </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div role="group" aria-label={t.timeline.content} className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
             <span
