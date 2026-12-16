@@ -5,7 +5,6 @@ import { err } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { addWeeks, mondayOf, toISODate } from "@/lib/dates";
 import { formPayload, withAudit } from "@/lib/audit";
 import { exposeAction } from "@/lib/action-error-server";
 import { downloadSpreadsheetXlsx, parseFichaWorkbook, spreadsheetIdFromUrl } from "@/lib/ficha-sheet";
@@ -134,54 +133,6 @@ export async function createProject(formData: FormData) {
   );
 }
 
-export async function createWorkstream(formData: FormData) {
-  return withAudit(
-    "workstreams.create",
-    async () => {
-      const supabase = await assertProjectEditor();
-      const projectId = String(formData.get("project_id") ?? "").trim();
-      const name = String(formData.get("workstream_name") ?? "").trim();
-      const status = String(formData.get("status") ?? "en_curso");
-      if (!projectId) throw new Error(await err("projectRequired"));
-      if (!name) throw new Error(await err("workstreamRequired"));
-
-      const payload: Record<string, unknown> = {
-        project_id: projectId,
-        name,
-        status,
-      };
-      if (status === "mantenimiento") {
-        const start = mondayOf(new Date());
-        payload.start_on = toISODate(start);
-        payload.end_on = toISODate(addWeeks(start, 52));
-      }
-
-      const { data: ws, error } = await supabase.from("workstreams").insert(payload).select("id").single();
-      if (error) throw new Error(error.message);
-
-      const { data: project } = await supabase
-        .from("projects")
-        .select("actual_end_on, file_retention_resolution")
-        .eq("id", projectId)
-        .maybeSingle();
-      await syncFileRetentionTimelineMarker(
-        supabase,
-        projectId,
-        project?.actual_end_on ?? null,
-        (project?.file_retention_resolution as FileRetentionResolution | null) ?? null,
-      );
-
-      revalidatePath("/projects");
-      revalidatePath(`/projects/${projectId}`);
-      revalidatePath("/projects/[id]", "page");
-      revalidatePath("/timeline");
-      redirect(`/workstreams/${ws.id}`);
-    },
-    formPayload(formData),
-    { type: "project", id: String(formData.get("project_id") ?? "") || undefined },
-  );
-}
-
 export async function updateProject(formData: FormData) {
   return withAudit(
     "projects.update",
@@ -263,92 +214,47 @@ export async function updateProjectStatus(id: string, status: string) {
   );
 }
 
-export async function updateWorkstreamStatus(id: string, status: string) {
-  return withAudit(
-    "workstreams.update_status",
-    async () => {
-      const supabase = await assertProjectEditor();
-      const { error } = await supabase.from("workstreams").update({ status }).eq("id", id);
-      if (error) throw new Error(error.message);
-      revalidatePath("/projects");
-      revalidatePath("/timeline");
-      revalidatePath(`/workstreams/${id}`);
-    },
-    { id, status },
-    { type: "workstream", id },
-  );
-}
-
-export async function updateWorkstream(formData: FormData) {
-  return withAudit(
-    "workstreams.update",
-    async () => {
-      const supabase = await assertProjectEditor();
-      const id = String(formData.get("id") ?? "");
-      const { error } = await supabase
-        .from("workstreams")
-        .update({
-          name: String(formData.get("name") ?? "").trim(),
-          status: String(formData.get("status") ?? "en_curso"),
-        })
-        .eq("id", id);
-      if (error) throw new Error(error.message);
-      revalidatePath("/projects");
-      revalidatePath("/timeline");
-      revalidatePath(`/workstreams/${id}`);
-    },
-    formPayload(formData),
-    { type: "workstream", id: String(formData.get("id") ?? "") },
-  );
-}
-
 export async function addAssignment(formData: FormData) {
   return withAudit(
-    "workstreams.add_assignment",
+    "projects.add_assignment",
     async () => {
       const supabase = await assertProjectEditor();
-      const workstreamId = String(formData.get("workstream_id") ?? "");
+      const projectId = String(formData.get("project_id") ?? "");
       const { error } = await supabase.from("assignments").insert({
-        workstream_id: workstreamId,
+        project_id: projectId,
         person_id: String(formData.get("person_id") ?? ""),
         role_id: String(formData.get("role_id") ?? ""),
       });
       if (error) throw new Error(error.message);
-      const { data: workstream } = await supabase
-        .from("workstreams")
-        .select("project_id")
-        .eq("id", workstreamId)
-        .maybeSingle();
-      if (workstream?.project_id) {
-        await syncConfirmedProjectHours(supabase, workstream.project_id);
+      if (projectId) {
+        await syncConfirmedProjectHours(supabase, projectId);
         revalidatePath("/hours");
+        revalidatePath(`/projects/${projectId}`);
       }
-      revalidatePath(`/workstreams/${workstreamId}`);
       revalidatePath("/workload");
       revalidatePath("/timeline");
     },
     formPayload(formData),
-    { type: "workstream", id: String(formData.get("workstream_id") ?? "") },
+    { type: "project", id: String(formData.get("project_id") ?? "") },
   );
 }
 
-export async function removeAssignment(assignmentId: string, workstreamId: string) {
+export async function removeAssignment(assignmentId: string, projectId: string) {
   return withAudit(
-    "workstreams.remove_assignment",
+    "projects.remove_assignment",
     async () => {
       const supabase = await assertProjectEditor();
       const { error } = await supabase.from("assignments").delete().eq("id", assignmentId);
       if (error) throw new Error(error.message);
-      // Si el proyecto está confirmado, la fila de esta persona en la planilla de horas se conserva.
-      revalidatePath(`/workstreams/${workstreamId}`);
+      revalidatePath(`/projects/${projectId}`);
       revalidatePath("/workload");
     },
-    { assignmentId, workstreamId },
+    { assignmentId, projectId },
     { type: "assignment", id: assignmentId },
   );
 }
 
-export async function setWeekTasks(workstreamId: string, weekStart: string, taskIds: string[]) {
+export async function setWeekTasks(projectId: string, weekStart: string, taskIds: string[]) {
   return withAudit(
     "timeline.set_week_tasks",
     async () => {
@@ -356,7 +262,7 @@ export async function setWeekTasks(workstreamId: string, weekStart: string, task
       const { data: existing } = await supabase
         .from("timeline_weeks")
         .select("id")
-        .eq("workstream_id", workstreamId)
+        .eq("project_id", projectId)
         .eq("week_start", weekStart)
         .maybeSingle();
 
@@ -364,7 +270,7 @@ export async function setWeekTasks(workstreamId: string, weekStart: string, task
       if (!weekId) {
         const { data, error } = await supabase
           .from("timeline_weeks")
-          .insert({ workstream_id: workstreamId, week_start: weekStart })
+          .insert({ project_id: projectId, week_start: weekStart })
           .select("id")
           .single();
         if (error) throw new Error(error.message);
@@ -379,8 +285,8 @@ export async function setWeekTasks(workstreamId: string, weekStart: string, task
         if (error) throw new Error(error.message);
       }
     },
-    { workstreamId, weekStart, taskIds },
-    { type: "workstream", id: workstreamId },
+    { projectId, weekStart, taskIds },
+    { type: "project", id: projectId },
   );
 }
 

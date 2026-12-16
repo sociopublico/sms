@@ -171,12 +171,12 @@ function confirmArchive(message: string) {
 
 function DeliverableRow({
   item,
-  workstreamId,
+  projectId,
   canEdit,
   canManage,
 }: {
   item: DeliverableItem;
-  workstreamId: string;
+  projectId: string;
   canEdit: boolean;
   canManage: boolean;
 }) {
@@ -213,7 +213,7 @@ function DeliverableRow({
           {editing && canEdit ? (
             <form action={updateDeliverable} className="space-y-4">
               <input type="hidden" name="id" value={item.id} />
-              <input type="hidden" name="workstream_id" value={workstreamId} />
+              <input type="hidden" name="project_id" value={projectId} />
               <DeliverableFields defaults={item} />
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" variant="primary">
@@ -231,7 +231,7 @@ function DeliverableRow({
                     type="button"
                     onClick={async () => {
                       if (!confirmArchive(t.deliverables.archiveTitle)) return;
-                      await archiveDeliverable(item.id, workstreamId);
+                      await archiveDeliverable(item.id, projectId);
                     }}
                     className="cursor-pointer text-sm text-ink hover:underline"
                   >
@@ -253,7 +253,7 @@ function DeliverableRow({
                       type="button"
                       onClick={async () => {
                         if (!confirmArchive(t.deliverables.archiveTitle)) return;
-                        await archiveDeliverable(item.id, workstreamId);
+                        await archiveDeliverable(item.id, projectId);
                       }}
                       className="cursor-pointer text-sm text-ink hover:underline"
                     >
@@ -308,13 +308,13 @@ function DeliverablesSummary({ items }: { items: DeliverableItem[] }) {
 }
 
 export function WorkstreamDeliverables({
-  workstreamId,
+  projectId,
   canEdit,
   canManage,
   deliverables,
   showTitle = true,
 }: {
-  workstreamId: string;
+  projectId: string;
   canEdit: boolean;
   canManage: boolean;
   deliverables: DeliverableItem[];
@@ -338,7 +338,7 @@ export function WorkstreamDeliverables({
           <li key={item.id}>
             <DeliverableRow
               item={item}
-              workstreamId={workstreamId}
+              projectId={projectId}
               canEdit={canEdit}
               canManage={canManage}
             />
@@ -352,7 +352,7 @@ export function WorkstreamDeliverables({
             <Card className="p-6">
               <h3 className="mb-3 text-sm font-medium text-ink">{t.deliverables.add}</h3>
               <form action={createDeliverable} className="space-y-4">
-                <input type="hidden" name="workstream_id" value={workstreamId} />
+                <input type="hidden" name="project_id" value={projectId} />
                 <DeliverableFields />
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="primary">

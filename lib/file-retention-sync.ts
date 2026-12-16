@@ -8,20 +8,12 @@ type DbClient = {
   from: (table: string) => any;
 };
 
-/** Quita la tarea de retención de todos los workstreams del proyecto. */
+/** Quita la tarea de retención de las semanas del proyecto. */
 export async function clearRetentionTimelineMarkers(supabase: DbClient, projectId: string) {
-  const { data: workstreams } = await supabase
-    .from("workstreams")
-    .select("id")
-    .eq("project_id", projectId);
-
-  const wsIds = (workstreams ?? []).map((w: { id: string }) => w.id);
-  if (wsIds.length === 0) return;
-
   const { data: weeks } = await supabase
     .from("timeline_weeks")
     .select("id")
-    .in("workstream_id", wsIds);
+    .eq("project_id", projectId);
 
   const weekIds = (weeks ?? []).map((w: { id: string }) => w.id);
   if (weekIds.length === 0) return;
@@ -34,8 +26,8 @@ export async function clearRetentionTimelineMarkers(supabase: DbClient, projectI
 }
 
 /**
- * Coloca (o mueve) la tarea "Retención de archivos" en el lunes de actual_end_on+90
- * del primer workstream del proyecto. Si no hay fin real o ya está resuelto, limpia.
+ * Coloca (o mueve) la tarea "Retención de archivos" en el lunes de actual_end_on+90.
+ * Si no hay fin real o ya está resuelto, limpia.
  */
 export async function syncFileRetentionTimelineMarker(
   supabase: DbClient,
@@ -47,22 +39,12 @@ export async function syncFileRetentionTimelineMarker(
 
   if (!actualEndOn || resolution) return;
 
-  const { data: workstream } = await supabase
-    .from("workstreams")
-    .select("id")
-    .eq("project_id", projectId)
-    .order("name")
-    .limit(1)
-    .maybeSingle();
-
-  if (!workstream) return;
-
   const weekStart = fileRetentionWeekStart(actualEndOn);
 
   const { data: existing } = await supabase
     .from("timeline_weeks")
     .select("id")
-    .eq("workstream_id", workstream.id)
+    .eq("project_id", projectId)
     .eq("week_start", weekStart)
     .maybeSingle();
 
@@ -70,7 +52,7 @@ export async function syncFileRetentionTimelineMarker(
   if (!weekId) {
     const { data, error } = await supabase
       .from("timeline_weeks")
-      .insert({ workstream_id: workstream.id, week_start: weekStart })
+      .insert({ project_id: projectId, week_start: weekStart })
       .select("id")
       .single();
     if (error) throw new Error(error.message);

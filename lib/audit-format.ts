@@ -667,6 +667,14 @@ function describeApp(
       });
     case "workstreams.update_status":
       return fill(phrases.statusWs, { name: q(resourceName) ?? phrases.unnamed, status: estado || phrases.otherStatus });
+    case "projects.add_assignment":
+      return fill(phrases.assignedProject, {
+        person: q(persona) ?? phrases.someone,
+        role: q(pick(humanizeRecord(payload, lookups), phrases.fields.rol)) ?? phrases.aRole,
+        name: q(resourceName) ?? phrases.unnamed,
+      });
+    case "projects.remove_assignment":
+      return fill(phrases.removedProject, { name: q(proyecto) ?? q(resourceName) ?? phrases.unnamed });
     case "workstreams.add_assignment":
       return fill(phrases.assignedWs, {
         person: q(persona) ?? phrases.someone,
@@ -676,7 +684,7 @@ function describeApp(
     case "workstreams.remove_assignment":
       return fill(phrases.removedWs, { name: q(resourceName) ?? phrases.unnamed });
     case "timeline.set_week_tasks":
-      return fill(phrases.weekTasks, {
+      return fill(payload.projectId ? phrases.weekTasksProject : phrases.weekTasks, {
         week: semana ? formatDay(semana) : phrases.noDate,
         name: q(resourceName) ?? phrases.unnamed,
         tasks: tareas ? fill(phrases.withTasks, { tasks: tareas }) : phrases.withoutTasks,
@@ -730,11 +738,17 @@ function describeApp(
     case "users.add_editor":
       return fill(phrases.invitedEditor, { mail: mail ?? phrases.aUser });
     case "deliverables.create":
-      return fill(phrases.createdDeliverable, {
-        name: q(descripcion) ?? phrases.noDescription,
-        kind: tipo ? fill(phrases.kindBit, { kind: tipo }) : "",
-        ws: q(resourceName) ?? phrases.unnamed,
-      });
+      return payload.project_id
+        ? fill(phrases.createdDeliverableProject, {
+            name: q(descripcion) ?? phrases.noDescription,
+            kind: tipo ? fill(phrases.kindBit, { kind: tipo }) : "",
+            project: q(resourceName) ?? phrases.unnamed,
+          })
+        : fill(phrases.createdDeliverable, {
+            name: q(descripcion) ?? phrases.noDescription,
+            kind: tipo ? fill(phrases.kindBit, { kind: tipo }) : "",
+            ws: q(resourceName) ?? phrases.unnamed,
+          });
     case "deliverables.update":
       return fill(phrases.editedDeliverable, {
         name: q(descripcion) ?? q(resourceName) ?? phrases.noDescription,

@@ -26,94 +26,74 @@ export async function ProjectTimeline({
   const thisWeek = toISODate(mondayOf(new Date()));
   const supabase = await createClient();
 
-  const [{ data: workstreams }, { data: tasks }] = await Promise.all([
+  const [{ data: project }, { data: tasks }, { data: weekRows }] = await Promise.all([
     supabase
-      .from("workstreams")
+      .from("projects")
       .select(
-        "id, name, status, start_on, end_on, projects(id, code, name, status, kind, clients(name)), assignments(role_id, roles(name), people(id, display_name, hidden))",
+        "id, code, name, status, kind, clients(name), assignments(role_id, roles(name), people(id, display_name, hidden))",
       )
-      .eq("project_id", projectId)
-      .in("status", ["en_curso", "pausado", "mantenimiento", "finalizado"])
-      .order("name"),
+      .eq("id", projectId)
+      .maybeSingle(),
     supabase.from("tasks").select("id, name, color, task_roles(role_id)").is("deleted_at", null).order("name"),
+    supabase
+      .from("timeline_weeks")
+      .select("id, project_id, week_start, timeline_week_tasks(task_id, tasks(id, name, color, task_roles(role_id)))")
+      .eq("project_id", projectId)
+      .in("week_start", weeks),
   ]);
 
-  const workstreamIds = (workstreams ?? []).map((ws) => ws.id);
-  const { data: weekRows } = workstreamIds.length
-    ? await supabase
-        .from("timeline_weeks")
-        .select("id, workstream_id, week_start, timeline_week_tasks(task_id, tasks(id, name, color, task_roles(role_id)))")
-        .in("workstream_id", workstreamIds)
-        .in("week_start", weeks)
-    : { data: [] };
-
-  const tasksByWs: Record<string, Record<string, TimelineTask[]>> = {};
+  const tasksByWeek: Record<string, TimelineTask[]> = {};
   for (const row of weekRows ?? []) {
     const list = (row.timeline_week_tasks ?? [])
       .map((twt) => readWeekTask(twt.tasks))
       .filter((task): task is TimelineTask => Boolean(task));
-    tasksByWs[row.workstream_id] ??= {};
-    tasksByWs[row.workstream_id][row.week_start] = list;
+    tasksByWeek[row.week_start] = list;
   }
 
-  const rows: TimelineRow[] = (workstreams ?? []).map((ws) => {
-    const project = ws.projects as
-      | {
-          id: string;
-          code: string;
-          name: string | null;
-          status: string;
-          kind: string;
-          clients: { name: string } | { name: string }[];
-        }
-      | {
-          id: string;
-          code: string;
-          name: string | null;
-          status: string;
-          kind: string;
-          clients: { name: string } | { name: string }[];
-        }[]
-      | null;
-    const proj = Array.isArray(project) ? project[0] : project;
-    const clientRel = proj?.clients;
-    const clientName = Array.isArray(clientRel) ? clientRel[0]?.name : clientRel?.name;
-    const pms: string[] = [];
-    const staff: TimelineStaff[] = [];
-    for (const assignment of ws.assignments ?? []) {
-      const role = assignment.roles as { name: string } | { name: string }[] | null;
-      const roleName = Array.isArray(role) ? role[0]?.name : role?.name;
-      const person = assignment.people as
-        | { id?: string; display_name?: string; hidden?: boolean }
-        | { id?: string; display_name?: string; hidden?: boolean }[]
-        | null;
-      const personRow = Array.isArray(person) ? person[0] : person;
-      if (!personRow?.display_name || personRow.hidden) continue;
-      if (roleName === "PM") pms.push(personRow.display_name);
-      if (personRow.id && assignment.role_id) {
-        staff.push({
-          personId: personRow.id,
-          name: personRow.display_name,
-          roleId: assignment.role_id,
-        });
-      }
-    }
-    return {
-      id: ws.id,
-      name: ws.name,
-      status: ws.status,
-      start_on: ws.start_on,
-      end_on: ws.end_on,
-      clientName: clientName ?? "",
-      projectId: proj?.id ?? ws.id,
-      projectCode: proj?.code ?? "",
-      projectName: proj?.name?.trim() || "",
-      projectStatus: proj?.status ?? ws.status,
-      pms,
-      staff,
-      tasksByWeek: tasksByWs[ws.id] ?? {},
-    };
-  });
+  const rows: TimelineRow[] = project
+    ? [
+        (() => {
+          const clientRel = project.clients as { name: string } | { name: string }[] | null;
+          const clientName = Array.isArray(clientRel) ? clientRel[0]?.name : clientRel?.name;
+          const label = project.name?.trim() || project.code;
+          const pms: string[] = [];
+          const staff: TimelineStaff[] = [];
+          for (const assignment of project.assignments ?? []) {
+            const role = assignment.roles as { name: string } | { name: string }[] | null;
+            const roleName = Array.isArray(role) ? role[0]?.name : role?.name;
+            const person = assignment.people as
+              | { id?: string; display_name?: string; hidden?: boolean }
+              | { id?: string; display_name?: string; hidden?: boolean }[]
+              | null;
+            const personRow = Array.isArray(person) ? person[0] : person;
+            if (!personRow?.display_name || personRow.hidden) continue;
+            if (roleName === "PM") pms.push(personRow.display_name);
+            if (personRow.id && assignment.role_id) {
+              staff.push({
+                personId: personRow.id,
+                name: personRow.display_name,
+                roleId: assignment.role_id,
+              });
+            }
+          }
+          return {
+            id: project.id,
+            name: label,
+            status: project.status,
+            start_on: null,
+            end_on: null,
+            clientName: clientName ?? "",
+            projectId: project.id,
+            projectCode: project.code,
+            projectName: project.name?.trim() || "",
+            projectStatus: project.status,
+            pms,
+            staff,
+            tasksByWeek,
+          };
+        })(),
+      ]
+    : [];
 
   return (
     <Suspense fallback={null}>

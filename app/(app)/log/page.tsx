@@ -63,12 +63,12 @@ async function loadLookups(
       ? supabase.from("projects").select("id, code").in("id", [...ids.projects])
       : Promise.resolve({ data: [] }),
     ids.workstreams.size
-      ? supabase.from("workstreams").select("id, name").in("id", [...ids.workstreams])
+      ? supabase.from("retired_workstreams").select("id, name").in("id", [...ids.workstreams])
       : Promise.resolve({ data: [] }),
     ids.weeks.size
       ? supabase
           .from("timeline_weeks")
-          .select("id, week_start, workstreams(name, projects(code))")
+          .select("id, week_start, projects(code)")
           .in("id", [...ids.weeks])
       : Promise.resolve({ data: [] }),
   ]);
@@ -80,17 +80,11 @@ async function loadLookups(
   for (const row of projects.data ?? []) empty.projects[row.id] = row.code;
   for (const row of workstreams.data ?? []) empty.workstreams[row.id] = row.name;
   for (const row of weeks.data ?? []) {
-    const ws = row.workstreams as
-      | { name: string; projects: { code: string } | { code: string }[] }
-      | { name: string; projects: { code: string } | { code: string }[] }[]
-      | null;
-    const workstream = Array.isArray(ws) ? ws[0] : ws;
-    const project = workstream?.projects;
-    const projectCode = Array.isArray(project) ? project[0]?.code : project?.code;
+    const projectRel = row.projects as { code: string } | { code: string }[] | null;
+    const project = Array.isArray(projectRel) ? projectRel[0] : projectRel;
     empty.weeks[row.id] = {
       start: row.week_start,
-      workstream: workstream?.name,
-      project: projectCode,
+      project: project?.code,
     };
   }
   return empty;
@@ -138,7 +132,7 @@ async function loadResourceNames(
         ? supabase.from("projects").select("id, name, code").in("id", [...projects])
         : Promise.resolve({ data: [] }),
       workstreams.size
-        ? supabase.from("workstreams").select("id, name").in("id", [...workstreams])
+        ? supabase.from("retired_workstreams").select("id, name").in("id", [...workstreams])
         : Promise.resolve({ data: [] }),
       people.size
         ? supabase.from("people").select("id, display_name").in("id", [...people])

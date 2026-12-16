@@ -57,23 +57,17 @@ export default async function StaffHomePage() {
   const { data: rows } = await supabase
     .from("deliverables")
     .select(
-      "id, description, invoice_percent, delivery_on, url, invoiced, workstreams(id, name, projects(code))",
+      "id, description, invoice_percent, delivery_on, url, invoiced, project_id, projects(id, code, name)",
     )
     .eq("triggers_invoice", true)
     .is("deleted_at", null)
     .order("delivery_on", { ascending: true, nullsFirst: false });
 
   const items: StaffDeliverableItem[] = (rows ?? []).map((row) => {
-    const wsRel = row.workstreams as
-      | { id: string; name: string; projects: { code: string } | { code: string }[] | null }
-      | {
-          id: string;
-          name: string;
-          projects: { code: string } | { code: string }[] | null;
-        }[]
+    const projectRel = row.projects as
+      | { id: string; code: string; name: string | null }
+      | { id: string; code: string; name: string | null }[]
       | null;
-    const ws = Array.isArray(wsRel) ? wsRel[0] : wsRel;
-    const projectRel = ws?.projects;
     const project = Array.isArray(projectRel) ? projectRel[0] : projectRel;
     return {
       id: row.id,
@@ -82,8 +76,8 @@ export default async function StaffHomePage() {
       delivery_on: row.delivery_on,
       url: row.url,
       invoiced: row.invoiced,
-      workstreamId: ws?.id ?? "",
-      workstreamName: ws?.name ?? "—",
+      projectId: project?.id ?? row.project_id,
+      projectName: project?.name?.trim() || project?.code || "—",
       projectCode: project?.code ?? "—",
     };
   });

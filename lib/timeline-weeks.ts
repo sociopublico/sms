@@ -28,7 +28,7 @@ export async function fetchTasksByWeek(weeks: string[]) {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("timeline_weeks")
-    .select("workstream_id, week_start, timeline_week_tasks(tasks(id, name, color, task_roles(role_id)))")
+    .select("project_id, week_start, timeline_week_tasks(tasks(id, name, color, task_roles(role_id)))")
     .in("week_start", weeks);
   if (error) throw new Error(error.message);
 
@@ -36,10 +36,10 @@ export async function fetchTasksByWeek(weeks: string[]) {
     const tasks = ((row.timeline_week_tasks ?? []) as { tasks: unknown }[])
       .map((item) => readWeekTask(item.tasks))
       .filter((task): task is WeekTask => Boolean(task));
-    const workstreamId = String(row.workstream_id);
+    const projectId = String(row.project_id);
     const week = String(row.week_start).slice(0, 10);
-    map[workstreamId] ??= {};
-    map[workstreamId][week] = tasks;
+    map[projectId] ??= {};
+    map[projectId][week] = tasks;
   }
   return map;
 }
@@ -49,8 +49,8 @@ export function mergeWeekMaps(
   extra: Record<string, Record<string, WeekTask[]>>,
 ) {
   const next: Record<string, Record<string, WeekTask[]>> = { ...base };
-  for (const [workstreamId, byWeek] of Object.entries(extra)) {
-    next[workstreamId] = { ...next[workstreamId], ...byWeek };
+  for (const [projectId, byWeek] of Object.entries(extra)) {
+    next[projectId] = { ...next[projectId], ...byWeek };
   }
   return next;
 }

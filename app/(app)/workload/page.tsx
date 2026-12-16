@@ -44,7 +44,7 @@ export default async function CargaPage({
       supabase
         .from("person_week_load_detail")
         .select(
-          "person_id, week_start, project_id, project_code, client_name, workstream_id, workstream_name, task_name, role_name, always_on_duty",
+          "person_id, week_start, project_id, project_code, client_name, task_name, role_name, always_on_duty",
         )
         .in("week_start", weeks),
       supabase.from("roles").select("id, name").is("deleted_at", null).order("name"),

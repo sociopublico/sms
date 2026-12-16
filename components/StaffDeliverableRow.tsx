@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { setDeliverableInvoiced } from "@/app/(app)/deliverable-actions";
+import { projectPath } from "@/lib/project-path";
 
 export type StaffDeliverableItem = {
   id: string;
@@ -11,8 +12,8 @@ export type StaffDeliverableItem = {
   delivery_on: string | null;
   url: string | null;
   invoiced: boolean;
-  workstreamId: string;
-  workstreamName: string;
+  projectId: string;
+  projectName: string;
   projectCode: string;
 };
 
@@ -46,11 +47,9 @@ export function StaffDeliverableRow({
     <li className="rounded-xl border border-line bg-paper px-4 py-3 transition-colors hover:border-cyan/40 hover:bg-canvas">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <Link href={`/workstreams/${item.workstreamId}`} className="block">
+          <Link href={projectPath({ id: item.projectId, code: item.projectCode })} className="block">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="text-sm font-medium text-navy">{item.projectCode}</span>
-              <span className="text-sm text-muted">·</span>
-              <span className="text-sm text-muted">{item.workstreamName}</span>
+              <span className="text-sm font-medium text-navy">{item.projectName}</span>
             </div>
             <p className="mt-1 text-sm text-ink">{item.description}</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
@@ -80,7 +79,7 @@ export function StaffDeliverableRow({
                 if (!canEdit) return;
                 const next = event.target.checked;
                 startTransition(async () => {
-                  await setDeliverableInvoiced(item.id, item.workstreamId, next);
+                  await setDeliverableInvoiced(item.id, item.projectId, next);
                 });
               }}
             />

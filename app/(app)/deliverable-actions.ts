@@ -44,8 +44,8 @@ async function parseSortOrder(formData: FormData) {
   return value;
 }
 
-function revalidateDeliverablePaths(workstreamId: string) {
-  revalidatePath(`/workstreams/${workstreamId}`);
+function revalidateDeliverablePaths(projectId: string) {
+  revalidatePath(`/projects/${projectId}`);
   revalidatePath("/projects");
   revalidatePath("/timeline");
   revalidatePath("/deliverables");
@@ -56,22 +56,22 @@ export async function createDeliverable(formData: FormData) {
     "deliverables.create",
     async () => {
       const { supabase } = await assertProjectEditor();
-      const workstreamId = String(formData.get("workstream_id") ?? "").trim();
+      const projectId = String(formData.get("project_id") ?? "").trim();
       const description = String(formData.get("description") ?? "").trim();
-      if (!workstreamId) throw new Error(await err("workstreamRequired"));
+      if (!projectId) throw new Error(await err("projectRequired"));
       if (!description) throw new Error(await err("descriptionRequired"));
 
       const { data: last } = await supabase
         .from("deliverables")
         .select("sort_order")
-        .eq("workstream_id", workstreamId)
+        .eq("project_id", projectId)
         .is("deleted_at", null)
         .order("sort_order", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       const { error } = await supabase.from("deliverables").insert({
-        workstream_id: workstreamId,
+        project_id: projectId,
         kind: await parseDeliverableKind(formData),
         description,
         triggers_invoice: parseCheckbox(formData, "triggers_invoice"),
@@ -82,10 +82,10 @@ export async function createDeliverable(formData: FormData) {
         sort_order: (last?.sort_order ?? -1) + 1,
       });
       if (error) throw new Error(error.message);
-      revalidateDeliverablePaths(workstreamId);
+      revalidateDeliverablePaths(projectId);
     },
     formPayload(formData),
-    { type: "workstream", id: String(formData.get("workstream_id") ?? "") || undefined },
+    { type: "project", id: String(formData.get("project_id") ?? "") || undefined },
   );
 }
 
@@ -95,9 +95,9 @@ export async function updateDeliverable(formData: FormData) {
     async () => {
       const { supabase } = await assertProjectEditor();
       const id = String(formData.get("id") ?? "").trim();
-      const workstreamId = String(formData.get("workstream_id") ?? "").trim();
+      const projectId = String(formData.get("project_id") ?? "").trim();
       const description = String(formData.get("description") ?? "").trim();
-      if (!id || !workstreamId) throw new Error(await err("deliverableRequired"));
+      if (!id || !projectId) throw new Error(await err("deliverableRequired"));
       if (!description) throw new Error(await err("descriptionRequired"));
 
       const patch: Record<string, unknown> = {
@@ -119,14 +119,14 @@ export async function updateDeliverable(formData: FormData) {
         .eq("id", id)
         .is("deleted_at", null);
       if (error) throw new Error(error.message);
-      revalidateDeliverablePaths(workstreamId);
+      revalidateDeliverablePaths(projectId);
     },
     formPayload(formData),
     { type: "deliverable", id: String(formData.get("id") ?? "") },
   );
 }
 
-export async function archiveDeliverable(deliverableId: string, workstreamId: string) {
+export async function archiveDeliverable(deliverableId: string, projectId: string) {
   return withAudit(
     "deliverables.archive",
     async () => {
@@ -137,32 +137,32 @@ export async function archiveDeliverable(deliverableId: string, workstreamId: st
         .eq("id", deliverableId)
         .is("deleted_at", null);
       if (error) throw new Error(error.message);
-      revalidateDeliverablePaths(workstreamId);
+      revalidateDeliverablePaths(projectId);
     },
-    { deliverableId, workstreamId },
+    { deliverableId, projectId },
     { type: "deliverable", id: deliverableId },
   );
 }
 
 export async function setDeliverableInvoiced(
   deliverableId: string,
-  workstreamId: string,
+  projectId: string,
   invoiced: boolean,
 ) {
   return withAudit(
     "deliverables.set_invoiced",
     async () => {
       const { supabase } = await assertProjectEditor();
-      if (!deliverableId || !workstreamId) throw new Error(await err("deliverableRequired"));
+      if (!deliverableId || !projectId) throw new Error(await err("deliverableRequired"));
       const { error } = await supabase
         .from("deliverables")
         .update({ invoiced })
         .eq("id", deliverableId)
         .is("deleted_at", null);
       if (error) throw new Error(error.message);
-      revalidateDeliverablePaths(workstreamId);
+      revalidateDeliverablePaths(projectId);
     },
-    { deliverableId, workstreamId, invoiced },
+    { deliverableId, projectId, invoiced },
     { type: "deliverable", id: deliverableId },
   );
 }

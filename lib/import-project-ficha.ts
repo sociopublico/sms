@@ -111,44 +111,21 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
     contactsAdded += 1;
   }
 
-  let workstreamName: string | null = null;
   let deliverablesAdded = 0;
   let peopleAdded = 0;
   if (ficha.deliverables.length || ficha.team.length) {
-    const { data: workstreams, error: wsError } = await supabase
-      .from("workstreams")
-      .select("id, name")
-      .eq("project_id", projectId)
-      .order("name");
-    if (wsError) throw new Error(wsError.message);
-    let target = workstreams?.[0] ?? null;
-    if (!target) {
-      const name = (patch.name as string | null) || current.name?.trim() || "General";
-      const { data: created, error: createError } = await supabase
-        .from("workstreams")
-        .insert({ project_id: projectId, name, status: "en_curso" })
-        .select("id, name")
-        .single();
-      if (createError) throw new Error(createError.message);
-      target = created;
-    }
-    workstreamName = target.name;
-    if ((workstreams?.length ?? 0) > 1) {
-      warnings.push(`Equipo y entregables fueron a “${target.name}”.`);
-    }
-
     if (ficha.deliverables.length) {
       const { data: existing, error: delError } = await supabase
         .from("deliverables")
         .select("description")
-        .eq("workstream_id", target.id)
+        .eq("project_id", projectId)
         .is("deleted_at", null);
       if (delError) throw new Error(delError.message);
       const known = new Set((existing ?? []).map((row) => norm(row.description)));
       for (const item of ficha.deliverables) {
         if (known.has(norm(item.description))) continue;
         const { error } = await supabase.from("deliverables").insert({
-          workstream_id: target.id,
+          project_id: projectId,
           kind: item.kind,
           description: item.description,
           triggers_invoice: item.triggersInvoice,
@@ -169,7 +146,7 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
         await Promise.all([
           supabase.from("people").select("id, display_name").is("deleted_at", null).eq("hidden", false),
           supabase.from("roles").select("id, name").is("deleted_at", null),
-          supabase.from("assignments").select("person_id, role_id").eq("workstream_id", target.id),
+          supabase.from("assignments").select("person_id, role_id").eq("project_id", projectId),
         ]);
       if (peopleError) throw new Error(peopleError.message);
       if (rolesError) throw new Error(rolesError.message);
@@ -196,7 +173,7 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
         const key = `${personId}:${roleId}`;
         if (existingKeys.has(key)) continue;
         const { error } = await supabase.from("assignments").insert({
-          workstream_id: target.id,
+          project_id: projectId,
           person_id: personId,
           role_id: roleId,
         });
@@ -221,8 +198,7 @@ export async function applyFichaImport(supabase: Db, projectId: string, fichaUrl
   if (peopleAdded) {
     bits.push(await err(peopleAdded === 1 ? "importPersonOne" : "importPersonMany", { count: peopleAdded }));
   }
-  const where =
-    workstreamName && (deliverablesAdded || peopleAdded) ? await err("importWhere", { name: workstreamName }) : "";
+  const where = "";
   const warn = warnings.length ? ` ${warnings.join(" ")}` : "";
   return err("importSummary", { bits: bits.join(", "), where, warn });
 }

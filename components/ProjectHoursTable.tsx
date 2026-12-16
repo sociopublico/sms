@@ -78,7 +78,7 @@ export async function ProjectHoursTable({
 }) {
   const supabase = await createClient();
 
-  const [entries, budgets, statuses, { data: people }] = await Promise.all([
+  const [entryRows, budgetRows, statuses, { data: people }] = await Promise.all([
     fetchPages<EntryRow>((from, to) =>
       supabase
         .from("time_entries")
@@ -109,6 +109,65 @@ export async function ProjectHoursTable({
     ),
     supabase.from("people").select("id, display_name").eq("hidden", false).order("display_name"),
   ]);
+
+  const { data: modules } = await supabase
+    .from("project_hour_modules")
+    .select("raw_client_label, raw_project_label")
+    .eq("project_id", projectId);
+
+  const moduleEntries: EntryRow[] = [];
+  const moduleBudgets: BudgetRow[] = [];
+  for (const moduleRow of modules ?? []) {
+    const [moduleEntryRows, moduleBudgetRows] = await Promise.all([
+      fetchPages<EntryRow>((from, to) =>
+        supabase
+          .from("time_entries")
+          .select(
+            "person_id, raw_client_label, raw_project_label, project_id, month_start, hours, source, people(display_name)",
+          )
+          .eq("raw_client_label", moduleRow.raw_client_label)
+          .eq("raw_project_label", moduleRow.raw_project_label)
+          .order("month_start", { ascending: true })
+          .range(from, to),
+      ),
+      fetchPages<BudgetRow>((from, to) =>
+        supabase
+          .from("person_project_budgets")
+          .select(
+            "person_id, raw_client_label, raw_project_label, project_id, estimated_hours, added_manually, people(display_name)",
+          )
+          .eq("raw_client_label", moduleRow.raw_client_label)
+          .eq("raw_project_label", moduleRow.raw_project_label)
+          .range(from, to),
+      ),
+    ]);
+    moduleEntries.push(...moduleEntryRows);
+    moduleBudgets.push(...moduleBudgetRows);
+  }
+
+  const entries = [...entryRows];
+  const budgets = [...budgetRows];
+  const seenEntries = new Set(
+    entries.map(
+      (row) =>
+        `${row.person_id}\0${row.raw_client_label}\0${row.raw_project_label}\0${row.month_start}\0${row.source}`,
+    ),
+  );
+  for (const row of moduleEntries) {
+    const key = `${row.person_id}\0${row.raw_client_label}\0${row.raw_project_label}\0${row.month_start}\0${row.source}`;
+    if (seenEntries.has(key)) continue;
+    seenEntries.add(key);
+    entries.push(row);
+  }
+  const seenBudgets = new Set(
+    budgets.map((row) => `${row.person_id}\0${row.raw_client_label}\0${row.raw_project_label}`),
+  );
+  for (const row of moduleBudgets) {
+    const key = `${row.person_id}\0${row.raw_client_label}\0${row.raw_project_label}`;
+    if (seenBudgets.has(key)) continue;
+    seenBudgets.add(key);
+    budgets.push(row);
+  }
 
   const statusByProject = new Map(
     statuses.map((row) => [`${row.raw_client_label}\0${row.raw_project_label}`, row.status]),

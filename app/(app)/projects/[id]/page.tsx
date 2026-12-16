@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { projectPath, projectSlug } from "@/lib/project-path";
 import { createClient } from "@/lib/supabase/server";
-import { updateProjectStatus, updateWorkstreamStatus } from "../../project-actions";
-import { AddWorkstreamSection } from "@/components/AddWorkstreamSection";
+import { updateProjectStatus } from "../../project-actions";
 import { ConfirmProjectSwitch } from "@/components/ConfirmProjectControl";
 import { FileRetentionBanner } from "@/components/FileRetentionBanner";
 import { ImportFichaButton } from "@/components/ImportFichaButton";
@@ -17,7 +16,6 @@ import { WorkstreamDeliverables, type DeliverableItem } from "@/components/Works
 import { WorkstreamTeam, type TeamAssignment } from "@/components/WorkstreamTeam";
 import { isFileRetentionPending } from "@/lib/file-retention";
 import { fichaIncomplete } from "@/lib/ficha-completeness";
-import { Card } from "@/components/ui/Card";
 import { FichaIncomplete } from "@/components/ui/FichaMissing";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -166,7 +164,7 @@ export default async function ProjectDetailPage({
   const projectLookup = supabase
     .from("projects")
     .select(
-      "id, code, name, ficha_url, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, actual_end_on, payment_schedule, billing_point, comments, confirmed_at, file_retention_resolution, clients(name), workstreams(id, name, status, start_on, end_on, assignments(id, person_id, role_id, people(display_name), roles(name)))",
+      "id, code, name, ficha_url, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, actual_end_on, payment_schedule, billing_point, comments, confirmed_at, file_retention_resolution, clients(name), assignments(id, person_id, role_id, people(display_name), roles(name))",
     );
   const { data: project } = isUuid
     ? await projectLookup.eq("id", key).maybeSingle()
@@ -177,10 +175,21 @@ export default async function ProjectDetailPage({
 
   const client = project.clients as { name: string } | { name: string }[] | null;
   const clientName = Array.isArray(client) ? client[0]?.name : client?.name;
-  const workstreams = (project.workstreams ?? []).toSorted((a, b) =>
-    a.name.localeCompare(b.name, "es"),
+  const assignments = ((project.assignments ?? []) as {
+    id: string;
+    person_id: string;
+    role_id: string;
+    people: { display_name: string } | { display_name: string }[] | null;
+    roles: { name: string } | { name: string }[] | null;
+  }[]).map(
+    (asg): TeamAssignment => ({
+      id: asg.id,
+      person_id: asg.person_id,
+      role_id: asg.role_id,
+      person_name: relName(asg.people, "display_name"),
+      role_name: relName(asg.roles, "name"),
+    }),
   );
-  const workstreamIds = workstreams.map((ws) => ws.id);
 
   const fichaData =
     tab === "ficha"
@@ -212,19 +221,26 @@ export default async function ProjectDetailPage({
             .limit(2000),
         ])
       : null;
-  const { data: deliverableRows } =
-    tab === "entregables" && workstreamIds.length
-      ? await supabase
+  const [{ data: deliverableRows }, { data: hourModules }] = await Promise.all([
+    tab === "entregables"
+      ? supabase
           .from("deliverables")
           .select(
-            "id, workstream_id, kind, description, triggers_invoice, invoice_percent, delivery_on, url, invoiced, sort_order",
+            "id, kind, description, triggers_invoice, invoice_percent, delivery_on, url, invoiced, sort_order",
           )
-          .in("workstream_id", workstreamIds)
+          .eq("project_id", id)
           .is("deleted_at", null)
           .order("delivery_on", { ascending: true, nullsFirst: false })
           .order("sort_order")
           .order("created_at")
-      : { data: [] as (DeliverableItem & { workstream_id: string })[] };
+      : Promise.resolve({ data: [] as DeliverableItem[] }),
+    supabase
+      .from("project_hour_modules")
+      .select("id, raw_client_label, raw_project_label")
+      .eq("project_id", id)
+      .order("raw_client_label")
+      .order("raw_project_label"),
+  ]);
 
   const clients = fichaData?.[0].data ?? [];
   const contacts = fichaData?.[1].data ?? [];
@@ -267,12 +283,6 @@ export default async function ProjectDetailPage({
     project.file_retention_resolution as "done" | "not_applicable" | null,
   );
   const canResolveRetention = session.canEditProjects;
-  const deliverablesByWs = new Map<string, DeliverableItem[]>();
-  for (const row of deliverableRows ?? []) {
-    const list = deliverablesByWs.get(row.workstream_id) ?? [];
-    list.push(row);
-    deliverablesByWs.set(row.workstream_id, list);
-  }
   const basePath = projectPath(project);
 
   const fichaFields = {
@@ -402,61 +412,29 @@ export default async function ProjectDetailPage({
             contacts={contacts}
           />
 
+          {(hourModules ?? []).length > 0 ? (
+            <section className="space-y-2">
+              <SectionHeading title={t.projects.hourModules} count={hourModules?.length ?? 0} />
+              <ul className="space-y-1 text-sm text-ink">
+                {(hourModules ?? []).map((row) => (
+                  <li key={row.id}>
+                    {row.raw_client_label ? `${row.raw_client_label} | ` : ""}
+                    {row.raw_project_label}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <section className="space-y-4">
             <SectionHeading title={t.projects.team} hint={t.projects.teamHint} />
-            {workstreams.length === 0 ? (
-              <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">
-                {t.projects.noWorkstreamsYet}
-              </p>
-            ) : (
-              <ul className="space-y-6">
-                {workstreams.map((ws) => {
-                  const assignments = ((ws.assignments ?? []) as {
-                    id: string;
-                    person_id: string;
-                    role_id: string;
-                    people: { display_name: string } | { display_name: string }[] | null;
-                    roles: { name: string } | { name: string }[] | null;
-                  }[]).map(
-                    (asg): TeamAssignment => ({
-                      id: asg.id,
-                      person_id: asg.person_id,
-                      role_id: asg.role_id,
-                      person_name: relName(asg.people, "display_name"),
-                      role_name: relName(asg.roles, "name"),
-                    }),
-                  );
-                  return (
-                    <li key={ws.id} className="space-y-4">
-                      <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                        <Link
-                          href={`/workstreams/${ws.id}`}
-                          className="text-sm font-medium text-ink hover:text-cyan"
-                        >
-                          {ws.name}
-                        </Link>
-                        <StatusSelect
-                          value={ws.status}
-                          canWrite={session.canEditProjects}
-                          onChange={updateWorkstreamStatus.bind(null, ws.id)}
-                        />
-                        <span className="text-xs text-muted">
-                          {formatDay(ws.start_on) ?? "—"} → {formatDay(ws.end_on) ?? "—"}
-                        </span>
-                      </Card>
-                      <WorkstreamTeam
-                        workstreamId={ws.id}
-                        canManage={session.canEditProjects}
-                        assignments={assignments}
-                        people={people.map((person) => ({ id: person.id, label: person.display_name }))}
-                        roles={roles.map((role) => ({ id: role.id, label: role.name }))}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {session.canEditProjects ? <AddWorkstreamSection projectId={project.id} /> : null}
+            <WorkstreamTeam
+              projectId={project.id}
+              canManage={session.canEditProjects}
+              assignments={assignments}
+              people={people.map((person) => ({ id: person.id, label: person.display_name }))}
+              roles={roles.map((role) => ({ id: role.id, label: role.name }))}
+            />
           </section>
         </>
       ) : null}
@@ -464,26 +442,13 @@ export default async function ProjectDetailPage({
       {tab === "entregables" ? (
         <section className="space-y-6">
           <SectionHeading title={t.projects.deliverables} count={deliverableRows?.length ?? 0} />
-          {workstreams.length === 0 ? (
-            <p className="text-sm text-muted">{t.projects.noWorkstreamsYet}</p>
-          ) : (
-            workstreams.map((ws) => (
-              <div key={ws.id} className="space-y-3">
-                <h3 className="text-sm font-medium text-ink">
-                  <Link href={`/workstreams/${ws.id}`} className="hover:text-cyan">
-                    {ws.name}
-                  </Link>
-                </h3>
-                <WorkstreamDeliverables
-                  workstreamId={ws.id}
-                  canEdit={session.canEditProjects}
-                  canManage={session.canEditProjects}
-                  deliverables={deliverablesByWs.get(ws.id) ?? []}
-                  showTitle={false}
-                />
-              </div>
-            ))
-          )}
+          <WorkstreamDeliverables
+            projectId={project.id}
+            canEdit={session.canEditProjects}
+            canManage={session.canEditProjects}
+            deliverables={deliverableRows ?? []}
+            showTitle={false}
+          />
         </section>
       ) : null}
 

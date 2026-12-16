@@ -79,7 +79,7 @@ export default async function HorasPage() {
   const { t } = await getI18n();
   const supabase = await createClient();
 
-  const [entries, budgets, statuses, { data: people }] = await Promise.all([
+  const [entries, budgets, statuses, { data: people }, { data: hourModules }] = await Promise.all([
     fetchPages<EntryRow>((from, to) =>
       supabase
         .from("time_entries")
@@ -107,7 +107,26 @@ export default async function HorasPage() {
         .range(from, to),
     ),
     supabase.from("people").select("id, display_name").eq("hidden", false).order("display_name"),
+    supabase
+      .from("project_hour_modules")
+      .select("raw_client_label, raw_project_label, projects(id, code, name)"),
   ]);
+
+  const linksByLabel = new Map<string, { id: string; code: string; name: string }[]>();
+  for (const row of hourModules ?? []) {
+    const projectRel = row.projects as
+      | { id: string; code: string; name: string | null }
+      | { id: string; code: string; name: string | null }[]
+      | null;
+    const project = Array.isArray(projectRel) ? projectRel[0] : projectRel;
+    if (!project) continue;
+    const key = `${row.raw_client_label}\0${row.raw_project_label}`;
+    const list = linksByLabel.get(key) ?? [];
+    if (!list.some((item) => item.id === project.id)) {
+      list.push({ id: project.id, code: project.code, name: project.name?.trim() || project.code });
+    }
+    linksByLabel.set(key, list);
+  }
 
   const statusByProject = new Map(
     statuses.map((row) => [`${row.raw_client_label}\0${row.raw_project_label}`, row.status]),
@@ -205,18 +224,21 @@ export default async function HorasPage() {
         )
         .sort((a, b) => a.personName.localeCompare(b.personName, "es"));
       const fromSheet = group.fromSheet || statusByProject.has(group.key);
-      const linkIssue: "unknown" | "unlinked" | null = group.projectId
-        ? null
-        : fromSheet || (group.hasSheetBudget && !group.fromReport)
-          ? "unlinked"
-          : group.fromReport
-            ? "unknown"
-            : null;
+      const linkedProjects = linksByLabel.get(group.key) ?? [];
+      const linkIssue: "unknown" | "unlinked" | null =
+        group.projectId || linkedProjects.length
+          ? null
+          : fromSheet || (group.hasSheetBudget && !group.fromReport)
+            ? "unlinked"
+            : group.fromReport
+              ? "unknown"
+              : null;
       return {
         key: group.key,
         client: group.client,
         project: group.project,
         projectId: group.projectId,
+        linkedProjects,
         linkIssue,
         sheetStatus: statusByProject.get(group.key) ?? "",
         people: peopleRows,

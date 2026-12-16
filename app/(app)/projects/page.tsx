@@ -39,7 +39,7 @@ export default async function ProjectsPage({
   let query = supabase
     .from("projects")
     .select(
-      "id, code, name, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, payment_schedule, billing_point, clients(name), workstreams(id, name, status)",
+      "id, code, name, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, payment_schedule, billing_point, clients(name)",
     )
     .order("name");
   if (statusList == null || statusList.length > 0) {
@@ -49,14 +49,17 @@ export default async function ProjectsPage({
   if (clientList?.length === 1) query = query.eq("client_id", clientList[0]);
   else if (clientList && clientList.length > 1) query = query.in("client_id", clientList);
 
-  const [{ data: projects }, { data: aliasRows }, { data: clients }] = await Promise.all([
+  const [{ data: projects }, { data: aliasRows }, { data: moduleRows }, { data: clients }] = await Promise.all([
     query,
     supabase.from("project_aliases").select("project_id").not("project_id", "is", null),
+    supabase.from("project_hour_modules").select("project_id"),
     supabase.from("clients").select("id, name").order("name"),
   ]);
 
   const projectsWithAlias = new Set(
-    (aliasRows ?? []).map((row) => row.project_id).filter((id): id is string => Boolean(id)),
+    [...(aliasRows ?? []), ...(moduleRows ?? [])]
+      .map((row) => row.project_id)
+      .filter((id): id is string => Boolean(id)),
   );
 
   const mapped = (projects ?? []).map((project) => {
@@ -79,7 +82,6 @@ export default async function ProjectsPage({
       billing_point: project.billing_point,
       status: project.status,
       hasHoursAlias: projectsWithAlias.has(project.id),
-      workstreams: (project.workstreams ?? []).toSorted((a, b) => a.name.localeCompare(b.name, "es")),
     };
   });
 

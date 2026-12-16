@@ -51,6 +51,7 @@ export type HoursEditorProject = {
   client: string;
   project: string;
   projectId: string | null;
+  linkedProjects?: { id: string; code: string; name: string }[];
   linkIssue: HoursLinkIssue | null;
   sheetStatus: string;
   people: HoursEditorPerson[];
@@ -852,6 +853,18 @@ function ProjectRows({
                 ) : (
                   <MarqueeText text={project.project} className="text-ink" />
                 )}
+                {(project.linkedProjects?.length ?? 0) > 1 ? (
+                  <div className="truncate text-xs text-muted">
+                    {project.linkedProjects?.map((linked, index) => (
+                      <span key={linked.id}>
+                        {index > 0 ? " · " : ""}
+                        <a href={`/projects/${linked.id}`} className="hover:text-cyan hover:underline">
+                          {linked.name}
+                        </a>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               {project.linkIssue ? <HoursLinkMark issue={project.linkIssue} /> : null}
             </div>

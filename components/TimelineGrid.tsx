@@ -1849,7 +1849,7 @@ export function TimelineGrid({
                             </>
                           ) : null}
                           {group.workstreams.length}{" "}
-                          {group.workstreams.length === 1 ? "workstream" : "workstreams"}
+                          {group.workstreams.length === 1 ? "proyecto" : "proyectos"}
                         </div>
                       </span>
                     </div>
@@ -1953,7 +1953,7 @@ export function TimelineGrid({
                           </>
                         ) : (
                           <MarqueeText
-                            href={`/workstreams/${row.id}`}
+                            href={projectPath({ id: row.projectId, code: row.projectCode })}
                             text={row.name}
                             className="text-base font-medium text-ink hover:text-cyan"
                           />

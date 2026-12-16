@@ -16,22 +16,18 @@ export type LoadDetail = {
   project_id: string;
   project_code: string;
   client_name: string;
-  workstream_id: string;
-  workstream_name: string;
   project_name: string;
   task_name: string;
   role_name: string;
   always_on_duty: boolean;
 };
 
-type TipWorkstream = { id: string; name: string };
 type TipProject = {
   key: string;
   client_name: string;
   project_id: string;
   project_code: string;
   project_label: string;
-  workstreams: TipWorkstream[];
 };
 type TipRole = { role: string; projects: TipProject[] };
 
@@ -57,7 +53,7 @@ function sliceWeeks(weeks: string[], thisWeek: string, count: number) {
 }
 
 function buildTipGroups(rows: LoadDetail[]): TipRole[] {
-  const byRole = new Map<string, Map<string, TipProject & { ws: Map<string, TipWorkstream> }>>();
+  const byRole = new Map<string, Map<string, TipProject>>();
   for (const row of rows) {
     const role = row.role_name || "—";
     let projects = byRole.get(role);
@@ -73,13 +69,8 @@ function buildTipGroups(rows: LoadDetail[]): TipRole[] {
         project_id: row.project_id,
         project_code: row.project_code,
         project_label: row.project_name?.trim() || row.project_code,
-        workstreams: [],
-        ws: new Map(),
       };
       projects.set(row.project_id, project);
-    }
-    if (!project.ws.has(row.workstream_id)) {
-      project.ws.set(row.workstream_id, { id: row.workstream_id, name: row.workstream_name });
     }
   }
 
@@ -88,10 +79,7 @@ function buildTipGroups(rows: LoadDetail[]): TipRole[] {
     .map(([role, projects]) => ({
       role,
       projects: [...projects.values()]
-        .map(({ ws, ...project }) => ({
-          ...project,
-          workstreams: [...ws.values()].sort((a, b) => a.name.localeCompare(b.name, "es")),
-        }))
+        .map((project) => project)
         .sort((a, b) =>
           `${a.client_name} ${a.project_label}`.localeCompare(`${b.client_name} ${b.project_label}`, "es"),
         ),
@@ -395,15 +383,6 @@ export function LoadHeatmap({
                             {project.project_label}
                           </Link>
                         </div>
-                        <ul>
-                          {project.workstreams.map((ws) => (
-                            <li key={ws.id}>
-                              <Link href={`/workstreams/${ws.id}`} className="hover:text-cyan hover:underline">
-                                - {ws.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
                       </li>
                     ))}
                   </ul>

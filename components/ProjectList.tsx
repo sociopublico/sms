@@ -1,9 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { updateProjectStatus, updateWorkstreamStatus } from "@/app/(app)/project-actions";
-import { AngleIcon } from "@/components/ui/AngleIcon";
+import { updateProjectStatus } from "@/app/(app)/project-actions";
 import { Card } from "@/components/ui/Card";
 import { fichaIncomplete, type FichaCompletenessInput } from "@/lib/ficha-completeness";
 import { projectPath } from "@/lib/project-path";
@@ -14,22 +12,7 @@ export type ProjectListItem = FichaCompletenessInput & {
   id: string;
   status: string;
   hasHoursAlias: boolean;
-  workstreams: { id: string; name: string; status: string }[];
 };
-
-const EXPANDED_KEY = "proyectos-expanded-projects";
-
-function loadExpanded(): Set<string> {
-  if (typeof window === "undefined") return new Set();
-  try {
-    const raw = sessionStorage.getItem(EXPANDED_KEY);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw) as string[];
-    return new Set(Array.isArray(parsed) ? parsed : []);
-  } catch {
-    return new Set();
-  }
-}
 
 function MetaPill({
   ok,
@@ -59,55 +42,27 @@ export function ProjectList({
   canWrite: boolean;
 }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState<Set<string>>(loadExpanded);
-
-  function persist(next: Set<string>) {
-    sessionStorage.setItem(EXPANDED_KEY, JSON.stringify([...next]));
-    setExpanded(next);
-  }
-
-  function toggle(id: string) {
-    const next = new Set(expanded);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    persist(next);
-  }
 
   return (
     <div className="space-y-3">
       {projects.map((project) => {
-        const open = expanded.has(project.id);
         const hasFicha = !fichaIncomplete(project);
-        const hasWorkstreams = project.workstreams.length > 0;
         return (
           <Card key={project.id} className="p-5">
             <div className="flex items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-1 items-start gap-2">
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-label={open ? t.projects.hideWorkstreams : t.projects.showWorkstreams}
-                  onClick={() => toggle(project.id)}
-                  className="mt-1 text-muted hover:text-cyan"
-                >
-                  <AngleIcon direction={open ? "down" : "right"} />
-                </button>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={projectPath(project)} className="font-medium text-ink hover:text-cyan">
-                      {project.name || project.code}
-                    </Link>
-                    <MetaPill ok={hasFicha} okLabel={t.projects.recordCompletePill} missingLabel={t.projects.recordIncompletePill} />
-                    <MetaPill
-                      ok={project.hasHoursAlias}
-                      okLabel={t.projects.withLink}
-                      missingLabel={t.projects.withoutLink}
-                    />
-                  </div>
-                  <button type="button" onClick={() => toggle(project.id)} className="mt-1 block text-left">
-                    <p className="text-sm text-muted">{project.clientName}</p>
-                  </button>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link href={projectPath(project)} className="font-medium text-ink hover:text-cyan">
+                    {project.name || project.code}
+                  </Link>
+                  <MetaPill ok={hasFicha} okLabel={t.projects.recordCompletePill} missingLabel={t.projects.recordIncompletePill} />
+                  <MetaPill
+                    ok={project.hasHoursAlias}
+                    okLabel={t.projects.withLink}
+                    missingLabel={t.projects.withoutLink}
+                  />
                 </div>
+                <p className="mt-1 text-sm text-muted">{project.clientName}</p>
               </div>
               <StatusSelect
                 value={project.status}
@@ -115,26 +70,6 @@ export function ProjectList({
                 onChange={updateProjectStatus.bind(null, project.id)}
               />
             </div>
-            {open ? (
-              <ul className="mt-3 ml-6 space-y-1.5 border-l border-line pl-4 text-sm">
-                {hasWorkstreams ? (
-                  project.workstreams.map((ws) => (
-                    <li key={ws.id} className="flex flex-wrap items-center gap-2">
-                      <Link href={`/workstreams/${ws.id}`} className="hover:text-cyan">
-                        {ws.name}
-                      </Link>
-                      <StatusSelect
-                        value={ws.status}
-                        canWrite={canWrite}
-                        onChange={updateWorkstreamStatus.bind(null, ws.id)}
-                      />
-                    </li>
-                  ))
-                ) : (
-                  <li className="text-muted">{t.projects.noWorkstreamsList}</li>
-                )}
-              </ul>
-            ) : null}
           </Card>
         );
       })}

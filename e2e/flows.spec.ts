@@ -12,10 +12,9 @@ const personName = `e2e-persona-${stamp}`;
 const personRenamed = `e2e-persona-b-${stamp}`;
 const projectName = `e2e-proyecto-${stamp}`;
 const projectRenamed = `e2e-proyecto-b-${stamp}`;
-const workstreamName = `e2e-ws-${stamp}`;
 const deliverableName = `e2e-entregable-${stamp}`;
 
-let workstreamId = "";
+let projectPathname = "";
 
 function personForm(page: Page) {
   return page.locator("form").filter({ has: page.getByRole("heading", { name: "Nueva persona" }) });
@@ -117,6 +116,7 @@ test.describe("flujos de escritura", () => {
     await page.getByRole("button", { name: "Crear proyecto" }).click();
 
     await page.waitForURL(/\/projects\/[^/]+$/);
+    projectPathname = new URL(page.url()).pathname;
     await expect(page.getByRole("heading", { name: projectName, exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Ver detalles" }).click();
@@ -126,17 +126,11 @@ test.describe("flujos de escritura", () => {
     await expect(page.getByRole("heading", { name: projectRenamed, exact: true })).toBeVisible();
   });
 
-  test("agrega un workstream, asigna la persona y le quita el rol", async ({ page }) => {
+  test("asigna la persona al proyecto y le quita el rol", async ({ page }) => {
     await page.goto("/projects");
     await projectCard(page, projectRenamed).getByRole("link", { name: projectRenamed, exact: true }).click();
     await page.waitForURL(/\/projects\/[^/]+$/);
-
-    await page.getByRole("button", { name: "Agregar workstream", exact: true }).click();
-    await page.locator("#nuevo-workstream").getByLabel("Nombre").fill(workstreamName);
-    await page.locator("#nuevo-workstream").getByRole("button", { name: "Agregar workstream" }).click();
-    await page.waitForURL(/\/workstreams\/[^/]+$/);
-    workstreamId = new URL(page.url()).pathname.split("/").pop() ?? "";
-    await expect(page.getByRole("heading", { name: workstreamName, exact: true })).toBeVisible();
+    projectPathname = new URL(page.url()).pathname;
 
     await page.getByRole("button", { name: "Asignar persona", exact: true }).click();
     await page.getByLabel("Persona").selectOption({ label: personRenamed });
@@ -145,13 +139,13 @@ test.describe("flujos de escritura", () => {
     await expect(page.getByRole("button", { name: `Quitar rol ${roleName}` })).toBeVisible();
 
     await page.getByRole("button", { name: `Quitar rol ${roleName}` }).click();
-    await expect(page.getByText("Todavía no hay nadie asignado a este workstream.")).toBeVisible();
+    await expect(page.getByText("Todavía no hay nadie asignado a este proyecto.")).toBeVisible();
   });
 
   test("marca y desmarca una tarea en el timeline por semana", async ({ page }) => {
-    await page.goto(`/timeline?ws=${encodeURIComponent(workstreamName)}`);
+    await page.goto(`/timeline?ws=${encodeURIComponent(projectRenamed)}`);
     await expect(page.getByRole("button", { name: "Semana" })).toHaveAttribute("aria-pressed", "true");
-    const cell = page.locator(`[data-tl-cell^="${workstreamId}::"]`).first();
+    const cell = page.locator("[data-tl-cell]").first();
     await cell.click();
     const editor = page.locator("[data-tl-editor]");
     const checkbox = editor.getByRole("checkbox", { name: taskName, exact: true });
@@ -164,9 +158,9 @@ test.describe("flujos de escritura", () => {
   });
 
   test("en vista mes el timeline no abre el editor", async ({ page }) => {
-    await page.goto(`/timeline?view=month&ws=${encodeURIComponent(workstreamName)}`);
+    await page.goto(`/timeline?view=month&ws=${encodeURIComponent(projectRenamed)}`);
     await expect(page.getByRole("button", { name: "Mes" })).toHaveAttribute("aria-pressed", "true");
-    const cell = page.locator(`[data-tl-cell^="${workstreamId}::"]`).first();
+    const cell = page.locator("[data-tl-cell]").first();
     await cell.hover();
     await expect(page.getByText("Para editar, pasá a la vista por semana.")).toBeVisible();
     await cell.click();
@@ -174,7 +168,7 @@ test.describe("flujos de escritura", () => {
   });
 
   test("agrega un entregable de producto y lo archiva", async ({ page }) => {
-    await page.goto(`/workstreams/${workstreamId}`);
+    await page.goto(`${projectPathname}?tab=entregables`);
     await page.getByRole("button", { name: "Agregar entregable", exact: true }).click();
     const form = page.locator("div.rounded-2xl").filter({
       has: page.getByRole("heading", { name: "Agregar entregable" }),
@@ -187,7 +181,7 @@ test.describe("flujos de escritura", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: deliverableName }).click();
     await page.getByRole("button", { name: "Archivar", exact: true }).click();
-    await expect(page.getByText("Todavía no hay entregables en este workstream.")).toBeVisible();
+    await expect(page.getByText("Todavía no hay entregables en este proyecto.")).toBeVisible();
   });
 
   test("pasa el proyecto a pausado y después a finalizado", async ({ page }) => {

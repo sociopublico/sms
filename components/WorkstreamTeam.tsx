@@ -88,13 +88,13 @@ function RoleChip({
 }
 
 export function WorkstreamTeam({
-  workstreamId,
+  projectId,
   canManage,
   assignments,
   people,
   roles,
 }: {
-  workstreamId: string;
+  projectId: string;
   canManage: boolean;
   assignments: TeamAssignment[];
   people: TeamOption[];
@@ -131,7 +131,7 @@ export function WorkstreamTeam({
                     onRemove={
                       canManage
                         ? async () => {
-                            await removeAssignment(role.assignmentId, workstreamId);
+                            await removeAssignment(role.assignmentId, projectId);
                           }
                         : undefined
                     }
@@ -149,7 +149,7 @@ export function WorkstreamTeam({
             <Card className="p-6">
               <h3 className="mb-3 text-sm font-medium text-ink">{t.workstream.assign}</h3>
               <form action={addAssignment} className="space-y-4">
-                <input type="hidden" name="workstream_id" value={workstreamId} />
+                <input type="hidden" name="project_id" value={projectId} />
                 <Field label={t.workstream.person}>
                   <select name="person_id" required className={fieldControlClass}>
                     <option value="">{t.workstream.choosePerson}</option>

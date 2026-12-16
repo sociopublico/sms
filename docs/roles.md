@@ -54,9 +54,9 @@ PM y Lector que abran una URL de Personas o de Nuevo proyecto vuelven a su home.
 
 **PMom** y **Staff** hacen lo mismo. La única diferencia es la pantalla de entrada: PMom abre Timeline, Staff abre Entregables.
 
-Pueden ver y editar Proyectos y Personas: alta de proyecto, ficha, workstreams, equipo, timeline, entregables, personas, tareas, roles de trabajo, workload, tabla de horas y sync. No ven Usuarios ni Logs. Conectar Google para el sync sí pueden. Pisar la tabla de horas (reemplazarla entera) sigue siendo solo Admin.
+Pueden ver y editar Proyectos y Personas: alta de proyecto, ficha, equipo, timeline, entregables, personas, tareas, roles de trabajo, workload, tabla de horas y sync. No ven Usuarios ni Logs. Conectar Google para el sync sí pueden. Pisar la tabla de horas (reemplazarla entera) sigue siendo solo Admin.
 
-**PM** ve Timeline, Lista de proyectos y Entregables. En lo que ya existe puede modificar la ficha (incluido un cliente nuevo desde la ficha), workstreams, equipo del workstream, semanas y tareas del timeline, y entregables (alta, edición, archivo, facturado) y cerrar el recordatorio de retención de archivos. No puede crear ni borrar el proyecto. No ve Personas ni Admin. Confirmar un proyecto o cambiar el equipo puede crear filas en la planilla de horas; eso no le abre la tabla ni el sync.
+**PM** ve Timeline, Lista de proyectos y Entregables. En lo que ya existe puede modificar la ficha (incluido un cliente nuevo desde la ficha), el equipo, semanas y tareas del timeline, y entregables (alta, edición, archivo, facturado) y cerrar el recordatorio de retención de archivos. No puede crear ni borrar el proyecto. No ve Personas ni Admin. Confirmar un proyecto o cambiar el equipo puede crear filas en la planilla de horas; eso no le abre la tabla ni el sync.
 
 **Admin** ve los tres menús y puede todo lo anterior, más usuarios, logs y pisar la tabla de horas.
 
@@ -65,5 +65,5 @@ Pueden ver y editar Proyectos y Personas: alta de proyecto, ficha, workstreams, 
 ## Cómo está implementado
 
 - Flags en `lib/auth.ts`: `canEditProjects` (admin, pmom, staff, pm), `canCreateProjects` (admin, pmom, staff), `canEditPeople` (admin, pmom, staff), `isAdmin`.
-- En Postgres, `can_write()` es admin, pmom y staff (personas, horas, Drive). `can_edit_projects()` suma a `pm` (ficha, clientes, workstreams, equipo, timeline, entregables, contactos). Insert y delete de la fila `projects` siguen en `can_write()`, así el PM no crea ni borra el proyecto.
+- En Postgres, `can_write()` es admin, pmom y staff (personas, horas, Drive). `can_edit_projects()` suma a `pm` (ficha, clientes, equipo, timeline, entregables, contactos). Insert y delete de la fila `projects` siguen en `can_write()`, así el PM no crea ni borra el proyecto.
 - Etiquetas de UI: `lib/app-roles.ts`. Orden en el selector de Usuarios: PMom, Staff, PM, Admin, Lector.
