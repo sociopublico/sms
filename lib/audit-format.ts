@@ -692,6 +692,10 @@ function describeApp(
       const who = q(resourceName) ?? q(persona) ?? phrases.aPerson;
       return fill(prettyValue("hidden", asText(payload.hidden) ?? "") === phrases.values.yes ? phrases.hidPerson : phrases.showedPerson, { name: who });
     }
+    case "catalog.set_person_lead":
+      return fill(payload.isLead === true ? phrases.markedLead : phrases.unmarkedLead, {
+        name: q(resourceName) ?? q(persona) ?? phrases.aPerson,
+      });
     case "catalog.upsert_role":
       return fill(phrases.editedRole, {
         verb: hasValue(payload, "id") ? phrases.verbs.updated : phrases.verbs.added,

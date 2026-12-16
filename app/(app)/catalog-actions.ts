@@ -66,6 +66,21 @@ export async function setPersonHidden(personId: string, hidden: boolean) {
   );
 }
 
+export async function setPersonLead(personId: string, isLead: boolean) {
+  return withAudit(
+    "catalog.set_person_lead",
+    async () => {
+      const supabase = await assertWrite();
+      const { error } = await supabase.from("people").update({ is_lead: isLead }).eq("id", personId);
+      if (error) throw new Error(error.message);
+      revalidatePath("/people");
+      revalidatePath("/workload");
+    },
+    { personId, isLead },
+    { type: "person", id: personId },
+  );
+}
+
 function uniqueMessage(error: { code?: string; message: string }, message: string) {
   return error.code === "23505" ? message : error.message;
 }

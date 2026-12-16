@@ -367,6 +367,7 @@ export const uiEs = {
     cellAria: "{name}, semana {week}: {count} {unit}",
     taskOne: "tarea",
     taskMany: "tareas",
+    showLeads: "Mostrar dirección",
   },
   editor: {
     title: "Mis proyectos",
@@ -391,6 +392,9 @@ export const uiEs = {
     hide: "Ocultar",
     show: "Mostrar",
     hiddenBadge: "oculta",
+    lead: "Dirección",
+    leadHint: "Las personas de dirección no aparecen en Workload salvo que se active «Mostrar dirección».",
+    leadOf: "Dirección: {name}",
   },
   tasks: {
     title: "Tareas × rol",

@@ -324,10 +324,12 @@ export function UrlFilterBar({
   fields,
   values,
   basePath,
+  aside,
 }: {
   fields: FilterField[];
   values: Record<string, string[] | null>;
   basePath: string;
+  aside?: ReactNode;
 }) {
   const router = useRouter();
 
@@ -345,5 +347,5 @@ export function UrlFilterBar({
     router.push(query ? `${basePath}?${query}` : basePath, { scroll: false });
   }
 
-  return <FilterBar fields={fields} values={values} onChange={onChange} />;
+  return <FilterBar fields={fields} values={values} onChange={onChange} aside={aside} />;
 }

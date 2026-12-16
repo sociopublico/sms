@@ -1,6 +1,6 @@
 import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { renamePerson, setPersonHidden, upsertPerson } from "../catalog-actions";
+import { renamePerson, setPersonHidden, setPersonLead, upsertPerson } from "../catalog-actions";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
@@ -17,7 +17,7 @@ export default async function PeoplePage() {
   const [{ data: people }, { data: roles }] = await Promise.all([
     supabase
       .from("people")
-      .select("id, display_name, hidden, person_roles(role_id, roles(name))")
+      .select("id, display_name, hidden, is_lead, person_roles(role_id, roles(name))")
       .is("deleted_at", null)
       .order("display_name"),
     supabase.from("roles").select("id, name").is("deleted_at", null).order("name"),
@@ -64,6 +64,12 @@ export default async function PeoplePage() {
             <tr className="border-b border-line text-left text-muted">
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.people.person}</th>
               <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.people.roles}</th>
+              <th
+                className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium"
+                title={t.people.leadHint}
+              >
+                {t.people.lead}
+              </th>
               {session.canEditPeople ? (
                 <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
               ) : null}
@@ -107,6 +113,24 @@ export default async function PeoplePage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-muted">{roleNames || "—"}</td>
+                  <td className="px-4 py-3">
+                    {session.canEditPeople ? (
+                      <form action={setPersonLead.bind(null, person.id, !person.is_lead)}>
+                        <button
+                          type="submit"
+                          aria-pressed={person.is_lead}
+                          aria-label={fill(t.people.leadOf, { name: person.display_name })}
+                          className={`rounded-full border px-2.5 py-0.5 text-sm ${
+                            person.is_lead ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted hover:text-navy"
+                          }`}
+                        >
+                          {person.is_lead ? t.common.yes : t.common.no}
+                        </button>
+                      </form>
+                    ) : (
+                      <span className="text-muted">{person.is_lead ? t.common.yes : "—"}</span>
+                    )}
+                  </td>
                   {session.canEditPeople ? (
                     <td className="px-4 py-3 text-right">
                       {person.hidden ? (

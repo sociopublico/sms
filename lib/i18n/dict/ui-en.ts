@@ -366,6 +366,7 @@ export const uiEn = {
     cellAria: "{name}, week {week}: {count} {unit}",
     taskOne: "task",
     taskMany: "tasks",
+    showLeads: "Show leadership",
   },
   editor: {
     title: "My projects",
@@ -389,6 +390,9 @@ export const uiEn = {
     hide: "Hide",
     show: "Show",
     hiddenBadge: "hidden",
+    lead: "Leadership",
+    leadHint: "Leadership people don't show in Workload unless “Show leadership” is on.",
+    leadOf: "Leadership: {name}",
   },
   tasks: {
     title: "Tasks × role",

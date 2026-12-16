@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addWeeks, mondayOf, toISODate, weekRange } from "@/lib/dates";
@@ -11,12 +12,19 @@ import { listParam } from "@/lib/filter-params";
 export default async function CargaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ start?: string; role?: string }>;
+  searchParams: Promise<{ start?: string; role?: string; leads?: string }>;
 }) {
   await requirePeopleEditor();
   const { t } = await getI18n();
-  const { start, role } = await searchParams;
+  const { start, role, leads } = await searchParams;
   const roleIds = listParam(role);
+  const showLeads = leads === "1";
+  const leadsParams = new URLSearchParams();
+  if (start) leadsParams.set("start", start);
+  if (role) leadsParams.set("role", role);
+  if (!showLeads) leadsParams.set("leads", "1");
+  const leadsQuery = leadsParams.toString();
+  const leadsHref = leadsQuery ? `/workload?${leadsQuery}` : "/workload";
   const startMonday = start ?? toISODate(addWeeks(mondayOf(new Date()), -2));
   const weeks = weekRange(startMonday, 12);
   const thisWeek = toISODate(mondayOf(new Date()));
@@ -28,7 +36,7 @@ export default async function CargaPage({
     await Promise.all([
       supabase
         .from("people")
-        .select("id, display_name, person_roles(role_id)")
+        .select("id, display_name, is_lead, person_roles(role_id)")
         .is("deleted_at", null)
         .eq("hidden", false)
         .order("display_name"),
@@ -50,6 +58,7 @@ export default async function CargaPage({
   }));
 
   const filtered = (people ?? []).filter((p) => {
+    if (p.is_lead && !showLeads) return false;
     if (!roleIds) return true;
     return (p.person_roles ?? []).some((pr) => roleIds.includes(pr.role_id));
   });
@@ -79,6 +88,18 @@ export default async function CargaPage({
             options: (roles ?? []).map((item) => ({ value: item.id, label: item.name })),
           },
         ]}
+        aside={
+          <Link
+            href={leadsHref}
+            scroll={false}
+            aria-pressed={showLeads}
+            className={`rounded-full border px-2.5 py-0.5 text-sm ${
+              showLeads ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted hover:text-navy"
+            }`}
+          >
+            {t.workload.showLeads}
+          </Link>
+        }
       />
       <Suspense fallback={null}>
         <LoadHeatmap
