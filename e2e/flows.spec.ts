@@ -22,7 +22,7 @@ function personForm(page: Page) {
 }
 
 function personRow(page: Page, name: string) {
-  return page.getByRole("row").filter({ has: page.getByLabel(`Nombre de ${name}`) });
+  return page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 }
 
 function projectCard(page: Page, name: string) {
@@ -86,12 +86,15 @@ test.describe("flujos de escritura", () => {
     await expect(created).toBeVisible();
     await expect(created).toContainText(roleName);
 
-    const input = created.getByLabel(`Nombre de ${personName}`);
-    await input.fill(personRenamed);
-    await input.locator("xpath=ancestor::form").getByRole("button", { name: "Guardar" }).click();
+    await created.getByRole("button", { name: `Editar ${personName}`, exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nombre").fill(personRenamed);
+    await dialog.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     const renamed = personRow(page, personRenamed);
-    await expect(renamed.getByLabel(`Nombre de ${personRenamed}`)).toHaveValue(personRenamed);
+    await expect(renamed).toBeVisible();
+    await expect(renamed).toContainText(roleName);
   });
 
   test("cancelar ocultar no marca la persona", async ({ page }) => {
@@ -199,6 +202,8 @@ test.describe("flujos de escritura", () => {
     await row.getByRole("button", { name: "Ocultar", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Ocultar", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(personRow(page, personRenamed)).toHaveCount(0);
+    await page.getByRole("button", { name: "Mostrar ocultas", exact: true }).click();
     await expect(personRow(page, personRenamed).getByText("oculta", { exact: true })).toBeVisible();
   });
 
@@ -216,12 +221,12 @@ test.describe("flujos de escritura", () => {
 
   test("un nombre de persona duplicado avisa y no crea otra fila", async ({ page }) => {
     await page.goto("/people");
-    const before = await page.getByLabel(`Nombre de ${personRenamed}`).count();
+    const before = await personRow(page, personRenamed).count();
     const form = personForm(page);
     await form.getByLabel("Nombre").fill(personRenamed);
     await form.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByText("Ya hay alguien con ese nombre.")).toBeVisible();
     await page.goto("/people");
-    await expect(page.getByLabel(`Nombre de ${personRenamed}`)).toHaveCount(before);
+    await expect(personRow(page, personRenamed)).toHaveCount(before);
   });
 });

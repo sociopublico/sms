@@ -18,7 +18,28 @@ export type FilterField = {
   type?: "multi" | "single" | "text" | "date";
   options?: FilterOption[];
   placeholder?: string;
+  /** Selección inicial. La URL vacía la usa y no se muestra como filtro prendido. */
+  baseline?: string[];
 };
+
+export function filterToggleClass(on: boolean) {
+  return on
+    ? "border-ink bg-ink text-white"
+    : "border-line bg-paper text-muted hover:text-navy";
+}
+
+function sameValues(a: readonly string[], b: readonly string[]) {
+  if (a.length !== b.length) return false;
+  const set = new Set(b);
+  return a.every((value) => set.has(value));
+}
+
+function selectionActive(field: FilterField, selected: string[] | null | undefined) {
+  if (selected == null) return false;
+  if (selected.length === 0) return true;
+  if (field.baseline && sameValues(selected, field.baseline)) return false;
+  return true;
+}
 
 function FunnelIcon() {
   return (
@@ -60,7 +81,7 @@ export function FilterBar({
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const active = fields.some((field) => values[field.key] != null);
+  const active = fields.some((field) => selectionActive(field, values[field.key]));
   const activeField = fields.find((field) => field.key === activeKey) ?? null;
   const drillIn = fields.length > 1;
 
@@ -106,8 +127,10 @@ export function FilterBar({
     const next = new Set(selected ?? all);
     if (next.has(value)) next.delete(value);
     else next.add(value);
-    if (next.size === all.length) onChange(field.key, null);
-    else onChange(field.key, [...next]);
+    const picked = [...next];
+    if (field.baseline && sameValues(picked, field.baseline)) onChange(field.key, null);
+    else if (!field.baseline && picked.length === all.length) onChange(field.key, null);
+    else onChange(field.key, picked);
   }
 
   function clearField(field: FilterField) {
@@ -116,7 +139,7 @@ export function FilterBar({
 
   const pills = fields.flatMap((field) => {
     const selected = values[field.key];
-    if (!selected) return [];
+    if (selected == null || !selectionActive(field, selected)) return [];
     const label =
       selected.length === 0
         ? t.common.none
@@ -140,9 +163,9 @@ export function FilterBar({
         aria-label={t.common.filters}
         aria-expanded={open}
         onClick={toggleMenu}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border bg-paper ${
-          active || open ? "border-cyan text-cyan" : "border-line text-muted hover:text-navy"
-        }`}
+        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border ${filterToggleClass(
+          active || open,
+        )}`}
       >
         <FunnelIcon />
       </button>
@@ -226,7 +249,14 @@ export function FilterBar({
                       <button
                         type="button"
                         className="text-cyan hover:underline"
-                        onClick={() => onChange(activeField.key, null)}
+                        onClick={() =>
+                          onChange(
+                            activeField.key,
+                            activeField.baseline
+                              ? (activeField.options ?? []).map((option) => option.value)
+                              : null,
+                          )
+                        }
                       >
                         {t.common.selectAll}
                       </button>

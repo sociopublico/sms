@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { err } from "@/lib/i18n/server";
 import { requireSession } from "@/lib/auth";
+import { toSocioEmail } from "@/lib/emails";
 import { createClient } from "@/lib/supabase/server";
 import { formPayload, withAudit } from "@/lib/audit";
+
+type Db = Awaited<ReturnType<typeof createClient>>;
 
 async function assertWrite() {
   const session = await requireSession();
@@ -83,6 +86,74 @@ export async function setPersonLead(personId: string, isLead: boolean) {
 
 function uniqueMessage(error: { code?: string; message: string }, message: string) {
   return error.code === "23505" ? message : error.message;
+}
+
+async function syncPersonUser(supabase: Db, personId: string, nextEmail: string | null) {
+  const [{ data: profiles, error: profileError }, { data: invited, error: invitedError }] = await Promise.all([
+    supabase.from("profiles").select("email").eq("person_id", personId),
+    supabase.from("app_emails").select("email").eq("person_id", personId),
+  ]);
+  if (profileError) throw new Error(profileError.message);
+  if (invitedError) throw new Error(invitedError.message);
+
+  const current = new Set<string>();
+  for (const row of profiles ?? []) {
+    if (row.email) current.add(row.email.toLowerCase());
+  }
+  for (const row of invited ?? []) {
+    if (row.email) current.add(row.email.toLowerCase());
+  }
+
+  const wanted = nextEmail?.toLowerCase() ?? null;
+  for (const email of current) {
+    if (email === wanted) continue;
+    const { error } = await supabase.rpc("set_user_person", { p_email: email, p_person_id: null });
+    if (error) throw new Error(error.message);
+  }
+  if (wanted && !current.has(wanted)) {
+    const { error } = await supabase.rpc("set_user_person", { p_email: wanted, p_person_id: personId });
+    if (error) throw new Error(error.message);
+  }
+}
+
+export async function updatePerson(personId: string, formData: FormData) {
+  return withAudit(
+    "catalog.upsert_person",
+    async () => {
+      const supabase = await assertWrite();
+      const displayName = String(formData.get("display_name") ?? "").trim();
+      const roleIds = [...new Set(formData.getAll("role_ids").map(String).filter(Boolean))];
+      const isLead = formData.get("is_lead") === "on";
+      const rawEmail = String(formData.get("user_email") ?? "").trim();
+      if (!displayName) throw new Error(await err("nameRequired"));
+      if (displayName.length > 80) throw new Error(await err("nameTooLong"));
+      const nextEmail = rawEmail ? await toSocioEmail(rawEmail) : null;
+
+      const { error } = await supabase
+        .from("people")
+        .update({ display_name: displayName, is_lead: isLead })
+        .eq("id", personId);
+      if (error) throw new Error(uniqueMessage(error, await err("personExists")));
+
+      const { error: clearError } = await supabase.from("person_roles").delete().eq("person_id", personId);
+      if (clearError) throw new Error(clearError.message);
+      if (roleIds.length) {
+        const { error: roleError } = await supabase
+          .from("person_roles")
+          .insert(roleIds.map((role_id) => ({ person_id: personId, role_id })));
+        if (roleError) throw new Error(roleError.message);
+      }
+
+      await syncPersonUser(supabase, personId, nextEmail);
+
+      revalidatePath("/people");
+      revalidatePath("/users");
+      revalidatePath("/timeline");
+      revalidatePath("/workload");
+    },
+    formPayload(formData),
+    { type: "person", id: personId },
+  );
 }
 
 export async function renamePerson(personId: string, formData: FormData) {

@@ -15,7 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
 import { FormSelect } from "@/components/ui/FormSelect";
-import { FilterBar } from "@/components/ui/FilterBar";
+import { FilterBar, filterToggleClass } from "@/components/ui/FilterBar";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { Tip } from "@/components/ui/Tip";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
@@ -386,9 +386,7 @@ export function HoursMatrixEditor({
                     onClick={() =>
                       writeHoursFilters({ ...filters, statusOn: { ...statusOn, [bucket]: !statusOn[bucket] } })
                     }
-                    className={`rounded-full border px-2.5 py-0.5 text-sm ${
-                      on ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted"
-                    }`}
+                    className={`rounded-full border px-2.5 py-0.5 text-sm ${filterToggleClass(on)}`}
                   >
                     {label}
                   </button>

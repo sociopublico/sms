@@ -10,6 +10,8 @@ import {
   fullMonthIds,
   isCurrentMonth,
   mondaysOfMonth,
+  DEFAULT_STATUS_FILTER,
+  isDefaultStatusFilter,
   STATUS_OPTIONS,
   statusText,
   TIMELINE_VISIBLE_WEEKS,
@@ -25,7 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { MarqueeText } from "@/components/ui/MarqueeText";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { StatusGlyph } from "@/components/ui/StatusGlyph";
-import { FilterBar } from "@/components/ui/FilterBar";
+import { FilterBar, filterToggleClass } from "@/components/ui/FilterBar";
 import { TimelineColumnHeader, type SortDir } from "@/components/TimelineColumnHeader";
 import { projectPath } from "@/lib/project-path";
 
@@ -628,7 +630,8 @@ export function TimelineGrid({
   const sortDir = (searchParams.get("dir") === "desc" ? "desc" : "asc") as SortDir;
   const effectiveSort = sortKey ?? "client";
   const currentSort = { key: effectiveSort, dir: sortKey ? sortDir : "asc" };
-  const statusFilter = paramsList(searchParams, "st");
+  const statusParam = paramsList(searchParams, "st");
+  const statusFilter: readonly string[] = statusParam ?? DEFAULT_STATUS_FILTER;
   const clientFilter = paramsList(searchParams, "cl");
   const pmFilter = paramsList(searchParams, "pm");
   const nameFilter = paramsList(searchParams, "ws");
@@ -950,7 +953,7 @@ export function TimelineGrid({
     const filtered = embedded
       ? rows
       : rows.filter((row) => {
-          if (statusFilter && !statusFilter.includes(row.projectStatus)) return false;
+          if (!statusFilter.includes(row.projectStatus) || !statusFilter.includes(row.status)) return false;
           if (nameFilter && !nameFilter.includes(projectAlphaLabel(row))) return false;
           if (clientFilter && !clientFilter.includes(row.clientName || EMPTY)) return false;
           if (pmFilter) {
@@ -1080,19 +1083,15 @@ export function TimelineGrid({
   }
 
   function setAllStatuses(on: boolean) {
-    setFilter("st", on ? null : []);
+    setFilter("st", on ? [...STATUS_OPTIONS] : []);
   }
 
   function toggleStatus(status: string) {
-    const current = new Set(statusFilter ?? STATUS_OPTIONS);
+    const current = new Set(statusFilter);
     if (current.has(status)) current.delete(status);
     else current.add(status);
-    if (current.size === STATUS_OPTIONS.length) {
-      setFilter("st", null);
-      return;
-    }
     const next = STATUS_OPTIONS.filter((value) => current.has(value));
-    setFilter("st", [...next]);
+    setFilter("st", isDefaultStatusFilter(next) ? null : [...next]);
   }
 
   function setSort(key: string, dir: SortDir) {
@@ -1602,16 +1601,14 @@ export function TimelineGrid({
           aside={
             <span role="group" aria-label={t.status.aria} className="inline-flex flex-wrap items-center gap-1.5">
               {STATUS_OPTIONS.map((status) => {
-                const on = statusFilter === null || statusFilter.includes(status);
+                const on = statusFilter.includes(status);
                 return (
                   <button
                     key={status}
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleStatus(status)}
-                    className={`rounded-full border px-2.5 py-0.5 text-sm ${
-                      on ? "border-cyan bg-paper text-navy" : "border-line bg-paper text-muted"
-                    }`}
+                    className={`rounded-full border px-2.5 py-0.5 text-sm ${filterToggleClass(on)}`}
                   >
                     {statusText(status, t.status)}
                   </button>

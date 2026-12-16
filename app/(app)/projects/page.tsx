@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { ProjectList } from "@/components/ProjectList";
 import { Button } from "@/components/ui/Button";
 import { UrlFilterBar } from "@/components/ui/FilterBar";
+import { DEFAULT_STATUS_FILTER } from "@/lib/dates";
 import { fichaIncomplete } from "@/lib/ficha-completeness";
 import { listParam } from "@/lib/filter-params";
 import { getI18n } from "@/lib/i18n/server";
@@ -24,6 +25,7 @@ export default async function ProjectsPage({
   const { t } = await getI18n();
   const { status, client, ficha, horas } = await searchParams;
   const statusList = listParam(status);
+  const effectiveStatus = statusList ?? [...DEFAULT_STATUS_FILTER];
   const clientList = listParam(client);
   const fichaFilter =
     ficha === "completa" || ficha === "con"
@@ -40,8 +42,10 @@ export default async function ProjectsPage({
       "id, code, name, kind, status, client_id, partner, contract_signed_on, proposal_url, drive_folder_url, planned_duration, kickoff_on, end_on, payment_schedule, billing_point, clients(name), workstreams(id, name, status)",
     )
     .order("name");
-  if (statusList?.length === 1) query = query.eq("status", statusList[0]);
-  else if (statusList && statusList.length > 1) query = query.in("status", statusList);
+  if (statusList == null || statusList.length > 0) {
+    if (effectiveStatus.length === 1) query = query.eq("status", effectiveStatus[0]);
+    else if (effectiveStatus.length > 1) query = query.in("status", effectiveStatus);
+  }
   if (clientList?.length === 1) query = query.eq("client_id", clientList[0]);
   else if (clientList && clientList.length > 1) query = query.in("client_id", clientList);
 
@@ -107,7 +111,7 @@ export default async function ProjectsPage({
       <UrlFilterBar
         basePath="/projects"
         values={{
-          status: statusList,
+          status: effectiveStatus,
           client: clientList,
           ficha: fichaFilter ? [fichaFilter] : null,
           horas: horasFilter ? [horasFilter] : null,
@@ -116,6 +120,7 @@ export default async function ProjectsPage({
           {
             key: "status",
             label: t.projects.status,
+            baseline: [...DEFAULT_STATUS_FILTER],
             options: [
               { value: "en_curso", label: t.status.en_curso },
               { value: "pausado", label: t.status.pausado },

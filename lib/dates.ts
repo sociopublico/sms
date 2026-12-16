@@ -61,6 +61,16 @@ export function weekRange(startIso: string, count: number): string[] {
 
 export const STATUS_OPTIONS = ["en_curso", "pausado", "mantenimiento", "finalizado"] as const;
 
+/** Sin param de estado: se ven los abiertos. Finalizado entra solo si se prende. */
+export const DEFAULT_STATUS_FILTER = ["en_curso", "pausado", "mantenimiento"] as const;
+
+export function isDefaultStatusFilter(values: readonly string[]) {
+  return (
+    values.length === DEFAULT_STATUS_FILTER.length &&
+    DEFAULT_STATUS_FILTER.every((status) => values.includes(status))
+  );
+}
+
 export function statusText(
   status: string,
   labels: { en_curso: string; pausado: string; mantenimiento: string; finalizado: string },
