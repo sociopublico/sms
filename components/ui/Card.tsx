@@ -5,7 +5,5 @@ export function Card({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <div className={`rounded-2xl border border-line bg-paper ${className}`.trim()}>{children}</div>
-  );
+  return <div className={`sms-card ${className}`.trim()}>{children}</div>;
 }

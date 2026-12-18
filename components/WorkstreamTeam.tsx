@@ -70,7 +70,7 @@ function RoleChip({
 }) {
   const { t } = useI18n();
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink">
+    <span className="inline-flex items-center gap-1 bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink">
       {roleName}
       {canWrite && onRemove ? (
         <button
@@ -118,10 +118,10 @@ export function WorkstreamTeam({
       )}
 
       {groups.length > 0 ? (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
+        <ul className="divide-y divide-line border border-line bg-paper">
           {groups.map((group) => (
             <li key={group.personId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-              <span className="min-w-[7rem] text-sm font-medium text-ink">{group.personName}</span>
+              <span className="min-w-[7rem] sms-table font-medium text-ink">{group.personName}</span>
               <div className="flex flex-1 flex-wrap gap-1.5">
                 {group.roles.map((role) => (
                   <RoleChip
@@ -177,7 +177,7 @@ export function WorkstreamTeam({
                   <button
                     type="button"
                     onClick={() => setAdding(false)}
-                    className="cursor-pointer text-sm text-navy hover:text-cyan"
+                    className="cursor-pointer text-sm text-navy hover:underline"
                   >
                     {t.common.cancel}
                   </button>

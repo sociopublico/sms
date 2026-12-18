@@ -24,6 +24,7 @@ Antes de codear, leé `README.md`. Historia y backlog: `docs/historia.md`, `docs
 - El request interceptor se llama `proxy.ts` (`export function proxy`), no `middleware.ts`.
 - Supabase: Postgres + Auth (Google). Cliente SSR en `lib/supabase/{server,client,proxy}.ts`.
 - Tailwind 4. Componentes propios en `components/ui/`. No hay shadcn.
+- Sistema visual: `@sociopublico/ui-interna` (git `sociopublico/socio-ui-interna`). Tokens en el paquete; primitivas de la app envuelven el kit.
 - No hay `service_role` en la app. Mutaciones van por el user session + RLS o RPC `SECURITY DEFINER` en `private`.
 
 ## Dominio
@@ -81,7 +82,7 @@ Abrir la app en `http://localhost:3000`, no mezclar con `127.0.0.1:3000`.
 
 ## UI
 
-Tokens en Tailwind del proyecto (`canvas`, `paper`, `ink`, `muted`, `line`, `cyan`, `navy`, `danger`). Reusá `PageHeader`, `Card`, `Field`, `Button`, `FilterChips`. Tablas simples, no un design system paralelo.
+Tokens y clases del kit `@sociopublico/ui-interna` (`tokens.css`, `styles.css`). Tailwind alias (`canvas`, `paper`, `ink`, `muted`, `line`, `cyan`, `navy`, `danger`) apunta a esos tokens. Reusá `PageHeader`, `Card`, `Field`, `Button`, `FilterBar`. Tablas simples.
 
 ## Qué no commitear
 

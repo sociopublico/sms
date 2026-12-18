@@ -330,7 +330,7 @@ export function HoursMatrixEditor({
   return (
     <div className="space-y-4">
       {canEdit ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-line bg-paper px-4 py-3">
           <div>
             <p className="text-sm font-medium text-ink">{t.hours.manualTitle}</p>
             <p className="text-sm text-muted">{t.hours.manualBody}</p>
@@ -343,19 +343,19 @@ export function HoursMatrixEditor({
               aria-checked={editActuals}
               disabled={pending}
               onClick={() => (editActuals ? setEditActuals(false) : setConfirmOpen(true))}
-              className={`relative h-7 w-12 shrink-0 rounded-full p-0 transition-colors ${editActuals ? "bg-cyan" : "bg-line"}`}
+              className={`relative h-7 w-12 shrink-0 border border-[var(--borde)] p-0 transition-colors ${editActuals ? "bg-[var(--accion)]" : "bg-[var(--fondo-alt)]"}`}
             >
               <span
-                className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform ${
-                  editActuals ? "translate-x-5" : "translate-x-0"
-                }`}
+                className={`absolute top-0.5 left-0.5 h-6 w-6 bg-paper transition-transform ${
+ editActuals ? "translate-x-5" : "translate-x-0"
+ }`}
               />
             </button>
           </label>
         </div>
       ) : null}
 
-      {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
+      {error ? <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{error}</p> : null}
 
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         {embedded ? null : (
@@ -387,7 +387,7 @@ export function HoursMatrixEditor({
                     onClick={() =>
                       writeHoursFilters({ ...filters, statusOn: { ...statusOn, [bucket]: !statusOn[bucket] } })
                     }
-                    className={`rounded-full border px-2.5 py-0.5 text-sm ${filterToggleClass(on)}`}
+                    className={`border px-2.5 py-0.5 text-sm ${filterToggleClass(on)}`}
                   >
                     {label}
                   </button>
@@ -395,7 +395,7 @@ export function HoursMatrixEditor({
               })}
               <button
                 type="button"
-                className="ml-1 text-cyan hover:underline"
+                className="ml-1 ui-text-link"
                 onClick={() => writeHoursFilters({ ...filters, statusOn: { activo: true, terminado: true, sin: true } })}
               >
                 {t.common.selectAll}
@@ -403,7 +403,7 @@ export function HoursMatrixEditor({
               <span className="text-line">·</span>
               <button
                 type="button"
-                className="text-cyan hover:underline"
+                className="ui-text-link"
                 onClick={() => writeHoursFilters({ ...filters, statusOn: { activo: false, terminado: false, sin: false } })}
               >
                 {t.common.deselectAll}
@@ -419,22 +419,22 @@ export function HoursMatrixEditor({
         />
         )}
         <span className="text-muted">{t.common.projects}</span>
-        <button type="button" className="text-cyan hover:underline" onClick={() => persistCollapsed(new Set())}>
+        <button type="button" className="ui-text-link" onClick={() => persistCollapsed(new Set())}>
           {t.common.openAll}
         </button>
         <span className="text-line">·</span>
         <button
           type="button"
-          className="text-cyan hover:underline"
+          className="ui-text-link"
           onClick={() => persistCollapsed(new Set(projects.map((project) => project.key)))}
         >
           {t.common.closeAll}
         </button>
       </div>
 
-      <div className="overflow-x-auto overflow-y-clip rounded-xl border border-line bg-paper">
+      <div className="sms-table-frame overflow-x-auto overflow-y-clip">
         <table
-          className="w-full min-w-[64rem] border-collapse text-sm"
+          className="w-full min-w-[64rem] sms-table"
           style={{
             ["--hrs-client" as string]: "8rem",
             ["--hrs-status" as string]: "9.25rem",
@@ -444,7 +444,7 @@ export function HoursMatrixEditor({
           <thead>
             <tr>
               <th
-                className="sticky left-0 top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
+                className="sticky left-0 top-[var(--sticky-top)] z-50 max-w-0 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-2 py-2.5 text-left border-r border-[var(--tabla-linea)]"
                 style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
               >
                 <TimelineColumnHeader
@@ -455,13 +455,13 @@ export function HoursMatrixEditor({
                 />
               </th>
               <th
-                className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
+                className="sticky top-[var(--sticky-top)] z-50 max-w-0 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-2 py-2.5 text-left border-r border-[var(--tabla-linea)]"
                 style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
               >
                 <span className="font-medium text-muted">{t.hours.status}</span>
               </th>
               <th
-                className="sticky top-16 z-50 max-w-0 border-b border-line bg-paper px-2 py-2.5 text-left shadow-[1px_0_0_0_var(--line)]"
+                className="sticky top-[var(--sticky-top)] z-50 max-w-0 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-2 py-2.5 text-left border-r border-[var(--tabla-linea)]"
                 style={{
                   left: "calc(var(--hrs-client) + var(--hrs-status))",
                   width: "var(--hrs-project)",
@@ -475,7 +475,7 @@ export function HoursMatrixEditor({
                   onSort={setSortKey}
                 />
               </th>
-              <th className="sticky top-16 z-40 border-b border-line bg-paper px-3 py-2.5 text-left">
+              <th className="sticky top-[var(--sticky-top)] z-40 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-3 py-2.5 text-left">
                 <TimelineColumnHeader
                   label={t.hours.team}
                   sortKey="person"
@@ -483,25 +483,25 @@ export function HoursMatrixEditor({
                   onSort={setSortKey}
                 />
               </th>
-              <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
+              <th className="sticky top-[var(--sticky-top)] z-40 whitespace-nowrap border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-3 py-2.5 text-left font-medium text-muted">
                 PROY
               </th>
-              <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
+              <th className="sticky top-[var(--sticky-top)] z-40 whitespace-nowrap border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-3 py-2.5 text-left font-medium text-muted">
                 <Tip label={t.hours.realTip}>
                   <span tabIndex={0} className="cursor-help outline-none">
                     REAL
                   </span>
                 </Tip>
               </th>
-              <th className="sticky top-16 z-40 whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted">
+              <th className="sticky top-[var(--sticky-top)] z-40 whitespace-nowrap border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-3 py-2.5 text-left font-medium text-muted">
                 DIF
               </th>
-              <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+              <th className="sticky top-[var(--sticky-top)] z-40 w-8 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
                 <button
                   type="button"
                   onClick={() => shift(-1)}
                   disabled={start <= 0}
-                  className="flex h-11 w-full items-center justify-center text-navy hover:text-cyan disabled:cursor-default disabled:text-line"
+                  className="flex h-11 w-full items-center justify-center text-navy hover:underline disabled:cursor-default disabled:text-line"
                   aria-label={t.common.prevMonth}
                 >
                   <AngleIcon direction="left" />
@@ -512,21 +512,21 @@ export function HoursMatrixEditor({
                 return (
                   <th
                     key={month}
-                    className={`sticky top-16 z-40 whitespace-nowrap border-b border-line px-2 py-2 text-center font-medium capitalize ${
-                      current ? "bg-[#ABE2FF] text-cyan" : "bg-paper text-muted"
-                    }`}
+                    className={`sticky top-[var(--sticky-top)] z-40 whitespace-nowrap border-b border-[var(--tabla-linea)] px-2 py-2 text-center font-medium capitalize ${
+ current ? "bg-[#ABE2FF] text-[var(--texto)]" : "bg-[var(--fondo-alt)] text-muted"
+ }`}
                   >
                     {formatMonthLabel(month.slice(0, 7), t.monthsShort)}
                     {current ? <div className="text-xs font-normal normal-case">{t.common.today}</div> : null}
                   </th>
                 );
               })}
-              <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+              <th className="sticky top-[var(--sticky-top)] z-40 w-8 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
                 <button
                   type="button"
                   onClick={() => shift(1)}
                   disabled={end >= months.length - 1}
-                  className="flex h-11 w-full items-center justify-center text-navy hover:text-cyan disabled:cursor-default disabled:text-line"
+                  className="flex h-11 w-full items-center justify-center text-navy hover:underline disabled:cursor-default disabled:text-line"
                   aria-label={t.common.nextMonth}
                 >
                   <AngleIcon direction="right" />
@@ -593,7 +593,7 @@ export function HoursMatrixEditor({
             role="dialog"
             aria-modal="true"
             aria-labelledby="hours-merge-title"
-            className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+            className="w-full max-w-md space-y-4 border border-line bg-paper p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-merge-title" className="text-lg font-medium text-ink">
@@ -662,7 +662,7 @@ export function HoursMatrixEditor({
             role="dialog"
             aria-modal="true"
             aria-labelledby="hours-remove-title"
-            className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+            className="w-full max-w-md space-y-4 border border-line bg-paper p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-remove-title" className="text-lg font-medium text-ink">
@@ -721,7 +721,7 @@ export function HoursMatrixEditor({
             role="dialog"
             aria-modal="true"
             aria-labelledby="hours-edit-title"
-            className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-paper p-6 shadow-lg"
+            className="w-full max-w-md space-y-4 border border-line bg-paper p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="hours-edit-title" className="text-lg font-medium text-ink">
@@ -793,9 +793,9 @@ function ProjectRows({
   const dif = estimated - real;
   return (
     <>
-      <tr className="border-t border-line bg-canvas">
+      <tr className="bg-canvas">
         <td
-          className="sticky left-0 z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+          className="sticky left-0 z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 border-r border-[var(--tabla-linea)]"
           style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
         >
           <div className="flex min-w-0 items-center gap-1">
@@ -814,7 +814,7 @@ function ProjectRows({
           </div>
         </td>
         <td
-          className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+          className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 border-r border-[var(--tabla-linea)]"
           style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
         >
           {canEditProy ? (
@@ -823,7 +823,7 @@ function ProjectRows({
               aria-label={`${t.hours.status} ${project.project}`}
               disabled={pending}
               onChange={(event) => onStatus(event.target.value as HoursStatusBucket)}
-              className="w-full truncate rounded-md border border-line bg-paper px-1 py-0.5 text-sm text-navy outline-none focus:border-cyan"
+              className="w-full truncate border border-line bg-paper px-1 py-0.5 text-sm text-navy outline-none focus:border-[var(--borde)]"
             >
               <option value="activo">{t.hoursStatus.activo}</option>
               <option value="terminado">{t.hoursStatus.terminado}</option>
@@ -834,7 +834,7 @@ function ProjectRows({
           )}
         </td>
         <td
-          className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+          className="sticky z-10 max-w-0 overflow-hidden bg-canvas px-2 py-2 border-r border-[var(--tabla-linea)]"
           style={{
             left: "calc(var(--hrs-client) + var(--hrs-status))",
             width: "var(--hrs-project)",
@@ -848,7 +848,7 @@ function ProjectRows({
                   <MarqueeText
                     text={project.project}
                     href={`/projects/${project.projectId}`}
-                    className="text-ink hover:text-cyan"
+                    className="text-ink hover:underline"
                   />
                 ) : (
                   <MarqueeText text={project.project} className="text-ink" />
@@ -858,7 +858,7 @@ function ProjectRows({
                     {project.linkedProjects?.map((linked, index) => (
                       <span key={linked.id}>
                         {index > 0 ? " · " : ""}
-                        <a href={`/projects/${linked.id}`} className="hover:text-cyan hover:underline">
+                        <a href={`/projects/${linked.id}`} className="ui-text-link">
                           {linked.name}
                         </a>
                       </span>
@@ -869,7 +869,7 @@ function ProjectRows({
               {project.linkIssue ? <HoursLinkMark issue={project.linkIssue} /> : null}
             </div>
             {canEditProy ? (
-              <button type="button" onClick={onUnify} className="text-xs font-medium text-cyan hover:underline">
+              <button type="button" onClick={onUnify} className="text-xs font-medium ui-text-link">
                 {t.hours.unify}
               </button>
             ) : null}
@@ -938,13 +938,13 @@ function HoursLinkMark({ issue }: { issue: HoursLinkIssue }) {
     issue === "unknown"
       ? t.hours.unknownProject
       : t.hours.needLink;
-  const tone = issue === "unknown" ? "border-danger text-danger" : "border-cyan text-cyan";
+  const tone = issue === "unknown" ? "border-danger text-danger" : "border-[var(--borde)] text-[var(--texto)]";
   return (
     <Tip label={label}>
       <span
         tabIndex={0}
         aria-label={label}
-        className={`inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border text-[11px] font-serif italic leading-none outline-none focus:border-cyan ${tone}`}
+        className={`inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center border text-[11px] font-serif italic leading-none outline-none focus:border-[var(--borde)] ${tone}`}
       >
         i
       </span>
@@ -977,17 +977,17 @@ function AddPersonRow({
   const options = catalogPeople.filter((person) => !taken.has(person.id));
 
   return (
-    <tr className="border-t border-line/70">
+    <tr>
       <td
-        className="sticky left-0 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        className="sticky left-0 z-[1] bg-paper px-2 py-1.5 border-r border-[var(--tabla-linea)]"
         style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
       />
       <td
-        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        className="sticky z-[1] bg-paper px-2 py-1.5 border-r border-[var(--tabla-linea)]"
         style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
       />
       <td
-        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        className="sticky z-[1] bg-paper px-2 py-1.5 border-r border-[var(--tabla-linea)]"
         style={{
           left: "calc(var(--hrs-client) + var(--hrs-status))",
           width: "var(--hrs-project)",
@@ -1053,7 +1053,7 @@ function AddPersonRow({
             type="button"
             onClick={() => setOpen(true)}
             disabled={options.length === 0}
-            className="text-sm font-medium text-cyan hover:underline disabled:cursor-not-allowed disabled:text-line disabled:no-underline"
+            className="text-sm font-medium ui-text-link disabled:cursor-not-allowed disabled:text-line disabled:no-underline"
           >
             + Persona
           </button>
@@ -1128,17 +1128,17 @@ function PersonRow({
   }
 
   return (
-    <tr className="border-t border-line/70">
+    <tr>
       <td
-        className="sticky left-0 z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        className="sticky left-0 z-[1] bg-paper px-2 py-1.5 border-r border-[var(--tabla-linea)]"
         style={{ width: "var(--hrs-client)", maxWidth: "var(--hrs-client)" }}
       />
       <td
-        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        className="sticky z-[1] bg-paper px-2 py-1.5 border-r border-[var(--tabla-linea)]"
         style={{ left: "var(--hrs-client)", width: "var(--hrs-status)", maxWidth: "var(--hrs-status)" }}
       />
       <td
-        className="sticky z-[1] bg-paper px-2 py-1.5 shadow-[1px_0_0_0_var(--line)]"
+        className="sticky z-[1] bg-paper px-2 py-1.5 border-r border-[var(--tabla-linea)]"
         style={{
           left: "calc(var(--hrs-client) + var(--hrs-status))",
           width: "var(--hrs-project)",
@@ -1235,9 +1235,9 @@ function HoursField({
         if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
         (event.target as HTMLInputElement).blur();
       }}
-      className={`w-20 rounded-md border px-2 py-1 text-right tabular-nums outline-none focus:border-cyan ${
-        negative ? "border-danger/30 bg-danger/10 text-ink" : "border-line bg-paper"
-      }`}
+      className={`w-20 border px-2 py-1 text-right tabular-nums outline-none focus:border-[var(--borde)] ${
+ negative ? "border-danger/30 bg-[var(--feedback-error)] text-ink" : "border-line bg-paper"
+ }`}
       placeholder="0:00"
     />
   );
@@ -1247,7 +1247,7 @@ function HoursFigure({ hours, empty = "—" }: { hours: number; empty?: string }
   const text = formatHoursClock(hours);
   if (!text) return empty ? <>{empty}</> : null;
   if (hours < 0) {
-    return <span className="rounded-md bg-danger/10 px-1 text-ink">{text}</span>;
+    return <span className="bg-[var(--feedback-error)] px-1 text-ink">{text}</span>;
   }
   return <>{text}</>;
 }

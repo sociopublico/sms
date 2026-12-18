@@ -25,9 +25,9 @@ function MetaPill({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        ok ? "bg-green/15 text-ink" : "bg-danger/15 text-ink"
-      }`}
+      className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium ${
+ ok ? "bg-green/15 text-ink" : "bg-[var(--feedback-error)] text-ink"
+ }`}
     >
       {ok ? okLabel : missingLabel}
     </span>
@@ -52,7 +52,7 @@ export function ProjectList({
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={projectPath(project)} className="font-medium text-ink hover:text-cyan">
+                  <Link href={projectPath(project)} className="font-medium text-ink hover:underline">
                     {project.name || project.code}
                   </Link>
                   <MetaPill ok={hasFicha} okLabel={t.projects.recordCompletePill} missingLabel={t.projects.recordIncompletePill} />

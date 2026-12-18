@@ -1,14 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Geist, Geist_Mono, STIX_Two_Text } from "next/font/google";
 import { DeployRefresh } from "@/components/DeployRefresh";
 import { getI18n } from "@/lib/i18n/server";
 import { I18nProvider } from "@/lib/i18n/provider";
+import "@sociopublico/ui-interna/styles.css";
 import "./globals.css";
 
 const geist = Geist({
   variable: "--font-geist",
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "600"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+  weight: ["400"],
+});
+
+const stix = STIX_Two_Text({
+  variable: "--font-stix",
+  subsets: ["latin"],
+  weight: ["400"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,8 +39,11 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const { locale, t } = await getI18n();
   return (
-    <html lang={locale} className={`${geist.variable} h-full antialiased`}>
-      <body className="min-h-full bg-canvas font-sans text-navy">
+    <html
+      lang={locale}
+      className={`${geist.variable} ${geistMono.variable} ${stix.variable} h-full antialiased`}
+    >
+      <body className="ui-root min-h-full">
         <I18nProvider locale={locale} messages={t}>
         <script
           dangerouslySetInnerHTML={{

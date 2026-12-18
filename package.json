@@ -15,6 +15,7 @@
     "test:screenshots": "playwright test e2e/screenshots.spec.ts"
   },
   "dependencies": {
+    "@sociopublico/ui-interna": "github:sociopublico/socio-ui-interna#cebf6907a626a41168f27fccb065300c41b79ff0",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.3",
     "next": "16.4.5",

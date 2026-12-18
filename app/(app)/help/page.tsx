@@ -33,13 +33,13 @@ export default async function AyudaHomePage() {
         ))}
       </HelpSection>
       <HelpSection title={page.menuTitle}>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-paper">
-          <table className="w-full min-w-[36rem] border-collapse text-sm">
+        <div className="sms-table-frame overflow-x-auto">
+          <table className="w-full min-w-[36rem] sms-table">
             <caption className="sr-only">{page.menuCaption}</caption>
             <thead>
-              <tr className="border-b border-line text-left text-muted">
+              <tr className="text-left">
                 {page.menuHeaders.map((header) => (
-                  <th key={header} className="px-3 py-2 font-medium">
+                  <th key={header} className="bg-[var(--fondo-alt)] px-3 py-2">
                     {header}
                   </th>
                 ))}
@@ -47,7 +47,7 @@ export default async function AyudaHomePage() {
             </thead>
             <tbody className="text-navy">
               {page.menuRows.map((row) => (
-                <tr key={row[0]} className="border-b border-line last:border-0">
+                <tr key={row[0]}>
                   {row.map((cell, index) =>
                     index === 0 ? (
                       <th key={index} className="px-3 py-2 text-left font-medium text-ink">

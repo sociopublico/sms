@@ -18,7 +18,7 @@ export async function AuditDetail({
   const { t } = await getI18n();
   return (
     <div className="space-y-2">
-      {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{fill(t.log.errorLine, { error })}</p> : null}
+      {error ? <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{fill(t.log.errorLine, { error })}</p> : null}
       {summary ? <p className="text-navy">{summary}</p> : null}
       {reverted ? <p className="text-xs text-muted">{t.log.reverted}</p> : null}
       {canRevert ? <RevertAuditButton eventIds={eventIds} /> : null}

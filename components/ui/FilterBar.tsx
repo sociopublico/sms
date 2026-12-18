@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AngleIcon } from "@/components/ui/AngleIcon";
 import { fieldControlClass } from "@/components/ui/Field";
+import { filterToggleClass } from "@/components/ui/filterToggleClass";
 import { FILTER_NONE } from "@/lib/filter-params";
 import { fill } from "@/lib/i18n/fill";
 import { useI18n } from "@/lib/i18n/provider";
@@ -22,11 +23,7 @@ export type FilterField = {
   baseline?: string[];
 };
 
-export function filterToggleClass(on: boolean) {
-  return on
-    ? "border-ink bg-ink text-white"
-    : "border-line bg-paper text-muted hover:text-navy";
-}
+export { filterToggleClass };
 
 function sameValues(a: readonly string[], b: readonly string[]) {
   if (a.length !== b.length) return false;
@@ -163,9 +160,9 @@ export function FilterBar({
         aria-label={t.common.filters}
         aria-expanded={open}
         onClick={toggleMenu}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border ${filterToggleClass(
-          active || open,
-        )}`}
+        className={`inline-flex h-8 w-8 items-center justify-center border ${filterToggleClass(
+ active || open,
+ )}`}
       >
         <FunnelIcon />
       </button>
@@ -173,7 +170,7 @@ export function FilterBar({
       {pills.map((pill) => (
         <span
           key={pill.field.key}
-          className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-paper py-0.5 pl-2.5 pr-1 text-sm text-navy"
+          className="inline-flex max-w-full items-center gap-1 border border-[var(--borde)] bg-[var(--superficie)] py-0.5 pl-2.5 pr-1 text-[var(--texto)]"
         >
           <span className="text-muted">{pill.field.label}</span>
           <span className="max-w-48 truncate">{pill.label}</span>
@@ -181,7 +178,7 @@ export function FilterBar({
             type="button"
             aria-label={fill(t.common.removeFilter, { label: pill.field.label })}
             onClick={() => clearField(pill.field)}
-            className="rounded-full px-1 text-base leading-none text-muted hover:text-navy"
+            className="px-1 text-base leading-none text-[var(--texto-secundario)] hover:bg-[var(--hover-fondo)]"
           >
             ×
           </button>
@@ -191,7 +188,7 @@ export function FilterBar({
         ? createPortal(
             <div
               ref={menuRef}
-              className="fixed z-[120] w-72 rounded-2xl border border-line bg-paper p-2"
+              className="sms-panel fixed z-[120] w-72 p-2"
               style={{ top: pos.top, left: pos.left }}
             >
               {activeField && drillIn ? (
@@ -201,13 +198,13 @@ export function FilterBar({
                     setActiveKey(null);
                     setQuery("");
                   }}
-                  className="mb-1 flex w-full items-center gap-1 rounded-xl px-2 py-1.5 text-left text-navy hover:bg-canvas"
+                  className="mb-1 flex w-full items-center gap-1 px-2 py-1.5 text-left text-[var(--texto)] hover:bg-[var(--hover-fondo)]"
                 >
                   <AngleIcon direction="left" />
                   {activeField.label}
                 </button>
               ) : (
-                <div className="px-2 py-1.5 text-sm font-medium text-navy">
+                <div className="tipo-ui-fuerte px-2 py-1.5 text-[var(--texto)]">
                   {activeField ? activeField.label : t.common.filters}
                 </div>
               )}
@@ -224,7 +221,7 @@ export function FilterBar({
                           setActiveKey(field.key);
                           setQuery("");
                         }}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-navy hover:bg-canvas"
+                        className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-[var(--texto)] hover:bg-[var(--hover-fondo)]"
                       >
                         <span className="truncate">{field.label}</span>
                         <span className="flex items-center gap-1 text-muted">
@@ -245,10 +242,10 @@ export function FilterBar({
               ) : (
                 <div>
                   {fieldType(activeField) === "multi" ? (
-                    <div className="flex gap-1 px-2 pb-1 text-sm">
+                    <div className="flex gap-1 px-2 pb-1">
                       <button
                         type="button"
-                        className="text-cyan hover:underline"
+                        className="underline"
                         onClick={() =>
                           onChange(
                             activeField.key,
@@ -263,7 +260,7 @@ export function FilterBar({
                       <span className="text-line">·</span>
                       <button
                         type="button"
-                        className="text-cyan hover:underline"
+                        className="underline"
                         onClick={() => onChange(activeField.key, [])}
                       >
                         {t.common.deselectAll}
@@ -291,7 +288,7 @@ export function FilterBar({
                         return (
                           <label
                             key={option.value}
-                            className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-canvas"
+                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-[var(--hover-fondo)]"
                           >
                             <input
                               type="checkbox"

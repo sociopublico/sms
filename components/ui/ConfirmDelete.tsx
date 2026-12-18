@@ -95,7 +95,7 @@ export function ConfirmDelete({
         }}
         className={
           triggerClassName ??
-          "inline-flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-canvas hover:text-ink"
+          "inline-flex h-8 w-8 items-center justify-center text-lg leading-none text-[var(--texto-secundario)] hover:bg-[var(--hover-fondo)] hover:text-[var(--texto)]"
         }
       >
         {triggerLabel ?? "×"}
@@ -113,18 +113,18 @@ export function ConfirmDelete({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
-            className="w-full max-w-sm rounded-2xl border border-line bg-paper p-5 shadow-lg"
+            className="sms-panel w-full max-w-sm p-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id={titleId} className="text-base font-medium text-ink">
+            <h2 id={titleId} className="tipo-ui-fuerte text-[var(--texto)]">
               {heading}
             </h2>
             {description ? (
-              <p id={descriptionId} className="mt-2 text-sm text-muted">
+              <p id={descriptionId} className="mt-2 text-[var(--texto-secundario)]">
                 {description}
               </p>
             ) : null}
-            {error ? <p className="mt-3 rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
+            {error ? <p className="ui-notice ui-notice-error mt-3">{error}</p> : null}
             <div className="mt-5 flex justify-end gap-2">
               <Button
                 ref={cancelRef}

@@ -55,7 +55,7 @@ export function ImportFichaButton({
         {saved ? (
           <button
             type="button"
-            className="text-xs text-cyan hover:underline"
+            className="text-xs ui-text-link"
             onClick={() => setOther((value) => !value)}
           >
             {other ? t.importFicha.useSaved : t.importFicha.useOther}

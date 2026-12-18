@@ -25,14 +25,14 @@ function Switch({
       aria-busy={pending || undefined}
       disabled={disabled}
       onClick={onClick}
-      className={`relative h-7 w-12 shrink-0 rounded-full p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-        on ? "bg-cyan" : "bg-line"
-      }`}
+      className={`relative h-7 w-12 shrink-0 p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+ on ? "bg-cyan" : "bg-line"
+ }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform ${
-          on ? "translate-x-5" : "translate-x-0"
-        }`}
+        className={`absolute top-0.5 left-0.5 h-6 w-6 bg-paper transition-transform ${
+ on ? "translate-x-5" : "translate-x-0"
+ }`}
       />
     </button>
   );
@@ -42,7 +42,7 @@ export function ConfirmProjectField() {
   const { t } = useI18n();
   const [on, setOn] = useState(false);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border border-line bg-paper px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-ink">{t.confirm.label}</p>
         <p className="text-sm text-muted">{t.confirm.hint}</p>
@@ -96,7 +96,7 @@ export function ConfirmProjectSwitch({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-line bg-paper px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-ink">{t.confirm.label}</p>
           <p className="text-sm text-muted">

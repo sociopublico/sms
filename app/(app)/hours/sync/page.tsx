@@ -146,7 +146,7 @@ export default async function HorasSyncPage({
         title={t.sync.title}
         description={t.sync.description}
         actions={
-          <a href="/hours" className="text-sm font-medium text-cyan hover:text-cyan">
+          <a href="/hours" className="text-sm font-medium text-[var(--texto)] hover:underline">
             {t.sync.matrixBack}
           </a>
         }

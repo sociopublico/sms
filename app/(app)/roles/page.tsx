@@ -1,7 +1,7 @@
 import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { upsertRole } from "../catalog-actions";
-import { RoleRow } from "./RoleRow";
+import { RolesList } from "./RolesList";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, fieldControlClass } from "@/components/ui/Field";
@@ -36,30 +36,14 @@ export default async function RolesPage() {
           </form>
         </Card>
       ) : null}
-      <Card className="overflow-x-auto overflow-y-clip">
-        <table className="w-full min-w-[28rem] text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.common.role}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">
-                {t.rolesPage.alwaysOnColumn}
-              </th>
-              {session.canEditPeople ? (
-                <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {(roles ?? []).map((role) => (
-              <RoleRow
-                key={role.id}
-                canWrite={session.canEditPeople}
-                role={{ id: role.id, name: role.name, always_on_duty: role.always_on_duty }}
-              />
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      <RolesList
+        canWrite={session.canEditPeople}
+        roles={(roles ?? []).map((role) => ({
+          id: role.id,
+          name: role.name,
+          always_on_duty: role.always_on_duty,
+        }))}
+      />
     </div>
   );
 }

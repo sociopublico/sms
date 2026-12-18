@@ -126,7 +126,7 @@ export function ProjectHoursAliases({
           {aliases.map((row) => (
             <li
               key={row.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 border border-line bg-paper px-4 py-3 text-sm"
             >
               <div>
                 <p className="text-sm font-medium text-ink">{row.alias}</p>
@@ -153,7 +153,7 @@ export function ProjectHoursAliases({
       ) : null}
 
       {open && canWrite ? (
-        <form onSubmit={submitLink} className="space-y-3 rounded-xl border border-line bg-paper p-4">
+        <form onSubmit={submitLink} className="space-y-3 border border-line bg-paper p-4">
           {unmatched.length ? (
             <div className="space-y-2">
               <Field label={t.aliases.search}>
@@ -189,7 +189,7 @@ export function ProjectHoursAliases({
                 </p>
               )}
               {unmatchedTruncated ? (
-                <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{t.aliases.truncated}</p>
+                <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{t.aliases.truncated}</p>
               ) : null}
             </div>
           ) : null}
@@ -210,7 +210,7 @@ export function ProjectHoursAliases({
               placeholder={t.aliases.sheetClientPlaceholder}
             />
           </Field>
-          {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
+          {error ? <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{error}</p> : null}
           <Button type="submit" variant="primary" disabled={pending}>
             {pending ? t.aliases.linking : t.aliases.link}
           </Button>

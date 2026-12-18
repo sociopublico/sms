@@ -99,7 +99,7 @@ function ProjectTabs({
     { id: "horas", label: labels.horas, href: `${basePath}?tab=horas` },
   ];
   return (
-    <nav aria-label={aria} className="flex gap-1 border-b border-line">
+    <nav aria-label={aria} className="ui-tabs">
       {items.map((item) => {
         const on = item.id === current;
         return (
@@ -107,9 +107,8 @@ function ProjectTabs({
             key={item.id}
             href={item.href}
             aria-current={on ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-              on ? "border-cyan font-medium text-ink" : "border-transparent text-muted hover:text-navy"
-            }`}
+            className={`ui-tab ${on ? "tipo-ui-fuerte" : ""}`}
+            style={on ? { borderBottomColor: "var(--foco)", color: "var(--texto)" } : undefined}
           >
             {item.label}
           </Link>
@@ -131,7 +130,7 @@ function HeaderLink({
   return (
     <a
       href={href}
-      className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-cyan hover:underline"
+      className="inline-flex items-center gap-1.5 text-xs text-muted ui-text-link"
       target="_blank"
       rel="noreferrer"
     >
@@ -308,7 +307,7 @@ export default async function ProjectDetailPage({
       <PageHeader
         kicker={
           <nav aria-label={t.projects.crumbs} className="flex flex-wrap items-center gap-1.5 text-xs">
-            <Link href="/projects" className="text-muted hover:text-cyan">
+            <Link href="/projects" className="text-muted hover:underline">
               {t.nav.projects}
             </Link>
             <span aria-hidden className="text-muted">
@@ -318,7 +317,7 @@ export default async function ProjectDetailPage({
           </nav>
         }
         title={project.name?.trim() || project.code}
-        titleClassName="font-bold"
+        titleClassName=""
         description={
           <div className="space-y-1">
             {clientName ? <p className="text-sm text-muted">{clientName}</p> : null}

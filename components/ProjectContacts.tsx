@@ -32,7 +32,7 @@ export async function ProjectContacts({
     <section className="space-y-3">
       <h3 className="text-sm font-medium text-ink">{t.contacts.clientTitle}</h3>
       {contacts.length ? (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
+        <ul className="divide-y divide-line border border-line bg-paper">
           {contacts.map((contact) => (
             <li key={contact.id} className="space-y-1 px-4 py-3 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -62,7 +62,7 @@ export async function ProjectContacts({
         <p className="text-sm text-muted">{t.contacts.empty}</p>
       )}
       {canWrite ? (
-        <details className="rounded-xl border border-line bg-paper p-4">
+        <details className="border border-line bg-paper p-4">
           <summary className="cursor-pointer text-sm font-medium text-navy">{t.contacts.add}</summary>
           <form action={addProjectContact} className="mt-3 space-y-3">
           <input type="hidden" name="project_id" value={projectId} />

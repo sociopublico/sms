@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Notice } from "@sociopublico/ui-interna";
 import { useI18n } from "@/lib/i18n/provider";
 
 export function PageNotice({
@@ -14,15 +15,10 @@ export function PageNotice({
 }) {
   const { t } = useI18n();
   return (
-    <div
-      role="status"
-      className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm text-ink ${
-        kind === "ok" ? "border-green/30 bg-green/10" : "border-danger/30 bg-danger/10"
-      }`}
-    >
-      <p>{text}</p>
+    <div className="flex items-start justify-between gap-3">
+      <Notice tone={kind === "ok" ? "ok" : "error"}>{text}</Notice>
       {clearHref ? (
-        <Link href={clearHref} className="shrink-0 text-muted hover:text-navy" aria-label={t.common.closeNotice}>
+        <Link href={clearHref} className="shrink-0 text-[var(--texto-secundario)]" aria-label={t.common.closeNotice}>
           ×
         </Link>
       ) : null}

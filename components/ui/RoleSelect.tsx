@@ -32,12 +32,12 @@ export function RoleSelect({
         <Badge status={value}>{label(value)}</Badge>
       </button>
       {open ? (
-        <div className="absolute z-50 mt-1 min-w-44 rounded-2xl border border-line bg-paper p-1 shadow-md">
+        <div className="sms-panel absolute z-50 mt-1 min-w-44 p-1">
           {ROLE_OPTIONS.map((role) => (
             <button
               key={role}
               type="button"
-              className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm text-ink hover:bg-canvas"
+              className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[var(--texto)] hover:bg-[var(--hover-fondo)]"
               onClick={() => {
                 setOpen(false);
                 if (role === value) return;

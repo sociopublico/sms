@@ -147,7 +147,7 @@ function UrlOrDash({ href }: { href: string | null | undefined }) {
   const value = href?.trim();
   if (!value) return "—";
   return (
-    <a href={value} className="break-all text-cyan hover:underline" target="_blank" rel="noreferrer">
+    <a href={value} className="break-all ui-text-link" target="_blank" rel="noreferrer">
       {value}
     </a>
   );

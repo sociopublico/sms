@@ -265,7 +265,7 @@ export default async function HorasPage() {
         description={t.hours.description}
         actions={
           session.canEditPeople ? (
-            <a href="/hours/sync" className="text-sm font-medium text-cyan hover:text-cyan">
+            <a href="/hours/sync" className="text-sm font-medium text-[var(--texto)] hover:underline">
               {t.hours.syncCsv}
             </a>
           ) : null

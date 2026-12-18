@@ -32,7 +32,7 @@ function UrlOrDash({ href }: { href: string | null | undefined }) {
   return (
     <a
       href={value}
-      className="break-all text-muted underline-offset-2 hover:text-cyan hover:underline"
+      className="break-all text-muted underline-offset-2 ui-text-link"
       target="_blank"
       rel="noreferrer"
     >

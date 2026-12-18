@@ -14,15 +14,11 @@ export function PageHeader({
   titleClassName?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="ui-page-header">
       <div className="min-w-0">
-        {kicker ? <div className="text-sm text-muted">{kicker}</div> : null}
-        <h1
-          className={`text-[1.75rem] leading-tight tracking-tight text-ink ${titleClassName || "font-medium"}`.trim()}
-        >
-          {title}
-        </h1>
-        {description ? <div className="mt-1 max-w-2xl text-sm text-muted">{description}</div> : null}
+        {kicker ? <div className="tipo-etiqueta mb-1 text-[var(--texto-secundario)]">{kicker}</div> : null}
+        <h1 className={`ui-page-header-title ${titleClassName}`.trim()}>{title}</h1>
+        {description ? <div className="ui-page-header-description">{description}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>

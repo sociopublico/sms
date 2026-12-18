@@ -35,12 +35,12 @@ export function StatusSelect({
         <Badge status={value}>{label(value)}</Badge>
       </button>
       {open ? (
-        <div className="absolute z-40 mt-1 min-w-40 rounded-2xl border border-line bg-paper p-1">
+        <div className="sms-panel absolute z-40 mt-1 min-w-40 p-1">
           {STATUS_OPTIONS.map((status) => (
             <button
               key={status}
               type="button"
-              className="flex w-full items-center rounded-xl px-2 py-1.5 text-left hover:bg-canvas"
+              className="flex w-full items-center px-2 py-1.5 text-left hover:bg-[var(--hover-fondo)]"
               onClick={() => {
                 setOpen(false);
                 if (status === value) return;

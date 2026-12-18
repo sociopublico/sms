@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function Shot({ src, alt, caption }: { src: string; alt: string; caption: string }) {
   return (
-    <figure className="overflow-hidden rounded-2xl border border-line bg-paper">
+    <figure className="overflow-hidden border border-line bg-paper">
       <img src={src} alt={alt} className="w-full bg-canvas" />
       <figcaption className="px-4 py-3 text-xs leading-relaxed text-muted">{caption}</figcaption>
     </figure>
@@ -36,7 +36,7 @@ export default async function ReportarHorasPage() {
         </Link>
         <div className="flex items-center gap-4">
           <LocaleSwitch />
-          <Link href="/" className="text-sm font-medium text-cyan hover:underline">
+          <Link href="/" className="text-sm font-medium ui-text-link">
             {t.common.goToSms}
           </Link>
         </div>
@@ -44,16 +44,16 @@ export default async function ReportarHorasPage() {
 
       <article className="mt-10 space-y-12">
         <header className="space-y-3">
-          <p className="text-sm text-muted">{page.kicker}</p>
-          <h1 className="text-[1.75rem] leading-tight font-medium tracking-tight text-ink">{page.title}</h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted">{page.lede}</p>
+          <p className="tipo-etiqueta text-[var(--texto-secundario)]">{page.kicker}</p>
+          <h1 className="tipo-titulo text-[var(--texto)]">{page.title}</h1>
+          <p className="tipo-parrafo text-[var(--texto-secundario)]">{page.lede}</p>
         </header>
 
         <nav aria-label={page.navLabel} className="text-sm text-navy">
           {page.nav.map((item, index) => (
             <span key={item.href}>
               {index > 0 ? " · " : null}
-              <a className="font-medium text-cyan hover:underline" href={item.href}>
+              <a className="font-medium ui-text-link" href={item.href}>
                 {item.label}
               </a>
             </span>
@@ -65,7 +65,7 @@ export default async function ReportarHorasPage() {
           <ol className="space-y-4">
             {page.circuit.map((step, index) => (
               <li key={step.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paper text-xs font-medium tabular-nums text-ink">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center bg-paper text-xs font-medium tabular-nums text-ink">
                   {index + 1}
                 </span>
                 <div className="min-w-0 space-y-2">
@@ -85,7 +85,7 @@ export default async function ReportarHorasPage() {
           <ol className="space-y-4">
             {page.csv.map((step, index) => (
               <li key={step.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paper text-xs font-medium tabular-nums text-ink">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center bg-paper text-xs font-medium tabular-nums text-ink">
                   {index + 1}
                 </span>
                 <div className="min-w-0 space-y-2">
@@ -117,7 +117,7 @@ export default async function ReportarHorasPage() {
           <ol className="space-y-4">
             {page.install.map((step, index) => (
               <li key={step.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paper text-xs font-medium tabular-nums text-ink">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center bg-paper text-xs font-medium tabular-nums text-ink">
                   {index + 1}
                 </span>
                 <div className="min-w-0 space-y-2">
@@ -133,7 +133,7 @@ export default async function ReportarHorasPage() {
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-ink">{page.videoTitle}</h3>
             <p className="text-sm leading-relaxed text-navy">{page.videoBody}</p>
-            <video controls preload="metadata" className="w-full rounded-2xl border border-line bg-ink" src={page.videoSrc}>
+            <video controls preload="metadata" className="w-full border border-line bg-ink" src={page.videoSrc}>
               {page.videoFallback}
             </video>
           </div>
@@ -161,7 +161,7 @@ export default async function ReportarHorasPage() {
           <ul className="space-y-3">
             {page.problems.map((item) => (
               <li key={item.title}>
-                <details className="rounded-2xl border border-line bg-paper px-4 py-3">
+                <details className="border border-line bg-paper px-4 py-3">
                   <summary className="cursor-pointer list-none text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
                     {item.title}
                   </summary>

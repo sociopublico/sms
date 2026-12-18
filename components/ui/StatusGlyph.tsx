@@ -15,7 +15,11 @@ export function StatusGlyph({
   const { t } = useI18n();
   const label = statusText(status, t.status);
   const tone =
-    status === "en_curso" ? "text-green" : status === "mantenimiento" ? "text-cyan" : "text-muted";
+    status === "en_curso"
+      ? "text-[var(--texto)]"
+      : status === "mantenimiento"
+        ? "text-[var(--texto)]"
+        : "text-[var(--texto-secundario)]";
 
   return (
     <span

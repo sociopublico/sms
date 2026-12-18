@@ -9,7 +9,7 @@ export async function FichaIncomplete({ href }: { href?: string }) {
   const { t } = await getI18n();
   const mark = (
     <HoverTip content={t.projects.recordIncompletePill}>
-      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-danger text-[12px] font-medium lowercase leading-none text-ink">
+      <span className="inline-flex h-5 w-5 items-center justify-center bg-[var(--feedback-error)] text-[12px] lowercase leading-none text-[var(--texto)]">
         i
       </span>
     </HoverTip>

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { setPersonHidden, updatePerson } from "../catalog-actions";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { CatalogDialog } from "@/components/ui/CatalogDialog";
 import { Field, fieldControlClass } from "@/components/ui/Field";
+import { PencilButton } from "@/components/ui/PencilButton";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { fill } from "@/lib/i18n/fill";
 import { useI18n } from "@/lib/i18n/provider";
@@ -24,7 +26,6 @@ export type PeopleListRole = { id: string; name: string };
 
 export type PeopleListAccount = { email: string; personId: string | null };
 
-const dialogProps = { closedby: "any" } as React.HTMLAttributes<HTMLDialogElement>;
 const switchProps = { switch: "" } as React.InputHTMLAttributes<HTMLInputElement>;
 
 export function PeopleList({
@@ -54,46 +55,6 @@ export function PeopleList({
   const visible = showHidden ? people : people.filter((person) => !person.hidden);
   const filterLabel = showHidden ? t.people.hideHidden : t.people.showHidden;
 
-  useEffect(() => {
-    const dialog = editRef.current;
-    if (!dialog || !editing || dialog.open) return;
-    dialog.showModal();
-  }, [editing]);
-
-  useEffect(() => {
-    const dialog = hideRef.current;
-    if (!dialog || !hiding || dialog.open) return;
-    dialog.showModal();
-  }, [hiding]);
-
-  useEffect(() => {
-    if ("closedBy" in HTMLDialogElement.prototype) return;
-    const dialogs = [editRef.current, hideRef.current].filter((dialog) => dialog != null);
-    const cleanups: Array<() => void> = [];
-    for (const dialog of dialogs) {
-      let pressedOutside = false;
-      const outside = (event: PointerEvent) => {
-        const box = dialog.getBoundingClientRect();
-        return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-      };
-      const onDown = (event: PointerEvent) => {
-        pressedOutside = outside(event);
-      };
-      const onUp = (event: PointerEvent) => {
-        if (pressedOutside && outside(event)) dialog.close();
-      };
-      dialog.addEventListener("pointerdown", onDown);
-      dialog.addEventListener("pointerup", onUp);
-      cleanups.push(() => {
-        dialog.removeEventListener("pointerdown", onDown);
-        dialog.removeEventListener("pointerup", onUp);
-      });
-    }
-    return () => {
-      for (const cleanup of cleanups) cleanup();
-    };
-  }, []);
-
   async function reveal(person: PeopleListPerson) {
     setListError(null);
     setRevealingId(person.id);
@@ -115,37 +76,37 @@ export function PeopleList({
           aria-label={filterLabel}
           title={filterLabel}
           onClick={() => setShowHidden((value) => !value)}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-canvas ${
-            showHidden ? "text-navy" : "text-muted hover:text-navy"
-          }`}
+          className={`inline-flex h-8 w-8 items-center justify-center hover:bg-canvas ${
+ showHidden ? "text-navy" : "text-muted hover:text-navy"
+ }`}
         >
           {showHidden ? <EyeIcon /> : <EyeOffIcon />}
         </button>
       </div>
 
-      {listError ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{listError}</p> : null}
+      {listError ? <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{listError}</p> : null}
 
-      <Card className="overflow-x-auto overflow-y-clip">
-        <table className="w-full min-w-[44rem] border-collapse text-sm">
+      <Card className="sms-card-table overflow-x-auto overflow-y-clip">
+        <table className="w-full min-w-[44rem] sms-table">
           <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th scope="col" className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">
+            <tr className="text-left">
+              <th scope="col" className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3">
                 {t.people.person}
               </th>
-              <th scope="col" className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">
+              <th scope="col" className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3">
                 {t.common.user}
               </th>
-              <th scope="col" className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">
+              <th scope="col" className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3">
                 {t.people.roles}
               </th>
               <th
                 scope="col"
-                className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium"
+                className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3"
                 title={t.people.leadHint}
               >
                 {t.people.lead}
               </th>
-              <th scope="col" className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3" />
+              <th scope="col" className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3" />
             </tr>
           </thead>
           <tbody>
@@ -159,7 +120,7 @@ export function PeopleList({
             {visible.map((person) => (
               <tr
                 key={person.id}
-                className={`border-b border-line last:border-0 ${person.hidden ? "bg-canvas/60" : ""}`}
+                className={person.hidden ? "bg-canvas/60" : undefined}
               >
                 <td className="px-4 py-3 font-medium text-ink">
                   <span className="inline-flex flex-wrap items-center gap-2">
@@ -172,18 +133,13 @@ export function PeopleList({
                 <td className="px-4 py-3 text-muted">{person.is_lead ? t.common.yes : t.common.no}</td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex items-center justify-end">
-                    <button
-                      type="button"
-                      aria-label={fill(t.common.editNamed, { name: person.display_name })}
-                      title={t.common.edit}
+                    <PencilButton
+                      name={person.display_name}
                       onClick={() => {
                         setEditError(null);
                         setEditing(person);
                       }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-navy"
-                    >
-                      <PencilIcon />
-                    </button>
+                    />
                     <button
                       type="button"
                       aria-label={person.hidden ? t.people.show : t.people.hide}
@@ -197,7 +153,7 @@ export function PeopleList({
                         setHideError(null);
                         setHiding(person);
                       }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-navy disabled:opacity-50"
+                      className="inline-flex h-8 w-8 items-center justify-center text-muted hover:bg-canvas hover:text-navy disabled:opacity-50"
                     >
                       {person.hidden ? <EyeOffIcon /> : <EyeIcon />}
                     </button>
@@ -209,11 +165,10 @@ export function PeopleList({
         </table>
       </Card>
 
-      <dialog
-        ref={editRef}
-        aria-labelledby={editTitleId}
-        className="people-dialog"
-        {...dialogProps}
+      <CatalogDialog
+        dialogRef={editRef}
+        labelledBy={editTitleId}
+        open={Boolean(editing)}
         onClose={() => {
           setEditing(null);
           setEditError(null);
@@ -263,7 +218,7 @@ export function PeopleList({
                 {roles.map((role) => (
                   <label
                     key={role.id}
-                    className="flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm"
+                    className="flex items-center gap-2 border border-line bg-paper px-3 py-1.5 text-sm"
                   >
                     <input
                       type="checkbox"
@@ -297,7 +252,7 @@ export function PeopleList({
                 <span aria-hidden="true" />
               </span>
             </div>
-            {editError ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{editError}</p> : null}
+            {editError ? <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{editError}</p> : null}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => editRef.current?.close()}>
                 {t.common.cancel}
@@ -308,14 +263,13 @@ export function PeopleList({
             </div>
           </form>
         ) : null}
-      </dialog>
+      </CatalogDialog>
 
-      <dialog
-        ref={hideRef}
-        aria-labelledby={hideTitleId}
-        aria-describedby={hiding ? hideBodyId : undefined}
-        className="people-dialog"
-        {...dialogProps}
+      <CatalogDialog
+        dialogRef={hideRef}
+        labelledBy={hideTitleId}
+        describedBy={hiding ? hideBodyId : undefined}
+        open={Boolean(hiding)}
         onClose={() => {
           setHiding(null);
           setHideError(null);
@@ -339,7 +293,7 @@ export function PeopleList({
             <p id={hideBodyId} className="mt-2 text-sm text-muted">
               {t.people.hideBody}
             </p>
-            {hideError ? <p className="mt-3 rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{hideError}</p> : null}
+            {hideError ? <p className="mt-3 bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{hideError}</p> : null}
             <div className="mt-5 flex justify-end gap-2">
               <Button type="button" variant="ghost" autoFocus onClick={() => hideRef.current?.close()}>
                 {t.common.cancel}
@@ -350,7 +304,7 @@ export function PeopleList({
             </div>
           </form>
         ) : null}
-      </dialog>
+      </CatalogDialog>
     </div>
   );
 }
@@ -386,11 +340,3 @@ function EyeOffIcon() {
   );
 }
 
-function PencilIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-      <path strokeLinecap="round" d="M12 20h9" />
-    </svg>
-  );
-}

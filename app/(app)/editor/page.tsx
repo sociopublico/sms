@@ -155,7 +155,7 @@ export default async function EditorHomePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-10">
-      <PageHeader title={t.editor.title} titleClassName="font-bold" />
+      <PageHeader title={t.editor.title} />
 
       {!personId ? (
         <p className="text-sm text-muted">{t.editor.unlinked}</p>
@@ -172,7 +172,7 @@ export default async function EditorHomePage() {
             {upcoming.length === 0 ? (
               <p className="text-sm text-muted">{t.editor.upcomingEmpty}</p>
             ) : (
-              <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
+              <ul className="divide-y divide-line border border-line bg-paper">
                 {upcoming.map((item) => (
                   <li key={item.id}>
                     <Link
@@ -212,7 +212,7 @@ export default async function EditorHomePage() {
                       <div>
                         <Link
                           href={projectPath(project)}
-                          className="text-base font-medium text-ink hover:text-cyan"
+                          className="text-base font-medium text-ink hover:underline"
                         >
                           {project.name}
                         </Link>

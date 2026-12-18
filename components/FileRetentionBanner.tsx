@@ -24,12 +24,12 @@ export async function FileRetentionBanner({
   const folderUrl = project.drive_folder_url?.trim() || null;
 
   return (
-    <article className="rounded-xl border border-line bg-paper p-4 shadow-sm">
+    <article className="border border-line bg-paper p-4">
       <div className="min-w-0 space-y-2">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-orange">{t.retention.pending}</p>
           <p className="mt-1 text-base font-medium text-ink">
-            <Link href={projectPath(project)} className="hover:text-cyan">
+            <Link href={projectPath(project)} className="hover:underline">
               {project.code}
             </Link>
           </p>
@@ -43,7 +43,7 @@ export async function FileRetentionBanner({
             href={FILE_RETENTION_POLICY_URL}
             target="_blank"
             rel="noreferrer"
-            className="text-muted underline-offset-2 hover:text-cyan hover:underline"
+            className="text-muted underline-offset-2 ui-text-link"
           >
             {t.retention.instructions}
           </a>
@@ -52,7 +52,7 @@ export async function FileRetentionBanner({
               href={folderUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-muted underline-offset-2 hover:text-cyan hover:underline"
+              className="text-muted underline-offset-2 ui-text-link"
             >
               {t.retention.folder}
             </a>

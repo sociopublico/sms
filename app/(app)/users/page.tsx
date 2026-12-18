@@ -125,18 +125,18 @@ export default async function UsersPage() {
           </Button>
         </form>
       </Card>
-      <Card className="overflow-visible">
-        <table className="w-full text-sm">
+      <Card className="sms-card-table overflow-visible">
+        <table className="sms-table w-full">
           <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.users.mail}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.users.permission}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-3 font-medium">{t.users.person}</th>
+            <tr className="text-left">
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3">{t.users.mail}</th>
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3">{t.users.permission}</th>
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-3">{t.users.person}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.email} className="border-b border-line last:border-0">
+              <tr key={row.email}>
                 <td className="px-4 py-3 font-medium text-ink">
                   {socioLocalPart(row.email)}
                   <span className="font-normal text-muted">@sociopublico.com</span>

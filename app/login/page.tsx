@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
 import { LocaleSwitch } from "@/components/LocaleSwitch";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@sociopublico/ui-interna";
 import { useI18n } from "@/lib/i18n/provider";
 
 function readAuthError() {
@@ -72,20 +73,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-canvas px-6">
-      <div className="w-full max-w-md rounded-3xl border border-line bg-paper p-10">
+    <div className="flex min-h-full items-center justify-center bg-[var(--fondo)] px-6">
+      <div className="sms-card w-full max-w-md">
         <BrandMark className="h-10 w-10" />
         <div className="mt-6 flex items-start justify-between gap-4">
-          <h1 className="text-2xl font-medium tracking-tight text-ink">Socio Management System</h1>
+          <h1 className="tipo-titulo text-[var(--texto)]">Socio Management System</h1>
           <LocaleSwitch className="mt-1 shrink-0" />
         </div>
-        <p className="mt-2 text-sm text-muted">{t.login.lead}</p>
-        {error ? <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
+        <p className="mt-2 text-[var(--texto-secundario)]">{t.login.lead}</p>
+        {error ? (
+          <div className="mt-4">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        ) : null}
         <Button type="button" variant="primary" onClick={signIn} className="mt-8 w-full">
           {t.login.continue}
         </Button>
-        <p className="mt-6 text-center text-sm text-muted">
-          <a href="/report-hours" className="font-medium text-cyan hover:underline">
+        <p className="mt-6 text-center text-[var(--texto-secundario)]">
+          <a href="/report-hours" className="ui-text-link">
             {t.login.reportLink}
           </a>
         </p>

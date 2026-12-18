@@ -75,7 +75,7 @@ export default async function PeoplePage() {
                 {(roles ?? []).map((role) => (
                   <label
                     key={role.id}
-                    className="flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm"
+                    className="flex items-center gap-2 border border-line bg-paper px-3 py-1.5 text-sm"
                   >
                     <input type="checkbox" name="role_ids" value={role.id} />
                     {role.name}

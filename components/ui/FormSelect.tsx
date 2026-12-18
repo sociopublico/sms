@@ -61,8 +61,8 @@ export function FormSelect({
         className={`${fieldControlClass} flex w-full items-center justify-between gap-2 text-left`}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={selected ? "text-ink" : "text-muted"}>{label}</span>
-        <span className="text-muted" aria-hidden>
+        <span className={selected ? "text-[var(--texto)]" : "text-[var(--texto-secundario)]"}>{label}</span>
+        <span className="text-[var(--texto-secundario)]" aria-hidden>
           ▾
         </span>
       </button>
@@ -70,7 +70,7 @@ export function FormSelect({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-paper py-1 shadow-md"
+          className="sms-panel absolute z-50 mt-1 max-h-60 w-full overflow-auto py-1"
         >
           {options.map((option) => {
             const active = option.value === value;
@@ -80,9 +80,9 @@ export function FormSelect({
                   type="button"
                   role="option"
                   aria-selected={active}
-                  className={`flex w-full px-3 py-2 text-left text-sm text-ink hover:bg-canvas ${
-                    active ? "bg-canvas font-medium" : ""
-                  }`}
+                  className={`flex w-full px-3 py-2 text-left text-[var(--texto)] hover:bg-[var(--hover-fondo)] ${
+ active ? "bg-[var(--fondo-alt)] tipo-ui-fuerte" : ""
+ }`}
                   onClick={() => {
                     setValue(option.value);
                     setOpen(false);

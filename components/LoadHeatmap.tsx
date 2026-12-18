@@ -233,13 +233,13 @@ export function LoadHeatmap({
   return (
     <div ref={rootRef} className="w-full">
       <div className="-mx-1 overflow-x-auto overflow-y-clip">
-      <table className={`w-full border-collapse text-sm ${compact ? "" : "min-w-max"}`}>
+      <table className={`w-full sms-table ${compact ? "" : "min-w-max"}`}>
         <thead>
           <tr>
-            <th className="sticky left-0 top-16 z-50 border-b border-line bg-paper px-3 py-2.5 text-left font-medium text-muted shadow-[1px_0_0_0_var(--line)]">
+            <th className="sticky left-0 top-[var(--sticky-top)] z-50 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-3 py-2.5 text-left font-medium text-muted border-r border-[var(--tabla-linea)]">
               {t.common.person}
             </th>
-            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-[var(--sticky-top)] z-40 w-8 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
               <span className="invisible">
                 <AngleIcon direction="left" />
               </span>
@@ -247,7 +247,7 @@ export function LoadHeatmap({
                 href={prevHref}
                 scroll={false}
                 onClick={rememberScroll}
-                className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan"
+                className="absolute inset-0 flex items-center justify-center text-navy hover:underline"
                 aria-label={t.common.prevWeeks}
               >
                 <AngleIcon direction="left" />
@@ -259,16 +259,16 @@ export function LoadHeatmap({
               return (
                 <th
                   key={week}
-                  className={`sticky top-16 z-40 min-w-16 border-b border-line px-1 py-2.5 font-medium ${
-                    current ? "bg-[#ABE2FF] text-cyan" : month ? "bg-canvas text-ink" : "bg-paper text-muted"
-                  }`}
+                  className={`sticky top-[var(--sticky-top)] z-40 min-w-16 border-b border-[var(--tabla-linea)] px-1 py-2.5 font-medium ${
+ current ? "bg-[#ABE2FF] text-[var(--texto)]" : month ? "bg-canvas text-ink" : "bg-[var(--fondo-alt)] text-muted"
+ }`}
                 >
                   {formatWeekLabel(week)}
                   {current ? <div className="text-xs font-normal">{t.common.today}</div> : null}
                 </th>
               );
             })}
-            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-[var(--sticky-top)] z-40 w-8 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
               <span className="invisible">
                 <AngleIcon direction="right" />
               </span>
@@ -276,7 +276,7 @@ export function LoadHeatmap({
                 href={nextHref}
                 scroll={false}
                 onClick={rememberScroll}
-                className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan"
+                className="absolute inset-0 flex items-center justify-center text-navy hover:underline"
                 aria-label={t.common.nextWeeks}
               >
                 <AngleIcon direction="right" />
@@ -286,8 +286,8 @@ export function LoadHeatmap({
         </thead>
         <tbody>
           {people.map((person) => (
-            <tr key={person.id} className="border-t border-line">
-              <td className="sticky left-0 z-10 bg-paper px-3 py-2 text-base font-medium text-ink shadow-[1px_0_0_0_var(--line)]">
+            <tr key={person.id}>
+              <td className="sticky left-0 z-10 bg-paper px-3 py-2 text-base font-medium text-ink border-r border-[var(--tabla-linea)]">
                 <span className="inline-flex items-center gap-2">
                   {person.display_name}
                   {orangeSet.has(person.id) ? (
@@ -328,7 +328,7 @@ export function LoadHeatmap({
                       })}
                       onMouseEnter={(e) => showCellTip(person.id, week, e.currentTarget)}
                       onMouseLeave={scheduleTipHide}
-                      className="h-9 w-full rounded-md text-base font-bold"
+                      className="h-9 w-full text-base font-bold"
                       style={cellStyle(count)}
                     >
                       {count || ""}
@@ -345,9 +345,9 @@ export function LoadHeatmap({
 
       {tip ? (
         <div
-          className={`fixed z-[110] max-h-[70vh] max-w-sm overflow-y-auto rounded-2xl border border-line bg-paper px-2.5 py-1.5 text-xs leading-tight ${
-            tip.kind === "cell" && tipGroups.length ? "pointer-events-auto" : "pointer-events-none"
-          }`}
+          className={`fixed z-[110] max-h-[70vh] max-w-sm overflow-y-auto border border-line bg-paper px-2.5 py-1.5 text-xs leading-tight ${
+ tip.kind === "cell" && tipGroups.length ? "pointer-events-auto" : "pointer-events-none"
+ }`}
           style={{
             top: tip.top,
             left: tip.left,
@@ -378,7 +378,7 @@ export function LoadHeatmap({
                           {" - "}
                           <Link
                             href={projectPath({ id: project.project_id, code: project.project_code })}
-                            className="text-cyan hover:underline"
+                            className="ui-text-link"
                           >
                             {project.project_label}
                           </Link>

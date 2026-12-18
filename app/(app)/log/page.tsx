@@ -238,15 +238,15 @@ export default async function LogPage({
           { key: "to", label: t.log.to, type: "date" },
         ]}
       />
-      <Card className="overflow-x-auto overflow-y-clip">
-        <table className="w-full min-w-[52rem] border-collapse text-sm">
+      <Card className="sms-card-table overflow-x-auto overflow-y-clip">
+        <table className="w-full min-w-[52rem] sms-table">
           <thead>
-            <tr className="text-left text-muted">
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.when}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.who}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.action}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.detail}</th>
-              <th className="sticky top-16 z-20 border-b border-line bg-paper px-4 py-2.5 font-medium">{t.log.revert}</th>
+            <tr className="text-left">
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-2.5">{t.log.when}</th>
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-2.5">{t.log.who}</th>
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-2.5">{t.log.action}</th>
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-2.5">{t.log.detail}</th>
+              <th className="sticky top-[var(--sticky-top)] z-20 bg-[var(--fondo-alt)] px-4 py-2.5">{t.log.revert}</th>
             </tr>
           </thead>
           <tbody>
@@ -261,7 +261,7 @@ export default async function LogPage({
                 const kindOf = auditKind(event.action);
                 const ids = (event.ids?.length ? event.ids : [event.id]).join(",");
                 return (
-                  <tr key={event.id} className="border-b border-line last:border-0">
+                  <tr key={event.id}>
                     <td className="whitespace-nowrap px-4 py-3 text-navy">{formatLogWhen(event.at, locale)}</td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">

@@ -135,7 +135,7 @@ lib/auth.ts         admin / pm / member
 lib/audit.ts        withAudit() en cada mutación
 app/(app)/*-actions.ts   server actions
 supabase/migrations/
-components/ui/      botones, fields, etc. (no hay shadcn)
+components/ui/      wrappers de @sociopublico/ui-interna (no hay shadcn)
 ```
 
 UI en español. Textos de producto: Lector / Staff / Editor / Admin (en DB: `member` / `staff` / `pm` / `admin`).

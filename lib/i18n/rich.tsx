@@ -8,7 +8,7 @@ function renderInline(text: string): ReactNode[] {
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) {
       const [, label, href] = link;
-      const className = "font-medium text-cyan hover:underline";
+      const className = "ui-text-link";
       if (href.startsWith("/")) {
         return (
           <Link key={index} href={href} className={className}>
@@ -25,7 +25,7 @@ function renderInline(text: string): ReactNode[] {
     const bold = part.match(/^\*\*([^*]+)\*\*$/);
     if (bold) {
       return (
-        <strong key={index} className="font-medium text-ink">
+        <strong key={index} className="tipo-ui-fuerte text-[var(--texto)]">
           {bold[1]}
         </strong>
       );
@@ -33,7 +33,7 @@ function renderInline(text: string): ReactNode[] {
     const code = part.match(/^`([^`]+)`$/);
     if (code) {
       return (
-        <span key={index} className="font-mono text-xs">
+        <span key={index} className="tipo-dato">
           {code[1]}
         </span>
       );

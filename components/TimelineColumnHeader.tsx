@@ -78,8 +78,8 @@ export function TimelineColumnHeader({
           aria-label={`Ordenar ${label || "estado"}`}
           onClick={() => onSort(sortKey, next)}
           className={`flex min-h-4 w-full min-w-0 items-center gap-0.5 text-left font-medium leading-none ${
-            align === "center" ? "justify-center" : ""
-          } ${sorted ? "text-cyan" : "text-muted"} hover:text-cyan`}
+ align === "center" ? "justify-center" : ""
+ } ${sorted ? "text-[var(--texto)]" : "text-muted"} hover:underline`}
         >
           {label ? <span className="truncate">{label}</span> : null}
           {sorted ? <AngleIcon direction={sorted === "asc" ? "up" : "down"} className="opacity-80" /> : null}
@@ -95,7 +95,7 @@ export function TimelineColumnHeader({
           <button
             type="button"
             onClick={() => onSort(sortKey, sorted === "asc" ? "desc" : "asc")}
-            className={`flex min-w-0 items-center gap-0.5 truncate text-left font-medium leading-none ${active || sorted ? "text-cyan" : "text-muted"} hover:text-cyan`}
+            className={`flex min-w-0 items-center gap-0.5 truncate text-left font-medium leading-none ${active || sorted ? "text-[var(--texto)]" : "text-muted"} hover:underline`}
           >
             <span className="truncate">{label}</span>
             {sorted ? <AngleIcon direction={sorted === "asc" ? "up" : "down"} className="opacity-80" /> : null}
@@ -106,7 +106,7 @@ export function TimelineColumnHeader({
           aria-label={`Filtrar ${label || "Estado"}`}
           aria-expanded={open}
           onClick={openMenu}
-          className={`shrink-0 px-0.5 leading-none ${active ? "text-cyan" : "text-muted"} hover:text-cyan`}
+          className={`shrink-0 px-0.5 leading-none ${active ? "text-[var(--texto)]" : "text-muted"} hover:underline`}
         >
           <AngleIcon direction={open ? "up" : "down"} />
         </button>
@@ -115,30 +115,30 @@ export function TimelineColumnHeader({
         ? createPortal(
             <div
               ref={menu}
-              className="fixed z-[120] w-56 rounded-2xl border border-line bg-paper p-2"
+              className="fixed z-[120] w-56 border border-line bg-paper p-2"
               style={{ top: pos.top, left: pos.left }}
             >
               <button
                 type="button"
-                className="block w-full rounded-xl px-2 py-1.5 text-left text-navy hover:bg-canvas"
+                className="block w-full px-2 py-1.5 text-left text-navy hover:bg-canvas"
                 onClick={() => onSort(sortKey, "asc")}
               >
                 Ordenar A → Z
               </button>
               <button
                 type="button"
-                className="block w-full rounded-xl px-2 py-1.5 text-left text-navy hover:bg-canvas"
+                className="block w-full px-2 py-1.5 text-left text-navy hover:bg-canvas"
                 onClick={() => onSort(sortKey, "desc")}
               >
                 Ordenar Z → A
               </button>
               <div className="my-1 border-t border-line" />
               <div className="flex gap-1 px-1 pb-1 text-sm">
-                <button type="button" className="text-cyan hover:underline" onClick={() => onFilter?.(null)}>
+                <button type="button" className="ui-text-link" onClick={() => onFilter?.(null)}>
                   Seleccionar todas
                 </button>
                 <span className="text-line">·</span>
-                <button type="button" className="text-cyan hover:underline" onClick={() => onFilter?.([])}>
+                <button type="button" className="ui-text-link" onClick={() => onFilter?.([])}>
                   Deseleccionar todas
                 </button>
               </div>
@@ -147,7 +147,7 @@ export function TimelineColumnHeader({
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Buscar"
-                  className="mb-1 w-full rounded-xl border border-line px-2 py-1 text-navy"
+                  className="mb-1 w-full border border-line px-2 py-1 text-navy"
                 />
               ) : null}
               <div className="max-h-56 overflow-auto">
@@ -155,7 +155,7 @@ export function TimelineColumnHeader({
                   <div className="px-2 py-2 text-muted">Sin coincidencias</div>
                 ) : (
                   visible.map((option) => (
-                    <label key={option.value} className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-canvas">
+                    <label key={option.value} className="flex items-center gap-2 px-2 py-1.5 hover:bg-canvas">
                       <input
                         type="checkbox"
                         checked={checked.has(option.value)}

@@ -1,3 +1,4 @@
+import { Empty } from "@sociopublico/ui-interna";
 import { Button } from "@/components/ui/Button";
 
 export function EmptyState({
@@ -12,11 +13,10 @@ export function EmptyState({
   actionLabel?: string;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-paper px-4 py-8 text-center">
-      <p className="text-sm font-medium text-ink">{title}</p>
-      {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+    <div className="px-4 py-8">
+      <Empty title={title} detail={description} />
       {actionHref && actionLabel ? (
-        <Button href={actionHref} variant="ghost" className="mt-4 !px-3 !py-1.5 !text-xs">
+        <Button href={actionHref} variant="ghost" className="mt-4">
           {actionLabel}
         </Button>
       ) : null}

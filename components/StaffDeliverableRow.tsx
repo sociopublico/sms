@@ -30,7 +30,7 @@ function formatPercent(value: number | string) {
   return `${num} %`;
 }
 
-const checkboxClass = "h-4 w-4 rounded border-line text-cyan accent-cyan";
+const checkboxClass = "h-4 w-4 rounded border-line text-[var(--texto)] accent-[var(--casi-negro)]";
 
 export function StaffDeliverableRow({
   item,
@@ -44,7 +44,7 @@ export function StaffDeliverableRow({
   const [pending, startTransition] = useTransition();
 
   return (
-    <li className="rounded-xl border border-line bg-paper px-4 py-3 transition-colors hover:border-cyan/40 hover:bg-canvas">
+    <li className="border border-line bg-paper px-4 py-3 transition-colors hover:border-[var(--borde)] hover:bg-canvas">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <Link href={projectPath({ id: item.projectId, code: item.projectCode })} className="block">
@@ -59,7 +59,7 @@ export function StaffDeliverableRow({
           </Link>
           {item.url ? (
             <p className="mt-2 text-xs">
-              <a href={item.url} target="_blank" rel="noreferrer" className="text-cyan hover:underline">
+              <a href={item.url} target="_blank" rel="noreferrer" className="ui-text-link">
                 Abrir entregable
               </a>
             </p>

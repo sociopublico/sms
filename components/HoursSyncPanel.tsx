@@ -140,7 +140,7 @@ export function HoursSyncPanel({
         </p>
       ) : null}
 
-      {error ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-ink">{error}</p> : null}
+      {error ? <p className="bg-[var(--feedback-error)] px-3 py-2 text-sm text-ink">{error}</p> : null}
 
       {driveConnected && groups.length === 0 ? (
         <EmptyState
@@ -152,7 +152,7 @@ export function HoursSyncPanel({
           {groups.map((group) => {
             const open = Boolean(openPeople[group.personName]);
             return (
-              <li key={group.personName} className="rounded-xl border border-line bg-paper">
+              <li key={group.personName} className="border border-line bg-paper">
                 <button
                   type="button"
                   onClick={() => togglePerson(group.personName)}
@@ -172,12 +172,12 @@ export function HoursSyncPanel({
                     <CountPill
                       label={t.sync.pending}
                       count={group.pending}
-                      className="bg-cyan/10 text-cyan"
+                      className="bg-cyan/10 text-[var(--texto)]"
                     />
                     <CountPill
                       label={t.sync.incompatible}
                       count={group.incompatible}
-                      className="bg-danger/10 text-ink"
+                      className="bg-[var(--feedback-error)] text-ink"
                     />
                   </span>
                 </button>
@@ -196,7 +196,7 @@ export function HoursSyncPanel({
                           </span>
                           <span className="text-muted"> · {file.fileName}</span>
                           {file.errorMessage ? (
-                            <span className="mt-1 block rounded-md bg-danger/10 px-2 py-1 text-ink">{file.errorMessage}</span>
+                            <span className="mt-1 block bg-[var(--feedback-error)] px-2 py-1 text-ink">{file.errorMessage}</span>
                           ) : null}
                         </span>
                         {file.status === "pending" || file.status === "error" ? (
@@ -257,7 +257,7 @@ function CountPill({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${className}`}
+      className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium tabular-nums ${className}`}
     >
       {count} {label}
     </span>
@@ -279,12 +279,12 @@ function StatusBadge({ status, noMonth }: { status: string; noMonth?: boolean })
     : status === "synced" || status === "manual"
       ? "bg-green/15 text-ink"
       : status === "pending"
-        ? "bg-cyan/10 text-cyan"
+        ? "bg-cyan/10 text-[var(--texto)]"
         : status === "error"
-          ? "bg-danger/15 text-ink"
+          ? "bg-[var(--feedback-error)] text-ink"
           : "bg-line text-muted";
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>
+    <span className={`inline-flex px-2.5 py-0.5 text-xs font-medium ${tone}`}>
       {labels[status] ?? status}
     </span>
   );

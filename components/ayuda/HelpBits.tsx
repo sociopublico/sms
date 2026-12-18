@@ -24,8 +24,8 @@ export function HelpArticle({
 export function HelpSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium tracking-tight text-ink">{title}</h2>
-      <div className="space-y-3 text-sm leading-relaxed text-navy">{children}</div>
+      <h2 className="tipo-subtitulo text-[var(--texto)]">{title}</h2>
+      <div className="tipo-parrafo space-y-3 text-[var(--texto)]">{children}</div>
     </section>
   );
 }
@@ -35,12 +35,12 @@ export function HelpSteps({ steps }: { steps: { title: string; body: ReactNode }
     <ol className="space-y-4">
       {steps.map((step, index) => (
         <li key={step.title} className="flex gap-3">
-          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-canvas text-xs font-medium tabular-nums text-ink">
+          <span className="tipo-dato mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center bg-[var(--fondo-alt)] text-[var(--texto)]">
             {index + 1}
           </span>
           <div className="min-w-0 space-y-1">
-            <p className="text-sm font-medium text-ink">{step.title}</p>
-            <div className="text-sm leading-relaxed text-navy">{step.body}</div>
+            <p className="tipo-ui-fuerte text-[var(--texto)]">{step.title}</p>
+            <div className="tipo-parrafo text-[var(--texto)]">{step.body}</div>
           </div>
         </li>
       ))}
@@ -57,15 +57,15 @@ export function HelpProblems({
 }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium tracking-tight text-ink">{title}</h2>
+      <h2 className="tipo-subtitulo text-[var(--texto)]">{title}</h2>
       <ul className="space-y-3">
         {items.map((item) => (
           <li key={item.title}>
-            <details className="rounded-2xl border border-line bg-paper px-4 py-3">
-              <summary className="cursor-pointer list-none text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+            <details className="sms-panel px-4 py-3">
+              <summary className="tipo-ui-fuerte cursor-pointer list-none text-[var(--texto)] [&::-webkit-details-marker]:hidden">
                 {item.title}
               </summary>
-              <div className="mt-2 text-sm leading-relaxed text-navy">{item.body}</div>
+              <div className="tipo-parrafo mt-2 text-[var(--texto)]">{item.body}</div>
             </details>
           </li>
         ))}
@@ -82,7 +82,7 @@ export function HelpSeeAlso({
   links: { href: string; label: string }[];
 }) {
   return (
-    <p className="text-sm text-navy">
+    <p className="tipo-parrafo text-[var(--texto)]">
       {label}:{" "}
       {links.map((link, index) => (
         <span key={link.href}>
@@ -96,7 +96,7 @@ export function HelpSeeAlso({
 
 export function HelpLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="font-medium text-cyan hover:underline">
+    <Link href={href} className="ui-text-link">
       {children}
     </Link>
   );

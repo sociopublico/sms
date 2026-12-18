@@ -22,14 +22,16 @@ export function ColorSwatch({ name = "color", defaultValue = TASK_COLORS[0] }: {
               setCustomOpen(false);
             }}
             className={`h-7 w-7 rounded-full border ${
-              value.toLowerCase() === color.toLowerCase() ? "ring-2 ring-cyan ring-offset-2" : "border-line"
-            }`}
+ value.toLowerCase() === color.toLowerCase()
+ ? "ring-2 ring-[var(--foco)] ring-offset-2"
+ : "border-[var(--borde)]"
+ }`}
             style={{ background: color }}
           />
         ))}
         {customOpen && !isPaletteColor(value) ? (
           <span
-            className="h-7 w-7 rounded-full border border-line ring-2 ring-cyan ring-offset-2"
+            className="h-7 w-7 rounded-full border border-[var(--borde)] ring-2 ring-[var(--foco)] ring-offset-2"
             style={{ background: value }}
           />
         ) : null}
@@ -39,12 +41,12 @@ export function ColorSwatch({ name = "color", defaultValue = TASK_COLORS[0] }: {
           type="color"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="h-10 w-24 cursor-pointer rounded-xl border border-line bg-paper"
+          className="ui-control h-10 w-24 cursor-pointer"
         />
       ) : (
         <button
           type="button"
-          className="text-sm text-navy hover:text-cyan"
+          className="underline"
           onClick={() => setCustomOpen(true)}
         >
           Otro color

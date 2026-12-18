@@ -24,7 +24,7 @@ export type DeliverableItem = {
   sort_order: number;
 };
 
-const checkboxClass = "mt-1 h-4 w-4 rounded border-line text-cyan accent-cyan";
+const checkboxClass = "mt-1 h-4 w-4 rounded border-line text-[var(--texto)] accent-[var(--casi-negro)]";
 
 function kindLabel(kind: string, labels: { product: string; hoursKind: string }) {
   if (kind === "product") return labels.product;
@@ -50,9 +50,9 @@ function formatPercent(value: number | string) {
 
 function MetaPill({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "ok" | "warn" }) {
   const toneClass =
-    tone === "ok" ? "bg-green/15 text-ink" : tone === "warn" ? "bg-danger/10 text-ink" : "bg-canvas text-muted";
+    tone === "ok" ? "bg-green/15 text-ink" : tone === "warn" ? "bg-[var(--feedback-error)] text-ink" : "bg-canvas text-muted";
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${toneClass}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium ${toneClass}`}>
       {children}
     </span>
   );
@@ -149,7 +149,7 @@ function DeliverableDetails({ item }: { item: DeliverableItem }) {
         <dt className="font-medium text-navy">{t.common.link}</dt>
         <dd className="text-ink">
           {item.url ? (
-            <a href={item.url} className="break-all text-cyan hover:underline" target="_blank" rel="noreferrer">
+            <a href={item.url} className="break-all ui-text-link" target="_blank" rel="noreferrer">
               {item.url}
             </a>
           ) : (
@@ -222,7 +222,7 @@ function DeliverableRow({
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="cursor-pointer text-sm text-navy hover:text-cyan"
+                  className="cursor-pointer text-sm text-navy hover:underline"
                 >
                   {t.common.cancel}
                 </button>
@@ -361,7 +361,7 @@ export function WorkstreamDeliverables({
                   <button
                     type="button"
                     onClick={() => setAdding(false)}
-                    className="cursor-pointer text-sm text-navy hover:text-cyan"
+                    className="cursor-pointer text-sm text-navy hover:underline"
                   >
                     {t.common.cancel}
                   </button>

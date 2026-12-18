@@ -33,7 +33,7 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
         ? createPortal(
             <span
               role="tooltip"
-              className="pointer-events-none fixed z-[80] w-max max-w-[17.5rem] rounded-xl border border-line bg-paper px-2.5 py-1.5 text-sm font-normal normal-case text-ink shadow-lg"
+              className="sms-panel pointer-events-none fixed z-[80] w-max max-w-[17.5rem] px-2.5 py-1.5 font-normal normal-case text-[var(--texto)]"
               style={{ top: pos.top, left: pos.left }}
             >
               {label}

@@ -364,7 +364,7 @@ function WeekBars({
           <span
             key={`${bar.key}-${bar.start}`}
             title={bar.title}
-            className="absolute overflow-hidden rounded-md text-xs"
+            className="absolute overflow-hidden text-xs"
             style={{
               left: `calc(${(bar.start * 100) / count}% + 4px)`,
               width: `calc(${(bar.span * 100) / count}% - 8px)`,
@@ -1604,7 +1604,7 @@ export function TimelineGrid({
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleStatus(status)}
-                    className={`rounded-full border px-2.5 py-0.5 text-sm ${filterToggleClass(on)}`}
+                    className={`border px-2.5 py-0.5 text-sm ${filterToggleClass(on)}`}
                   >
                     {statusText(status, t.status)}
                   </button>
@@ -1617,17 +1617,17 @@ export function TimelineGrid({
         />
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={t.timeline.content} className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
+          <div role="group" aria-label={t.timeline.content} className="relative grid grid-cols-2 border border-line bg-paper p-0.5 text-sm font-medium">
             <span
               aria-hidden
-              className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] rounded-full bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
+              className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
               style={{ transform: layer === "people" ? "translateX(100%)" : "translateX(0)" }}
             />
             <button
               type="button"
               aria-pressed={layer === "tasks"}
               onClick={() => switchLayer("tasks")}
-              className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${layer === "tasks" ? "text-white" : "text-muted hover:text-navy"}`}
+              className={`relative z-10 px-3 py-1 transition-colors duration-300 ${layer === "tasks" ? "text-[var(--texto-sobre-tinta)]" : "text-muted hover:text-navy"}`}
             >
               {t.timeline.tasks}
             </button>
@@ -1635,22 +1635,22 @@ export function TimelineGrid({
               type="button"
               aria-pressed={layer === "people"}
               onClick={() => switchLayer("people")}
-              className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${layer === "people" ? "text-white" : "text-muted hover:text-navy"}`}
+              className={`relative z-10 px-3 py-1 transition-colors duration-300 ${layer === "people" ? "text-[var(--texto-sobre-tinta)]" : "text-muted hover:text-navy"}`}
             >
               {t.timeline.people}
             </button>
           </div>
-          <div role="group" aria-label={t.timeline.view} className="relative grid grid-cols-2 rounded-full border border-line bg-paper p-0.5 text-sm font-medium">
+          <div role="group" aria-label={t.timeline.view} className="relative grid grid-cols-2 border border-line bg-paper p-0.5 text-sm font-medium">
           <span
             aria-hidden
-            className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] rounded-full bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
+            className="absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-0.125rem)] bg-navy transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.3,1)]"
             style={{ transform: mode === "month" ? "translateX(100%)" : "translateX(0)" }}
           />
           <button
             type="button"
             aria-pressed={mode === "week"}
             onClick={() => switchMode("week")}
-            className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${mode === "week" ? "text-white" : "text-muted hover:text-navy"}`}
+            className={`relative z-10 px-3 py-1 transition-colors duration-300 ${mode === "week" ? "text-[var(--texto-sobre-tinta)]" : "text-muted hover:text-navy"}`}
           >
             {t.timeline.week}
           </button>
@@ -1658,7 +1658,7 @@ export function TimelineGrid({
             type="button"
             aria-pressed={mode === "month"}
             onClick={() => switchMode("month")}
-            className={`relative z-10 rounded-full px-3 py-1 transition-colors duration-300 ${mode === "month" ? "text-white" : "text-muted hover:text-navy"}`}
+            className={`relative z-10 px-3 py-1 transition-colors duration-300 ${mode === "month" ? "text-[var(--texto-sobre-tinta)]" : "text-muted hover:text-navy"}`}
           >
             {t.timeline.month}
           </button>
@@ -1666,11 +1666,11 @@ export function TimelineGrid({
         </div>
       </div>
       <div ref={scrollerRef} className="-mx-1 overflow-x-auto overflow-y-clip">
-      <table className={`w-full table-fixed border-collapse text-sm ${compact ? "" : "min-w-[72rem]"}`}>
+      <table className={`w-full table-fixed sms-table ${compact ? "" : "min-w-[72rem]"}`}>
         <thead>
           <tr>
             <th
-              className="sticky left-0 top-16 z-50 border-b border-line bg-paper px-1 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky left-0 top-[var(--sticky-top)] z-50 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-1 py-2.5 border-r border-[var(--tabla-linea)]"
               style={sticky.status}
             >
               <TimelineColumnHeader
@@ -1682,7 +1682,7 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky top-[var(--sticky-top)] z-50 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-2 py-2.5 border-r border-[var(--tabla-linea)]"
               style={sticky.client}
             >
               <TimelineColumnHeader
@@ -1693,7 +1693,7 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky top-[var(--sticky-top)] z-50 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-2 py-2.5 border-r border-[var(--tabla-linea)]"
               style={sticky.name}
             >
               <TimelineColumnHeader
@@ -1704,7 +1704,7 @@ export function TimelineGrid({
               />
             </th>
             <th
-              className="sticky top-16 z-50 border-b border-line bg-paper px-2 py-2.5 shadow-[1px_0_0_0_var(--line)]"
+              className="sticky top-[var(--sticky-top)] z-50 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] px-2 py-2.5 border-r border-[var(--tabla-linea)]"
               style={sticky.pm}
             >
               <TimelineColumnHeader
@@ -1714,15 +1714,15 @@ export function TimelineGrid({
                 onSort={setSort}
               />
             </th>
-            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-[var(--sticky-top)] z-40 w-8 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
               <span className="invisible">
                 <AngleIcon direction="left" />
               </span>
-              <button type="button" onClick={() => beginSlide(-1)} className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan" aria-label={shown === "month" ? t.common.prevMonth : t.common.prevWeek}>
+              <button type="button" onClick={() => beginSlide(-1)} className="absolute inset-0 flex items-center justify-center text-navy hover:underline" aria-label={shown === "month" ? t.common.prevMonth : t.common.prevWeek}>
                 <AngleIcon direction="left" />
               </button>
             </th>
-            <th className="sticky top-16 z-40 border-b border-line bg-paper p-0">
+            <th className="sticky top-[var(--sticky-top)] z-40 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
               <div className="invisible flex flex-col items-center px-1 py-2.5 font-medium" aria-hidden>
                 00/00
                 <div className="text-xs font-normal">{t.common.today}</div>
@@ -1734,8 +1734,8 @@ export function TimelineGrid({
                       <div
                         key={col.id}
                         className={`flex h-full min-w-0 shrink-0 flex-col items-center justify-center px-1 text-center font-medium capitalize ${
-                          col.current ? "bg-[#ABE2FF] text-cyan" : col.tint ? "bg-canvas text-ink" : "bg-paper text-muted"
-                        }`}
+ col.current ? "bg-[#ABE2FF] text-[var(--texto)]" : col.tint ? "bg-canvas text-ink" : "bg-[var(--fondo-alt)] text-muted"
+ }`}
                         style={{
                           width: colWidth,
                           boxShadow: open?.week === col.id ? "inset 0 -3px 0 #e4e4e4" : undefined,
@@ -1749,11 +1749,11 @@ export function TimelineGrid({
                 </div>
               </div>
             </th>
-            <th className="sticky top-16 z-40 w-8 border-b border-line bg-paper p-0">
+            <th className="sticky top-[var(--sticky-top)] z-40 w-8 border-b border-[var(--tabla-linea)] bg-[var(--fondo-alt)] p-0">
               <span className="invisible">
                 <AngleIcon direction="right" />
               </span>
-              <button type="button" onClick={() => beginSlide(1)} className="absolute inset-0 flex items-center justify-center text-navy hover:text-cyan" aria-label={shown === "month" ? t.common.nextMonth : t.common.nextWeek}>
+              <button type="button" onClick={() => beginSlide(1)} className="absolute inset-0 flex items-center justify-center text-navy hover:underline" aria-label={shown === "month" ? t.common.nextMonth : t.common.nextWeek}>
                 <AngleIcon direction="right" />
               </button>
             </th>
@@ -1777,21 +1777,21 @@ export function TimelineGrid({
               const groupBars = openGroup ? [] : trackBars(groupSources);
               const groupHeight = trackMin(groupBars);
               const header = solo ? null : (
-                <tr key={`p-${group.projectId}`} className="border-t border-line bg-paper">
+                <tr key={`p-${group.projectId}`} className="bg-paper">
                   <td
-                    className="sticky left-0 z-10 overflow-hidden bg-paper px-1 py-2 text-center shadow-[1px_0_0_0_var(--line)]"
+                    className="sticky left-0 z-10 overflow-hidden bg-paper px-1 py-2 text-center border-r border-[var(--tabla-linea)]"
                     style={sticky.status}
                   >
                     <StatusGlyph status={group.projectStatus} />
                   </td>
                   <td
-                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 border-r border-[var(--tabla-linea)]"
                     style={sticky.client}
                   >
                     <MarqueeText text={group.clientName || EMPTY} className="text-navy" />
                   </td>
                   <td
-                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 border-r border-[var(--tabla-linea)]"
                     style={sticky.name}
                   >
                     <div className="flex w-full min-w-0 items-start gap-1.5 text-left">
@@ -1808,7 +1808,7 @@ export function TimelineGrid({
                         <MarqueeText
                           href={projectPath({ id: group.projectId, code: group.projectCode })}
                           text={projectAlphaLabel(group)}
-                          className="text-base font-medium text-ink hover:text-cyan"
+                          className="text-base font-medium text-ink hover:underline"
                         />
                         <div className="truncate text-muted">
                           {group.projectName && group.projectCode ? (
@@ -1824,7 +1824,7 @@ export function TimelineGrid({
                     </div>
                   </td>
                   <td
-                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 shadow-[1px_0_0_0_var(--line)]"
+                    className="sticky z-10 max-w-0 overflow-hidden bg-paper px-2 py-2 border-r border-[var(--tabla-linea)]"
                     style={sticky.pm}
                   >
                     <MarqueeText text={group.pms.join(", ") || EMPTY} className="text-navy" />
@@ -1873,21 +1873,21 @@ export function TimelineGrid({
                     canWrite && shown === "week" && !painting && selected?.ws === row.id && selectedWeeks.length > 1 && handleBox,
                   );
                   return (
-                  <tr key={row.id} className={`border-t border-line ${tone}`}>
+                  <tr key={row.id} className={tone}>
                     <td
-                      className={`sticky left-0 z-10 overflow-hidden px-1 py-2 text-center shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      className={`sticky left-0 z-10 overflow-hidden px-1 py-2 text-center border-r border-[var(--tabla-linea)] ${tone}`}
                       style={sticky.status}
                     >
                       <StatusGlyph status={row.status} />
                     </td>
                     <td
-                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 border-r border-[var(--tabla-linea)] ${tone}`}
                       style={sticky.client}
                     >
                       <MarqueeText text={row.clientName || EMPTY} className="text-navy" />
                     </td>
                     <td
-                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 border-r border-[var(--tabla-linea)] ${tone}`}
                       style={sticky.name}
                     >
                       <div className={solo ? "flex w-full min-w-0 items-start gap-1.5" : "ml-3 border-l-2 border-line pl-5"}>
@@ -1898,14 +1898,14 @@ export function TimelineGrid({
                               <MarqueeText
                                 href={projectPath({ id: row.projectId, code: row.projectCode })}
                                 text={projectAlphaLabel(row)}
-                                className="text-base font-medium text-ink hover:text-cyan"
+                                className="text-base font-medium text-ink hover:underline"
                               />
                               {row.name !== projectAlphaLabel(row) || (row.projectName && row.projectCode) ? (
                                 <div className="truncate text-muted">
                                   {row.name !== projectAlphaLabel(row) ? (
                                     <a
                                       href={projectPath({ id: row.projectId, code: row.projectCode })}
-                                      className="hover:text-cyan hover:underline"
+                                      className="ui-text-link"
                                     >
                                       {row.name}
                                     </a>
@@ -1924,13 +1924,13 @@ export function TimelineGrid({
                           <MarqueeText
                             href={projectPath({ id: row.projectId, code: row.projectCode })}
                             text={row.name}
-                            className="text-base font-medium text-ink hover:text-cyan"
+                            className="text-base font-medium text-ink hover:underline"
                           />
                         )}
                       </div>
                     </td>
                     <td
-                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 shadow-[1px_0_0_0_var(--line)] ${tone}`}
+                      className={`sticky z-10 max-w-0 overflow-hidden px-2 py-2 border-r border-[var(--tabla-linea)] ${tone}`}
                       style={sticky.pm}
                     >
                       <MarqueeText text={row.pms.join(", ") || EMPTY} className="text-navy" />
@@ -2004,17 +2004,17 @@ export function TimelineGrid({
                                       }
                                       setOpen({ ws: row.id, week: col.id });
                                     }}
-                                    className={`flex h-full min-h-10 w-full min-w-0 flex-1 select-none flex-col gap-0.5 rounded-lg border px-1 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan ${
-                                      isOpen || chosen
-                                        ? copied?.ws === row.id && copied.week === col.id && !isOpen && selectedWeeks.length === 1
-                                          ? "border-dashed border-cyan"
-                                          : "border-cyan"
-                                        : inPreview
-                                          ? "border-dashed border-cyan"
-                                          : copied?.ws === row.id && copied.week === col.id
-                                            ? "border-dashed border-cyan/60"
-                                            : "border-transparent hover:border-line"
-                                    }`}
+                                    className={`flex h-full min-h-10 w-full min-w-0 flex-1 select-none flex-col gap-0.5 border px-1 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foco)] ${
+ isOpen || chosen
+ ? copied?.ws === row.id && copied.week === col.id && !isOpen && selectedWeeks.length === 1
+ ? "border-dashed border-[var(--borde)]"
+ : "border-[var(--borde)]"
+ : inPreview
+ ? "border-dashed border-[var(--borde)]"
+ : copied?.ws === row.id && copied.week === col.id
+ ? "border-dashed border-[var(--borde)]"
+ : "border-transparent hover:border-line"
+ }`}
                                   >
                                     {covered ? null : <span className="text-line">·</span>}
                                   </button>
@@ -2024,7 +2024,7 @@ export function TimelineGrid({
                             <WeekBars bars={rowBars} count={trackCols.length} pinFrom={pinFrom} pinCount={visibleCount} />
                             {selection && shown === "week" && selectedWeeks.length > 1 ? (
                               <div
-                                className="pointer-events-none absolute bottom-1 top-1 z-20 rounded-lg ring-2 ring-cyan"
+                                className="pointer-events-none absolute bottom-1 top-1 z-20 ring-2 ring-[var(--foco)]"
                                 style={{
                                   left: `calc(${(selection.start * 100) / trackCols.length}% + 2px)`,
                                   width: `calc(${(selection.span * 100) / trackCols.length}% - 4px)`,
@@ -2033,7 +2033,7 @@ export function TimelineGrid({
                             ) : null}
                             {preview && shown === "week" && dragCols !== 0 ? (
                               <div
-                                className="pointer-events-none absolute bottom-1 top-1 z-20 rounded-lg border-2 border-dashed border-cyan"
+                                className="pointer-events-none absolute bottom-1 top-1 z-20 border-2 border-dashed border-[var(--borde)]"
                                 style={{
                                   left: `calc(${(preview.start * 100) / trackCols.length}% + 2px)`,
                                   width: `calc(${(preview.span * 100) / trackCols.length}% - 4px)`,
@@ -2057,7 +2057,7 @@ export function TimelineGrid({
                                 onPointerUp={endMoveDrag}
                                 onPointerCancel={endMoveDrag}
                               >
-                                <span className="h-2.5 w-2.5 rounded-full border-2 border-paper bg-cyan shadow" />
+                                <span className="h-2.5 w-2.5 rounded-full border-2 border-paper bg-cyan" />
                               </button>
                             ) : null}
                           </div>
@@ -2080,7 +2080,7 @@ export function TimelineGrid({
       {tip && tipRow
         ? createPortal(
             <div
-              className="pointer-events-none fixed z-[110] max-w-xs rounded-2xl border border-line bg-paper px-3 py-2 text-sm text-ink"
+              className="pointer-events-none fixed z-[110] max-w-xs border border-line bg-paper px-3 py-2 text-sm text-ink"
               style={{
                 top: tip.top,
                 left: tip.left,
@@ -2123,7 +2123,7 @@ export function TimelineGrid({
         ? createPortal(
             <div
               data-tl-editor
-              className="fixed z-[120] w-52 overflow-auto rounded-2xl border border-line bg-paper p-3"
+              className="fixed z-[120] w-52 overflow-auto border border-line bg-paper p-3"
               style={{
                 top: editorPos.top,
                 bottom: editorPos.bottom,
@@ -2140,7 +2140,7 @@ export function TimelineGrid({
                       checked={checked}
                       onChange={() => toggle(open.ws, open.week, openTasks, task.id)}
                     />
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: task.color }} />
+                    <span className="h-2.5 w-2.5 shrink-0" style={{ background: task.color }} />
                     <span className="text-navy">{task.name}</span>
                   </label>
                 );
@@ -2160,7 +2160,7 @@ export function TimelineGrid({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="tl-move-title"
-                className="w-full max-w-sm rounded-2xl border border-line bg-paper p-5 shadow-lg"
+                className="w-full max-w-sm border border-line bg-paper p-5"
                 onClick={(event) => event.stopPropagation()}
               >
                 <h2 id="tl-move-title" className="text-base font-medium text-ink">

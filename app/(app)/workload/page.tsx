@@ -4,7 +4,8 @@ import { requirePeopleEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addWeeks, mondayOf, toISODate, weekRange } from "@/lib/dates";
 import { LoadHeatmap } from "@/components/LoadHeatmap";
-import { filterToggleClass, UrlFilterBar } from "@/components/ui/FilterBar";
+import { UrlFilterBar } from "@/components/ui/FilterBar";
+import { filterToggleClass } from "@/components/ui/filterToggleClass";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getI18n } from "@/lib/i18n/server";
 import { listParam } from "@/lib/filter-params";
@@ -93,7 +94,7 @@ export default async function CargaPage({
             href={leadsHref}
             scroll={false}
             aria-pressed={showLeads}
-            className={`rounded-full border px-2.5 py-0.5 text-sm ${filterToggleClass(showLeads)}`}
+            className={`border px-2.5 py-0.5 text-sm ${filterToggleClass(showLeads)}`}
           >
             {t.workload.showLeads}
           </Link>

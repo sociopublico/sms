@@ -10,6 +10,7 @@ App interna de Socio Público: timelines, staffing y horas. Copy y UI en españo
 Leé `AGENTS.md` y `README.md` antes de cambiar arquitectura, auth o schema.
 
 - Next.js 16 App Router (`proxy.ts`, no `middleware.ts`). `params` / `searchParams` / `cookies()` async.
+- UI: `@sociopublico/ui-interna` + wrappers en `components/ui/`. Tokens del kit, no un design system paralelo.
 - Supabase + Google Auth, solo `@sociopublico.com`.
 - Roles: `pmom` PMom, `staff` Staff, `pm` PM, `admin` Admin, `member` Lector (default). Ayuda y alcance: `docs/roles.md`. No reescribas ayuda desde README/historia: todavía dicen Editor.
 - Mutaciones en `*-actions.ts` envueltas en `withAudit`.

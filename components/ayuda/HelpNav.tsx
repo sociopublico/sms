@@ -34,11 +34,11 @@ export function HelpNav() {
   ];
 
   return (
-    <nav aria-label={t.helpChrome.aria} className="lg:sticky lg:top-24 lg:w-56 lg:shrink-0">
+    <nav aria-label={t.helpChrome.aria} className="lg:sticky lg:top-4 lg:w-56 lg:shrink-0">
       <div className="space-y-5">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{group.label}</p>
+            <p className="tipo-etiqueta mb-1 text-[var(--texto-secundario)]">{group.label}</p>
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const active = itemActive(pathname, item.href);
@@ -47,9 +47,9 @@ export function HelpNav() {
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`block rounded-lg px-2 py-1.5 text-sm ${
-                        active ? "bg-paper font-medium text-cyan" : "text-navy hover:text-cyan"
-                      }`}
+                      className={`block px-2 py-1.5 ${
+ active ? "sms-nav-current bg-[var(--fondo-alt)]" : "text-[var(--texto)] hover:bg-[var(--hover-fondo)]"
+ }`}
                     >
                       {item.label}
                     </Link>
